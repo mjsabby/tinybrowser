@@ -50,6 +50,7 @@ tb-unicode = { path = "crates/unicode" }
 tb-js = { path = "crates/js" }
 tb-gfx = { path = "crates/gfx" }
 tb-image = { path = "crates/image" }
+tb-text = { path = "crates/text" }
 
 [profile.release]
 opt-level = 3

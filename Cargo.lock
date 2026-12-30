@@ -21,5 +21,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tb-text"
+version = "0.1.0"
+dependencies = [
+ "tb-gfx",
+ "tb-image",
+ "tb-unicode",
+]
+
+[[package]]
 name = "tb-unicode"
 version = "0.1.0"

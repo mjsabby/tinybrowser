@@ -3,6 +3,8 @@
 //! Decoded pixels are `u32` values with red in the lowest and alpha in the
 //! highest byte, not premultiplied.
 
+mod brotli;
+mod brotli_tables;
 pub mod deflate;
 mod gif;
 pub mod inflate;
@@ -13,6 +15,7 @@ mod vp8_tables;
 mod vp8l;
 mod webp;
 
+pub use brotli::unbrotli;
 pub use png::encode_png;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

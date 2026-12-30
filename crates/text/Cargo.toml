@@ -1,0 +1,15 @@
+[package]
+name = "tb-text"
+description = "Fonts and text: parsing, matching, shaping, bidirectional runs and glyph drawing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+tb-gfx.workspace = true
+tb-image.workspace = true
+tb-unicode.workspace = true
+
+[lints]
+workspace = true

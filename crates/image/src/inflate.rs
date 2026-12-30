@@ -64,6 +64,16 @@ impl<'a> Bits<'a> {
     pub fn is_exhausted(&self) -> bool {
         self.missing > self.count
     }
+    /// Bytes stored as they are, after the rest of the current byte.
+    pub fn bytes(&mut self, n: usize) -> Option<&'a [u8]> {
+        if self.is_exhausted() {
+            return None;
+        }
+        let at = self.align();
+        let bytes = self.data.get(at..at.checked_add(n)?)?;
+        self.pos = at + n;
+        Some(bytes)
+    }
     /// Goes on to the next whole byte and returns its position.
     fn align(&mut self) -> usize {
         self.skip(self.count % 8);
@@ -81,7 +91,7 @@ pub(crate) struct Huffman {
     /// Symbol shifted by 4 and the length; 0 for longer codes.
     fast: Vec<u16>,
     /// For longer codes: number of codes of every length, and all symbols in
-    /// ascending order of their codes.
+    /// ascending order of their codes. A code of length 0 is the only one.
     count: [u16; 16],
     symbols: Vec<u16>,
 }
@@ -134,6 +144,13 @@ impl Huffman {
         Some(Huffman { fast, count, symbols })
     }
 
+    /// A code with one symbol, which takes no bits.
+    pub fn single(symbol: u16) -> Huffman {
+        let mut count = [0; 16];
+        count[0] = 1;
+        Huffman { fast: vec![symbol << 4; 1 << FAST], count, symbols: vec![symbol] }
+    }
+
     /// Decodes a symbol; there must be 15 bits in the buffer.
     #[inline(always)]
     pub fn decode(&self, bits: &mut Bits) -> Option<u16> {
@@ -146,6 +163,9 @@ impl Huffman {
     }
 
     fn decode_long(&self, bits: &mut Bits) -> Option<u16> {
+        if self.count[0] == 1 {
+            return self.symbols.first().copied();
+        }
         let (mut code, mut first, mut index) = (0i32, 0i32, 0i32);
         let v = bits.peek(15);
         for len in 1..16 {
