@@ -10,7 +10,11 @@ fn is_regional(cp: u32) -> bool {
 
 fn is_control(cp: u32) -> bool {
     matches!(category(cp), Category::Cc | Category::Zl | Category::Zp)
-        || (category(cp) == Category::Cf && cp != ZWJ && cp != 0x200c && !(0xe0020..=0xe007f).contains(&cp))
+        || (category(cp) == Category::Cf
+            && cp != ZWJ
+            && cp != 0x200c
+            && !(0xe0020..=0xe007f).contains(&cp)
+            && !is_prepended(cp))
 }
 
 fn extends(cp: u32) -> bool {
@@ -42,17 +46,40 @@ fn hangul(cp: u32) -> Hangul {
     }
 }
 
+/// Signs that belong to the character after them, such as the Arabic number sign.
+fn is_prepended(cp: u32) -> bool {
+    cp >= 0x600
+        && matches!(cp, 0x600..=0x605 | 0x6dd | 0x70f | 0x890 | 0x891 | 0x8e2 | 0xd4e | 0x110bd | 0x110cd
+            | 0x111c2 | 0x111c3 | 0x113d1 | 0x1193f | 0x11941 | 0x11a84..=0x11a89 | 0x11d46 | 0x11f02)
+}
+
+/// Consonants of the Indian scripts that form clusters with a virama.
+fn is_consonant(cp: u32) -> bool {
+    (0x915..=0xd3a).contains(&cp)
+        && matches!(cp, 0x915..=0x939 | 0x958..=0x95f | 0x978..=0x97f | 0x995..=0x9a8 | 0x9aa..=0x9b0 | 0x9b2
+            | 0x9b6..=0x9b9 | 0x9dc | 0x9dd | 0x9df | 0x9f0 | 0x9f1 | 0xa95..=0xaa8 | 0xaaa..=0xab0 | 0xab2 | 0xab3
+            | 0xab5..=0xab9 | 0xaf9 | 0xb15..=0xb28 | 0xb2a..=0xb30 | 0xb32 | 0xb33 | 0xb35..=0xb39 | 0xb5c | 0xb5d
+            | 0xb5f | 0xb71 | 0xc15..=0xc28 | 0xc2a..=0xc39 | 0xc58..=0xc5a | 0xd15..=0xd3a)
+}
+
 /// State carried across one cluster while scanning forward.
 struct Cluster {
     prev: u32,
     regional_run: u32,
     /// The cluster so far is `ExtPict Extend*`, so a ZWJ can glue another pictograph on.
     pict: bool,
+    /// The last consonant, and whether a virama has followed it.
+    consonant: Option<bool>,
 }
 
 impl Cluster {
     fn new(first: u32) -> Self {
-        Cluster { prev: first, regional_run: is_regional(first) as u32, pict: is_extended_pictographic(first) }
+        Cluster {
+            prev: first,
+            regional_run: is_regional(first) as u32,
+            pict: is_extended_pictographic(first),
+            consonant: is_consonant(first).then_some(false),
+        }
     }
 
     /// Whether `next` continues the cluster; updates state if so.
@@ -63,12 +90,14 @@ impl Cluster {
             false
         } else if is_control(self.prev) || is_control(next) {
             false
-        } else if extends(next) {
+        } else if extends(next) || is_prepended(self.prev) {
             true
         } else if self.prev == ZWJ && self.pict && is_extended_pictographic(next) {
             true
         } else if is_regional(self.prev) && is_regional(next) {
             self.regional_run % 2 == 1
+        } else if self.consonant == Some(true) && is_consonant(next) {
+            true
         } else {
             matches!(
                 (hangul(self.prev), hangul(next)),
@@ -85,6 +114,13 @@ impl Cluster {
                 self.pict = true;
             } else if !extends(next) {
                 self.pict = false;
+            }
+            if is_consonant(next) {
+                self.consonant = Some(false);
+            } else if matches!(next, 0x94d | 0x9cd | 0xacd | 0xb4d | 0xc4d | 0xd4d) {
+                self.consonant = self.consonant.map(|_| true);
+            } else if !extends(next) {
+                self.consonant = None;
             }
             self.prev = next;
         }

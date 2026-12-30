@@ -70,7 +70,7 @@ impl Vm {
             return d != 0.0 && !d.is_nan();
         }
         if let Some(s) = v.as_string() {
-            return self.heap[s].len() > 0;
+            return !self.heap[s].is_empty();
         }
         if let Some(b) = v.as_bigint() {
             return !self.heap[b].is_zero();

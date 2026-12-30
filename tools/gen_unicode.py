@@ -2,8 +2,8 @@
 """Generates crates/unicode/src/tables.rs.
 
 Category, script and emoji data come from Node's ICU (newest Unicode version);
-combining classes, bidi classes, east-asian width and decompositions come from
-Python's unicodedata. Run from the repository root:
+combining classes, east-asian width and decompositions come from Python's
+unicodedata. Run from the repository root:
 
     python3 tools/gen_unicode.py
 """
@@ -40,8 +40,6 @@ Myanmar Georgian Hangul Ethiopic Cherokee Canadian_Aboriginal Khmer Mongolian Hi
 Bopomofo Han Yi Gothic Runic Ogham Braille Coptic Tifinagh Balinese Javanese Cham""".split()
 
 GC = ['Lu','Ll','Lt','Lm','Lo','Mn','Mc','Me','Nd','Nl','No','Pc','Pd','Ps','Pe','Pi','Pf','Po','Sm','Sc','Sk','So','Zs','Zl','Zp','Cc','Cf','Cs','Co','Cn']
-
-BIDI = ['L','R','AL','EN','ES','ET','AN','CS','NSM','BN','B','S','WS','ON','LRE','LRO','RLE','RLO','PDF','LRI','RLI','FSI','PDI']
 
 node = json.loads(subprocess.run(['node', '-e', NODE, ','.join(SCRIPTS)], capture_output=True, text=True, check=True).stdout)
 
@@ -109,20 +107,6 @@ emit_packed('GENERAL_CATEGORY', 'General category (see `Category`).', class_runs
 sc = from_ranges([(SCRIPTS.index(k) + 1, v) for k, v in node['sc'].items()], 0)
 emit_packed('SCRIPT', 'Script (see `Script`); 0 means a script the engine does not name.', class_runs(lambda c: sc[c]))
 
-
-def bidi(cp):
-    b = unicodedata.bidirectional(chr(cp))
-    if b:
-        return BIDI.index(b)
-    # Defaults for unassigned code points in right-to-left blocks.
-    if 0x0590 <= cp <= 0x05FF or 0x07C0 <= cp <= 0x085F or 0xFB1D <= cp <= 0xFB4F or 0x10800 <= cp <= 0x10CFF or 0x1E800 <= cp <= 0x1EFFF:
-        return BIDI.index('R')
-    if 0x0600 <= cp <= 0x07BF or 0x0860 <= cp <= 0x08FF or 0xFB50 <= cp <= 0xFDCF or 0xFDF0 <= cp <= 0xFDFF or 0xFE70 <= cp <= 0xFEFF:
-        return BIDI.index('AL')
-    return BIDI.index('L')
-
-
-emit_packed('BIDI_CLASS', 'Bidirectional class (see `BidiClass`).', class_runs(bidi))
 
 ccc = lambda c: unicodedata.combining(chr(c))
 emit_packed('COMBINING_CLASS', 'Canonical combining class.', class_runs(ccc))
