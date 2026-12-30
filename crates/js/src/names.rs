@@ -36,7 +36,8 @@ strings! {
     IS_EXTENSIBLE = "isExtensible", OWN_KEYS = "ownKeys", PREVENT_EXTENSIONS = "preventExtensions",
     SET_PROTOTYPE_OF = "setPrototypeOf", PROXY = "proxy", REVOKE = "revoke", CALLEE = "callee", URL = "url",
     USE_STRICT = "use strict", BUFFER = "buffer", BYTE_LENGTH = "byteLength", BYTE_OFFSET = "byteOffset",
-    MAX_BYTE_LENGTH = "maxByteLength", FIELDS = "%fields", LOCALE = "locale", STYLE = "style", JOIN = "join",
+    IMPLEMENTS = "implements", INTERFACE = "interface", PACKAGE = "package", PRIVATE = "private",
+    PROTECTED = "protected", PUBLIC = "public", MAX_BYTE_LENGTH = "maxByteLength", FIELDS = "%fields", LOCALE = "locale", STYLE = "style", JOIN = "join",
 }
 
 macro_rules! symbols {

@@ -94,7 +94,7 @@ pub(super) fn init(vm: &mut Vm) {
                 let radix = a.get(vm, 0);
                 let radix = if radix.is_undefined() { 10.0 } else { vm.to_integer(radix)? };
                 if !(2.0..=36.0).contains(&radix) {
-                    return vm.range_error("toString() radix must be between 2 and 36");
+                    return vm.range_error("toString() radix argument must be between 2 and 36");
                 }
                 if radix == 10.0 {
                     return Ok(Value::string(vm.num_to_str(Value::num(v))));
@@ -189,7 +189,7 @@ pub(super) fn init(vm: &mut Vm) {
                 let radix = a.get(vm, 0);
                 let radix = if radix.is_undefined() { 10.0 } else { vm.to_integer(radix)? };
                 if !(2.0..=36.0).contains(&radix) {
-                    return vm.range_error("toString() radix must be between 2 and 36");
+                    return vm.range_error("toString() radix argument must be between 2 and 36");
                 }
                 let s = vm.heap[b].to_string_radix(radix as u32);
                 Ok(vm.str(&s))
@@ -239,7 +239,7 @@ fn digits(vm: &mut Vm, a: Args, min: f64, what: &str) -> JsResult<usize> {
     let n = a.get(vm, 0);
     let n = vm.to_integer(n)?;
     if !(min..=100.0).contains(&n) {
-        return vm.range_error(format!("{what} must be between {min} and 100"));
+        return vm.range_error(format!("{what} argument must be between {min} and 100"));
     }
     Ok(n as usize)
 }

@@ -698,6 +698,12 @@ impl<'h> Compiler<'h> {
             }
         }
         self.module.upval_count = self.f().upvals.len();
+        let mut seen = std::collections::HashSet::new();
+        let exported = self.module.locals.iter().map(|l| l.0).chain(self.module.indirect.iter().map(|l| l.0));
+        if let Some(twice) = exported.into_iter().find(|n| !seen.insert(*n)) {
+            let n = self.heap.str_to_rust(twice);
+            return self.fail(format!("Duplicate export of '{n}'"), 0);
+        }
         // `import {a} from…; export {a}` re-exports the original binding.
         let imports = self.module.imports.clone();
         let mut reexported = Vec::new();

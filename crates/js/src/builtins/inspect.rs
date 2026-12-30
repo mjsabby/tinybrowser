@@ -3,7 +3,7 @@
 use super::*;
 use crate::vm::promise::PromiseState;
 
-const WIDTH: usize = 72;
+const WIDTH: usize = 80;
 const MAX_ITEMS: usize = 100;
 
 struct Printer<'a> {
@@ -11,6 +11,10 @@ struct Printer<'a> {
     depth: usize,
     max_depth: usize,
     open: Vec<ObjId>,
+    /// Objects that contain themselves.
+    circular: Vec<ObjId>,
+    /// Depth of the object most recently expanded.
+    last_depth: usize,
 }
 
 /// Describes a value. Never runs script.
@@ -19,7 +23,7 @@ pub fn inspect(vm: &mut Vm, v: Value) -> String {
 }
 
 pub fn inspect_depth(vm: &mut Vm, v: Value, max_depth: usize) -> String {
-    vm.without_gc(|vm| Printer { vm, depth: 0, max_depth, open: Vec::new() }.value(v))
+    vm.without_gc(|vm| Printer { vm, depth: 0, max_depth, open: Vec::new(), circular: Vec::new(), last_depth: 0 }.value(v))
 }
 
 /// Text of a value as a top-level `console.log` argument: strings are bare.
@@ -82,12 +86,30 @@ impl Printer<'_> {
     fn value(&mut self, v: Value) -> String {
         if let Some(s) = v.as_string() {
             let t = self.text(s);
-            return quoted(&t);
+            if !t.contains('\u{fffd}') {
+                return quoted(&t);
+            }
+            // Lone surrogates do not survive the conversion.
+            let units: Vec<u16> = self.vm.heap.view(s).units().collect();
+            let parts = char::decode_utf16(units).map(|r| match r {
+                Ok(c) => c.to_string(),
+                Err(e) => format!("\u{10ffff}{:x}", e.unpaired_surrogate()),
+            });
+            let text = quoted(&parts.collect::<String>());
+            let mut out = String::new();
+            let mut rest = text.as_str();
+            while let Some(i) = rest.find('\u{10ffff}') {
+                out.push_str(&rest[..i]);
+                out.push_str("\\u");
+                out.push_str(&rest[i + 4..i + 8]);
+                rest = &rest[i + 8..];
+            }
+            return out + rest;
         }
         if let Some(s) = v.as_symbol() {
             return self.vm.heap.key_to_string(s.into());
         }
-        if v.is_double() && v.as_num() == 0.0 {
+        if v.is_double() && v.as_num() == 0.0 && v.as_num().is_sign_negative() {
             return "-0".into();
         }
         if v.is_bigint() {
@@ -152,7 +174,11 @@ impl Printer<'_> {
 
     fn object(&mut self, o: ObjId) -> String {
         if self.open.contains(&o) {
-            return "[Circular *1]".into();
+            let n = self.circular.iter().position(|c| *c == o).unwrap_or_else(|| {
+                self.circular.push(o);
+                self.circular.len() - 1
+            });
+            return format!("[Circular *{}]", n + 1);
         }
         let class = self.class_name(o);
         let named = class.clone().unwrap_or_else(|| "[Object: null prototype]".into());
@@ -162,10 +188,18 @@ impl Printer<'_> {
         let r = self.contents(o, class, named, nested);
         self.depth -= 1;
         self.open.pop();
-        r
+        match self.circular.iter().position(|c| *c == o) {
+            Some(n) => format!("<ref *{}> {r}", n + 1),
+            None => r,
+        }
     }
 
     fn contents(&mut self, o: ObjId, class: Option<String>, named: String, nested: bool) -> String {
+        let last_depth = self.last_depth;
+        if !nested {
+            self.last_depth = self.depth;
+        }
+        let mut numeric = false;
         // Prefix shown before the braces, bracket style and leading entries.
         let mut items: Vec<String> = Vec::new();
         let mut prefix = String::new();
@@ -183,6 +217,7 @@ impl Printer<'_> {
                     prefix = format!("{named}({n}) ");
                 }
                 self.elements(o, n, &mut items);
+                numeric = matches!(&self.vm.heap[o].kind, Kind::Array(v) if v.iter().take(MAX_ITEMS).all(|v| v.is_number() || v.is_bigint()));
                 index_keys = true;
             }
             Kind::Arguments(v) => {
@@ -207,6 +242,7 @@ impl Printer<'_> {
                 if n > MAX_ITEMS {
                     items.push(more(n - MAX_ITEMS));
                 }
+                numeric = true;
                 index_keys = true;
             }
             Kind::Map(m) => {
@@ -216,6 +252,7 @@ impl Printer<'_> {
                     return format!("[{named}]");
                 }
                 prefix = format!("{named}({n}) ");
+                self.note_tag(o, &named, &mut prefix);
                 for (k, v) in list {
                     let k = self.vm.unmap_key(k);
                     items.push(format!("{} => {}", self.value(k), self.value(v)));
@@ -231,6 +268,7 @@ impl Printer<'_> {
                     return format!("[{named}]");
                 }
                 prefix = format!("{named}({n}) ");
+                self.note_tag(o, &named, &mut prefix);
                 for (k, _) in list {
                     let k = self.vm.unmap_key(k);
                     items.push(self.value(k));
@@ -306,14 +344,26 @@ impl Printer<'_> {
             }
         }
         let complete = !prefix.is_empty() && !prefix.ends_with(' ');
+        let elements = items.len();
         self.properties(o, index_keys, complete, &mut items);
+        if items.is_empty() {
+            self.last_depth = last_depth;
+        }
         if complete {
             if items.is_empty() {
                 return prefix;
             }
             prefix.push(' ');
         }
-        self.layout(&prefix, open, close, items)
+        self.layout(&prefix, open, close, items, numeric && elements > 0)
+    }
+
+    /// Mentions the `Symbol.toStringTag` of an object if it says something else
+    /// than the class name.
+    fn note_tag(&mut self, o: ObjId, named: &str, prefix: &mut String) {
+        if let Some(t) = self.tag(o).filter(|t| t != named) {
+            prefix.push_str(&format!("[{t}] "));
+        }
     }
 
     fn elements(&mut self, o: ObjId, n: usize, items: &mut Vec<String>) {
@@ -329,7 +379,7 @@ impl Printer<'_> {
             match self.vm.heap.get_own(o, PropKey::Index(i as u32)) {
                 Some(p) => {
                     flush(&mut holes, items);
-                    items.push(self.value(p.value));
+                    items.push(self.property(p));
                 }
                 None => holes += 1,
             }
@@ -361,20 +411,28 @@ impl Printer<'_> {
                 PropKey::Name(n) if n.is_symbol() => format!("[{}]", self.vm.heap.key_to_string(k)),
                 _ => {
                     let s = self.vm.heap.key_to_string(k);
-                    if is_identifier(&s) || matches!(k, PropKey::Index(_)) { s } else { quoted(&s) }
+                    if s == "__proto__" {
+                        "['__proto__']".to_owned()
+                    } else if is_identifier(&s) {
+                        s
+                    } else {
+                        quoted(&s)
+                    }
                 }
             };
-            let text = if p.attrs & attr::ACCESSOR != 0 {
-                let (get, set) = self.vm.accessor_parts(p.value);
-                match (get.is_undefined(), set.is_undefined()) {
-                    (false, false) => "[Getter/Setter]".to_owned(),
-                    (false, true) => "[Getter]".to_owned(),
-                    _ => "[Setter]".to_owned(),
-                }
-            } else {
-                self.value(p.value)
-            };
-            items.push(format!("{name}: {text}"));
+            items.push(format!("{name}: {}", self.property(p)));
+        }
+    }
+
+    fn property(&mut self, p: OwnProp) -> String {
+        if p.attrs & attr::ACCESSOR == 0 {
+            return self.value(p.value);
+        }
+        let (get, set) = self.vm.accessor_parts(p.value);
+        match (get.is_undefined(), set.is_undefined()) {
+            (false, false) => "[Getter/Setter]".to_owned(),
+            (false, true) => "[Getter]".to_owned(),
+            _ => "[Setter]".to_owned(),
         }
     }
 
@@ -397,19 +455,21 @@ impl Printer<'_> {
         if extra.is_empty() { text } else { format!("{text} {{\n  {}\n}}", extra.join(",\n").replace('\n', "\n  ")) }
     }
 
-    fn layout(&self, prefix: &str, open: &str, close: &str, items: Vec<String>) -> String {
+    fn layout(&self, prefix: &str, open: &str, close: &str, items: Vec<String>, numeric: bool) -> String {
         if items.is_empty() {
             return format!("{prefix}{open}{close}");
         }
-        let total: usize = items.iter().map(|s| s.chars().count() + 2).sum::<usize>() + prefix.chars().count();
-        let single = !items.iter().any(|s| s.contains('\n'));
-        if single && total + self.depth.saturating_sub(1) * 2 <= WIDTH {
-            return format!("{prefix}{open} {} {close}", items.join(", "));
-        }
-        if open == "[" && items.len() > 6 && single {
-            if let Some(rows) = columns(&items) {
+        let indent = (self.depth - 1) * 2;
+        if open == "[" && items.len() > 6 {
+            if let Some(rows) = columns(&items, indent, numeric) {
                 return format!("{prefix}{open}\n  {}\n{close}", rows.join(",\n  "));
             }
+        }
+        let shallow = self.last_depth.saturating_sub(self.depth) < 3;
+        let start = items.len() * 2 + indent + prefix.chars().count() + 11;
+        let total = items.iter().map(|s| s.encode_utf16().count()).sum::<usize>() + start;
+        if shallow && total <= WIDTH && !items.iter().any(|s| s.contains('\n')) && !prefix.contains('\n') {
+            return format!("{prefix}{open} {} {close}", items.join(", "));
         }
         let body: Vec<String> = items.iter().map(|s| s.replace('\n', "\n  ")).collect();
         format!("{prefix}{open}\n  {}\n{close}", body.join(",\n  "))
@@ -421,47 +481,44 @@ fn more(n: usize) -> String {
 }
 
 /// Arranges many short array elements in aligned columns.
-fn columns(items: &[String]) -> Option<Vec<String>> {
-    let (list, rest) = match items.last() {
-        Some(l) if l.starts_with("... ") => (&items[..items.len() - 1], Some(l)),
-        _ => (items, None),
-    };
+fn columns(items: &[String], indent: usize, numeric: bool) -> Option<Vec<String>> {
+    let (list, rest) =
+        if items.len() > MAX_ITEMS { items.split_at(items.len() - 1) } else { (items, &items[items.len()..]) };
     let widths: Vec<usize> = list.iter().map(|s| s.chars().count()).collect();
-    let max = widths.iter().max()? + 2;
-    if max * 3 + 2 > 80 && max > 6 + 2 {
+    let longest = widths.iter().max()?;
+    let max = longest + 2;
+    let total: usize = widths.iter().map(|w| w + 2).sum();
+    if max * 3 + indent >= WIDTH || (total as f64 / max as f64 <= 5.0 && *longest > 6) {
         return None;
     }
-    let total: usize = widths.iter().map(|w| w + 2).sum();
-    let average = (max as f64 - total as f64 / list.len() as f64).sqrt();
-    let bias = (max as f64 - 3.0 - average).max(1.0);
-    let cols = [(2.5 * bias * list.len() as f64).sqrt() / bias, ((80 - 2) / max) as f64, 12.0, 15.0]
-        .into_iter()
-        .fold(f64::INFINITY, f64::min) as usize;
+    let bias = (max as f64 - 3.0 - (max as f64 - total as f64 / items.len() as f64).sqrt()).max(1.0);
+    let square = ((2.5 * bias * list.len() as f64).sqrt() / bias).round() as usize;
+    let cols = square.min((WIDTH - indent) / max).min(12);
     if cols <= 1 {
         return None;
     }
     let col_widths: Vec<usize> =
-        (0..cols).map(|c| widths.iter().skip(c).step_by(cols).max().copied().unwrap_or(0) + 2).collect();
-    let right = list.iter().all(|s| s.starts_with(|c: char| c.is_ascii_digit() || c == '-') || s == "NaN");
+        (0..cols).map(|c| widths.iter().skip(c).step_by(cols).max().copied().unwrap_or(0)).collect();
+    let numeric = numeric && !list.iter().any(|s| s.contains(": "));
     let mut rows = Vec::new();
     for (r, row) in list.chunks(cols).enumerate() {
         let mut out = String::new();
         for (c, s) in row.iter().enumerate() {
-            let last = r * cols + c + 1 == list.len() || c + 1 == row.len();
-            let pad = " ".repeat(col_widths[c] - 2 - widths[r * cols + c]);
-            if right {
+            let last = c + 1 == row.len();
+            let pad = " ".repeat(col_widths[c] - widths[r * cols + c]);
+            if numeric {
                 out.push_str(&pad);
             }
             out.push_str(s);
             if !last {
                 out.push_str(", ");
-                if !right {
+                if !numeric {
                     out.push_str(&pad);
                 }
             }
         }
         rows.push(out);
     }
-    rows.extend(rest.cloned());
+    rows.extend(rest.iter().cloned());
     Some(rows)
 }

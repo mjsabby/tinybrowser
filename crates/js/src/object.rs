@@ -108,6 +108,8 @@ pub struct ProxyData {
 pub struct Elements {
     pub dense: Vec<Value>,
     pub sparse: BTreeMap<u32, Value>,
+    /// Attributes of elements that are not plain data properties.
+    pub attrs: BTreeMap<u32, u8>,
 }
 
 impl Elements {
@@ -140,6 +142,7 @@ impl Elements {
         } else {
             self.sparse.remove(&i);
         }
+        self.attrs.remove(&i);
     }
     pub fn iter(&self) -> impl Iterator<Item = (u32, Value)> + '_ {
         let dense = self.dense.iter().enumerate().filter(|(_, v)| !v.is_hole()).map(|(i, v)| (i as u32, *v));
@@ -147,11 +150,15 @@ impl Elements {
     }
 }
 
-/// An array too sparse to store densely.
+/// An array too sparse, or with elements too peculiar, to store densely.
 #[derive(Default)]
 pub struct SparseArray {
     pub length: u32,
     pub items: BTreeMap<u32, Value>,
+    /// Attributes of elements that are not plain data properties.
+    pub attrs: BTreeMap<u32, u8>,
+    /// `length` is read-only.
+    pub fixed: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

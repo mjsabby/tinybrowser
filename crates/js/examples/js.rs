@@ -185,7 +185,7 @@ fn main() {
     if time {
         eprintln!("startup {:.2} ms", start.elapsed().as_secs_f64() * 1000.0);
     }
-    vm.gc_stress = stress;
+    vm.gc_stress = stress as u32;
     for (name, len, f) in [
         ("setTimeout", 2, (|vm, a| add_timer(vm, a, false)) as tb_js::NativeFn),
         ("setInterval", 2, |vm, a| add_timer(vm, a, true)),

@@ -70,7 +70,7 @@ pub(super) fn init(vm: &mut Vm) {
                 match v.as_object() {
                     Some(o) => {
                         if !vm.set_proto_of(o, p.as_object())? {
-                            return vm.type_error("#<Object> is not extensible");
+                            return cannot_set_proto(vm, o);
                         }
                         Ok(v)
                     }
@@ -136,7 +136,7 @@ pub(super) fn init(vm: &mut Vm) {
             let v = a.get(vm, 0);
             if let (Some(o), true) = (a.this(vm).as_object(), v.is_object() || v.is_null()) {
                 if !vm.set_proto_of(o, v.as_object())? {
-                    return vm.type_error("#<Object> is not extensible");
+                    return cannot_set_proto(vm, o);
                 }
             }
             Ok(Value::UNDEFINED)
@@ -229,10 +229,15 @@ fn list(vm: &mut Vm, a: Args, kind: IterKind) -> JsResult<Value> {
     let v = a.get(vm, 0);
     let o = vm.to_object(v)?;
     let keys = vm.enumerable_keys(o)?;
+    let shape = vm.heap[o].shape;
     let mut out = Vec::with_capacity(keys.len());
     for k in keys {
         if kind == IterKind::Keys {
             out.push(vm.heap.key_to_value(k));
+            continue;
+        }
+        // A getter may have removed what comes later.
+        if vm.heap[o].shape != shape && !vm.get_own(o, k)?.is_some_and(|p| p.attrs & attr::E != 0) {
             continue;
         }
         let v = vm.get(Value::object(o), k)?;
@@ -377,8 +382,11 @@ fn to_string(vm: &mut Vm, a: Args) -> JsResult<Value> {
         return Ok(vm.str("[object Null]"));
     }
     let o = vm.to_object(v)?;
+    if matches!(&vm.heap[o].kind, Kind::Proxy(p) if p.target.is_null()) {
+        return vm.type_error("Cannot perform 'IsArray' on a proxy that has been revoked");
+    }
     let builtin = match &vm.heap[o].kind {
-        Kind::Array(_) | Kind::SparseArray(_) => "Array",
+        _ if super::array::is_array(vm, v) => "Array",
         Kind::Arguments(_) => "Arguments",
         Kind::Error => "Error",
         Kind::Date(_) => "Date",
@@ -398,4 +406,14 @@ fn to_string(vm: &mut Vm, a: Args) -> JsResult<Value> {
         None if builtin == "Object" => Ok(Value::string(names::OBJECT_OBJECT)),
         None => Ok(vm.str(&format!("[object {builtin}]"))),
     }
+}
+
+fn cannot_set_proto<T>(vm: &mut Vm, o: ObjId) -> JsResult<T> {
+    vm.type_error(if o == vm.realm.object_proto {
+        "Immutable prototype object 'Object.prototype' cannot have their prototype set"
+    } else if vm.heap[o].has(flag::EXTENSIBLE) {
+        "Cyclic __proto__ value"
+    } else {
+        "#<Object> is not extensible"
+    })
 }

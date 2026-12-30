@@ -196,6 +196,13 @@ fn direct_state(vm: &mut Vm, it: Value) -> JsResult<Value> {
     vm.get(it, names::NEXT.into())
 }
 
+/// Closes an iterator that will not be used because of a bad argument.
+fn reject(vm: &mut Vm, it: Value, t: Throw) -> Throw {
+    let at = vm.protect(it);
+    vm.protect(Value::UNDEFINED);
+    vm.iter_abort(at, t)
+}
+
 /// Runs the callback over the rest of an iterator until `decide` has an answer.
 fn consume(
     vm: &mut Vm,
@@ -203,7 +210,7 @@ fn consume(
     decide: fn(&mut Vm, Value, Value) -> Option<Value>,
 ) -> JsResult<Option<Value>> {
     let it = a.this(vm);
-    let cb = vm.callback(a.get(vm, 0), Value::UNDEFINED)?;
+    let cb = helper_callback(vm, a)?;
     let at = open_direct(vm, it)?;
     let item = vm.protect(Value::UNDEFINED);
     let mut i = 0;
@@ -223,9 +230,17 @@ fn consume(
     Ok(None)
 }
 
+fn helper_callback(vm: &mut Vm, a: Args) -> JsResult<crate::vm::Callback> {
+    let it = a.this(vm);
+    if !it.is_object() {
+        return vm.type_error("Iterator helper called on non-object");
+    }
+    vm.callback(a.get(vm, 0), Value::UNDEFINED).map_err(|t| reject(vm, it, t))
+}
+
 fn reduce(vm: &mut Vm, a: Args) -> JsResult<Value> {
     let it = a.this(vm);
-    let cb = vm.callback(a.get(vm, 0), Value::UNDEFINED)?;
+    let cb = helper_callback(vm, a)?;
     let at = open_direct(vm, it)?;
     let acc = vm.protect(a.get(vm, 1));
     let mut i = 0;
@@ -258,14 +273,15 @@ fn helper(vm: &mut Vm, a: Args, op: HelperOp) -> JsResult<Value> {
     let arg = a.get(vm, 0);
     let (mut func, mut remaining) = (Value::UNDEFINED, 0.0);
     if matches!(op, HelperOp::Take | HelperOp::Drop) {
-        let n = vm.to_num(arg)?;
+        let n = vm.to_num(arg).map_err(|t| reject(vm, iter, t))?.trunc();
         if n.is_nan() || n < 0.0 {
             let t = vm.brief(arg);
-            return vm.range_error(format!("{t} must be positive"));
+            let e = vm.throw(ErrorType::Range, &format!("{t} must be positive"));
+            return Err(reject(vm, iter, e));
         }
-        remaining = n.trunc();
+        remaining = n;
     } else {
-        func = vm.expect_callable(arg)?;
+        func = vm.expect_callable(arg).map_err(|t| reject(vm, iter, t))?;
     }
     let next = direct_state(vm, iter)?;
     let state = Helper {

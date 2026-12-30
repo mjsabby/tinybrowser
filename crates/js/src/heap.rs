@@ -97,6 +97,8 @@ pub struct Heap {
     pub(crate) proto_epoch: u32,
     /// Bytes allocated since the last collection, roughly.
     pub(crate) allocated: usize,
+    /// Bytes in use after the last collection.
+    pub(crate) live: usize,
     pub(crate) threshold: usize,
     /// Countdown to the next interpreter poll; allocation pressure zeroes it.
     pub(crate) budget: u32,
@@ -183,6 +185,7 @@ impl Heap {
             exotic_roots: HashMap::new(),
             proto_epoch: 1,
             allocated: 0,
+            live: 0,
             threshold: MIN_THRESHOLD,
             budget: 1000,
             gc_epoch: 1,
@@ -637,15 +640,47 @@ impl Heap {
         )
     }
 
-    fn elem_attrs(&self, id: ObjId) -> u8 {
+    /// Combines an element's own attributes with what the object imposes on all.
+    fn elem_attrs(&self, id: ObjId, own: u8) -> u8 {
         let f = self[id].flags;
-        if f & flag::FROZEN != 0 {
-            attr::E
+        if f & flag::FROZEN != 0 && own & attr::ACCESSOR == 0 {
+            own & !(attr::C | attr::W)
         } else if f & flag::SEALED != 0 {
-            attr::E | attr::W
+            own & !attr::C
         } else {
-            attr::ALL
+            own
         }
+    }
+
+    /// Records the attributes of an element where they are not the default.
+    fn set_elem_attrs(&mut self, id: ObjId, i: u32, attrs: u8) {
+        let default = attrs == attr::ALL;
+        let map = match &mut self[id].kind {
+            Kind::Indexed(e) => &mut e.attrs,
+            Kind::SparseArray(s) => &mut s.attrs,
+            _ if default => return,
+            _ => {
+                self.make_sparse(id);
+                return self.set_elem_attrs(id, i, attrs);
+            }
+        };
+        if default {
+            map.remove(&i);
+        } else {
+            map.insert(i, attrs);
+        }
+    }
+
+    /// Makes an array's length read-only.
+    pub(crate) fn fix_length(&mut self, id: ObjId) {
+        self.make_sparse(id);
+        if let Kind::SparseArray(s) = &mut self[id].kind {
+            s.fixed = true;
+        }
+    }
+    /// Whether an element cannot be added because the length is read-only.
+    pub(crate) fn beyond_fixed_length(&self, id: ObjId, key: PropKey) -> bool {
+        matches!((&self[id].kind, key), (Kind::SparseArray(s), PropKey::Index(i)) if s.fixed && i >= s.length)
     }
 
     /// Looks up an own property without running script. Proxies and host objects
@@ -653,17 +688,28 @@ impl Heap {
     pub fn get_own(&mut self, id: ObjId, key: PropKey) -> Option<OwnProp> {
         match key {
             PropKey::Index(i) => {
-                let attrs = self.elem_attrs(id);
+                let own = |m: &std::collections::BTreeMap<u32, u8>| {
+                    if m.is_empty() { attr::ALL } else { m.get(&i).copied().unwrap_or(attr::ALL) }
+                };
+                let mut attrs = attr::ALL;
                 let v = match &self[id].kind {
                     Kind::Array(v) | Kind::Arguments(v) => v.get(i as usize).copied().filter(|v| !v.is_hole()),
-                    Kind::Indexed(e) => e.get(i),
+                    Kind::Indexed(e) => {
+                        attrs = own(&e.attrs);
+                        e.get(i)
+                    }
                     Kind::Ordinary => None,
-                    Kind::SparseArray(s) => s.items.get(&i).copied(),
+                    Kind::SparseArray(s) => {
+                        attrs = own(&s.attrs);
+                        s.items.get(&i).copied()
+                    }
                     Kind::Primitive(p) => {
-                        let s = p.as_string()?;
-                        let u = self.view(s).get(i as usize)?;
-                        let c = self.str_from_unit(u);
-                        return Some(OwnProp { value: Value::string(c), attrs: attr::E });
+                        if let Some(u) = p.as_string().and_then(|s| self.view(s).get(i as usize)) {
+                            let c = self.str_from_unit(u);
+                            return Some(OwnProp { value: Value::string(c), attrs: attr::E });
+                        }
+                        let n = self.index_name(i);
+                        return self.get_own_name(id, n);
                     }
                     Kind::TypedArray(t) => {
                         let t = *t;
@@ -674,6 +720,7 @@ impl Heap {
                         return self.get_own_name(id, n);
                     }
                 };
+                let attrs = self.elem_attrs(id, attrs);
                 v.map(|value| OwnProp { value, attrs })
             }
             PropKey::Name(n) => self.get_own_name(id, n),
@@ -692,7 +739,7 @@ impl Heap {
             return self.get_own_name(id, n);
         }
         if n == NameKey::from_interned(names::LENGTH) {
-            let frozen = o.has(flag::FROZEN);
+            let frozen = o.has(flag::FROZEN) || matches!(&o.kind, Kind::SparseArray(s) if s.fixed);
             return match &o.kind {
                 Kind::Array(_) | Kind::SparseArray(_) => Some(OwnProp {
                     value: Value::uint(self.array_len(id).unwrap_or(0)),
@@ -717,6 +764,10 @@ impl Heap {
         let n = match key {
             PropKey::Index(i) => {
                 if Self::has_elements(&self[id].kind) {
+                    let plain = attrs == attr::ALL && !matches!(self[id].kind, Kind::Indexed(_) | Kind::SparseArray(_));
+                    if !plain && self.get_own(id, key).is_none_or(|p| p.attrs != attrs) {
+                        self.set_elem_attrs(id, i, attrs);
+                    }
                     self.set_element(id, i, value);
                     return;
                 }
@@ -797,13 +848,22 @@ impl Heap {
         self.note_proto_change(id);
     }
 
+    /// Switches to a representation that can have large gaps and attributes.
     fn make_sparse(&mut self, id: ObjId) {
-        let o = &mut self[id];
-        if let Kind::Array(v) = &mut o.kind {
-            let length = v.len() as u32;
-            let items =
-                std::mem::take(v).into_iter().enumerate().filter(|(_, v)| !v.is_hole()).map(|(i, v)| (i as u32, v));
-            o.kind = Kind::SparseArray(Box::new(SparseArray { length, items: items.collect() }));
+        let kind = &mut self[id].kind;
+        match kind {
+            Kind::Array(v) => {
+                let length = v.len() as u32;
+                let v = std::mem::take(v).into_iter().enumerate();
+                let items = v.filter(|(_, v)| !v.is_hole()).map(|(i, v)| (i as u32, v)).collect();
+                *kind = Kind::SparseArray(Box::new(SparseArray { length, items, ..SparseArray::default() }));
+            }
+            Kind::Arguments(v) => {
+                let dense = std::mem::take(v);
+                *kind = Kind::Indexed(Box::new(Elements { dense, ..Elements::default() }));
+            }
+            Kind::Ordinary => *kind = Kind::Indexed(Box::default()),
+            _ => {}
         }
     }
 
@@ -815,7 +875,23 @@ impl Heap {
         }
     }
 
-    pub fn set_array_len(&mut self, id: ObjId, len: u32) {
+    /// Smallest length an array can have: permanent elements stay.
+    fn min_array_len(&self, id: ObjId) -> u32 {
+        let o = &self[id];
+        let last = match &o.kind {
+            Kind::Array(v) if o.has(flag::SEALED) => v.iter().rposition(|v| !v.is_hole()).map(|i| i as u32),
+            Kind::SparseArray(s) if o.has(flag::SEALED) => s.items.keys().next_back().copied(),
+            Kind::SparseArray(s) => s.attrs.iter().rev().find(|(_, a)| **a & attr::C == 0).map(|(k, _)| *k),
+            _ => None,
+        };
+        last.map_or(0, |i| i + 1)
+    }
+
+    /// Returns false if an element that cannot be deleted was in the way.
+    pub fn set_array_len(&mut self, id: ObjId, len: u32) -> bool {
+        let min = self.min_array_len(id);
+        let ok = len >= min;
+        let len = len.max(min);
         let mut sparsify = false;
         match &mut self[id].kind {
             Kind::Array(v) => {
@@ -830,6 +906,7 @@ impl Heap {
             }
             Kind::SparseArray(s) => {
                 s.items.split_off(&len);
+                s.attrs.split_off(&len);
                 s.length = len;
             }
             _ => {}
@@ -839,16 +916,15 @@ impl Heap {
             self.set_array_len(id, len);
         }
         self.charge(len as usize / 4);
+        ok
     }
 
     /// Deletes an own property. Returns false if it is not configurable.
     pub fn delete_own(&mut self, id: ObjId, key: PropKey) -> bool {
         let n = match key {
             PropKey::Index(i) if Self::has_elements(&self[id].kind) => {
-                if self.get_own(id, key).is_none() {
-                    return true;
-                }
-                if self[id].flags & (flag::FROZEN | flag::SEALED) != 0 {
+                let Some(p) = self.get_own(id, key) else { return true };
+                if p.attrs & attr::C == 0 {
                     return false;
                 }
                 match &mut self[id].kind {
@@ -856,6 +932,7 @@ impl Heap {
                     Kind::Indexed(e) => e.remove(i),
                     Kind::SparseArray(s) => {
                         s.items.remove(&i);
+                        s.attrs.remove(&i);
                     }
                     _ => {}
                 }
@@ -863,10 +940,8 @@ impl Heap {
                 return true;
             }
             PropKey::Index(i) => {
-                if self.get_own(id, key).is_none() {
-                    return true;
-                }
-                if matches!(self[id].kind, Kind::TypedArray(_) | Kind::Primitive(_)) {
+                let Some(p) = self.get_own(id, key) else { return true };
+                if p.attrs & attr::C == 0 || matches!(self[id].kind, Kind::TypedArray(_)) {
                     return false;
                 }
                 self.index_name(i)
@@ -902,7 +977,7 @@ impl Heap {
             }
             Kind::Indexed(e) => out.extend(e.iter().map(|(i, _)| PropKey::Index(i))),
             Kind::SparseArray(s) => out.extend(s.items.keys().map(|&i| PropKey::Index(i))),
-            Kind::TypedArray(t) => out.extend((0..t.length).map(PropKey::Index)),
+            Kind::TypedArray(t) => out.extend((0..self.typed_len(t)).map(PropKey::Index)),
             Kind::Primitive(p) => {
                 if let Some(s) = p.as_string() {
                     out.extend((0..self[s].len() as u32).map(PropKey::Index));
@@ -999,12 +1074,14 @@ impl Heap {
     pub(crate) fn invalidate_caches(&mut self, id: ObjId) {
         self.make_unique(id, true);
     }
-    /// Whether integer keys of this object are stored as elements.
-    pub(crate) fn is_element_key(&self, id: ObjId) -> bool {
-        Self::has_elements(&self[id].kind)
-    }
 
     // ---- integer-indexed views -----------------------------------------
+
+    /// Number of elements; none once the buffer is detached.
+    #[inline]
+    pub(crate) fn typed_len(&self, t: &TypedArray) -> u32 {
+        if self[t.buffer].has(flag::DETACHED) { 0 } else { t.length }
+    }
 
     /// Reads an element of a typed array; `None` when out of range.
     #[inline]
@@ -1191,7 +1268,8 @@ impl Heap {
         self.boxes.sweep();
         self.shapes.sweep();
         self.allocated = 0;
-        self.threshold = MIN_THRESHOLD.max(self.live_bytes());
+        self.live = self.live_bytes();
+        self.threshold = MIN_THRESHOLD.max(self.live);
     }
 
     pub(crate) fn live_bytes(&self) -> usize {

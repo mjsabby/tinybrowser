@@ -249,8 +249,16 @@ fn next_up(d: f64) -> f64 {
 /// `StringToNumber`.
 pub fn string_to_number(v: StrView<'_>) -> f64 {
     let (a, b) = v.trim_range(true, true);
-    let v = v.slice(a, b);
-    let StrView::Latin1(b) = v else { return f64::NAN };
+    let narrow: Vec<u8>;
+    let b = match v.slice(a, b) {
+        StrView::Latin1(b) => b,
+        // Exotic white space around a number makes the whole string wide.
+        StrView::Wide(w) if w.iter().all(|&u| u < 128) => {
+            narrow = w.iter().map(|&u| u as u8).collect();
+            &narrow
+        }
+        StrView::Wide(_) => return f64::NAN,
+    };
     if b.is_empty() {
         return 0.0;
     }

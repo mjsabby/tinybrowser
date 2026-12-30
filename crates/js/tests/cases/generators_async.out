@@ -1,0 +1,50 @@
+got 5
+cleanup
+{ value: 2, done: false } { value: 10, done: false } { value: 'ret', done: true } { value: undefined, done: true }
+got 2
+caught err
+cleanup
+{ value: 'recovered', done: false } { value: undefined, done: true } { value: 5, done: true }
+got 1
+cleanup
+{ value: 'early', done: true } { value: undefined, done: true }
+inner got X
+inner result
+{ value: 'i1', done: false } { value: 1, done: false } [ 2, 'a', 'b' ]
+[
+  0, 1,  1,  2,  3,
+  5, 8, 13, 21, 34
+] [ 4, 64, 1156, 20736 ] 7 55 true true [ 0, -0, 1, -1, 1, -1 ]
+closed
+[ 1, 2, 3 ] [ 2, 4, 6 ]
+closed
+1
+closed
+in loop
+got undefined
+fine GeneratorFunction [object Generator] TypeError: Generator is already running
+start > async body > sync end > micro > then1 > after await > then2
+caught async fail
+[ 1, 2, 3 ] [ 'rejectedno', 'fulfilled5' ] fast any
+AggregateError All promises were rejected [ 1, 2 ]
+4 finally
+resolved later
+agen cleanup
+[ 0, 1, 2 ]
+[ 0, 1, 2, 'p1', 'p2' ]
+thenable value { then: 5 }
+cr
+[ 1, 2, 3 ]
+agen cleanup
+{ value: 0, done: false } { value: 'done', done: true } { value: undefined, done: true }
+[ 1, 4, 9 ]
+a0,b0,a1,b1,a2,b2
+bottom
+unwrapped
+[ 1, 2, 4, 5, 6, 'after returned promise' ]
+[ 1, 2 ]
+a,b,i,i
+x y z
+RangeError: late
+39800
+all done

@@ -40,15 +40,18 @@ pub(super) fn init(vm: &mut Vm) {
         c,
         &[
             ("resolve", 1, |vm, a| {
+                check_this(vm, a)?;
                 let v = a.get(vm, 0);
                 Ok(Value::object(vm.promise_resolve(v)?))
             }),
             ("reject", 1, |vm, a| {
+                check_this(vm, a)?;
                 let p = vm.new_promise();
                 vm.reject_promise(p, a.get(vm, 0));
                 Ok(Value::object(p))
             }),
-            ("withResolvers", 0, |vm, _| {
+            ("withResolvers", 0, |vm, a| {
+                check_this(vm, a)?;
                 let p = vm.new_promise();
                 let (ok, err) = vm.resolving_functions(p);
                 let o = vm.new_object();
@@ -58,6 +61,7 @@ pub(super) fn init(vm: &mut Vm) {
                 Ok(Value::object(o))
             }),
             ("try", 1, |vm, a| {
+                check_this(vm, a)?;
                 let f = a.get(vm, 0);
                 let list = a.collect(vm, 1);
                 let p = vm.new_promise();
@@ -124,7 +128,17 @@ enum Mode {
     Race,
 }
 
+/// The static methods need a constructor as `this`, though its results are
+/// always plain promises.
+fn check_this(vm: &mut Vm, a: Args) -> JsResult<()> {
+    if !vm.is_constructor(a.this(vm)) {
+        return vm.type_error("Promise static method called on non-constructor");
+    }
+    Ok(())
+}
+
 fn combine(vm: &mut Vm, a: Args, mode: Mode) -> JsResult<Value> {
+    check_this(vm, a)?;
     let result = vm.new_promise();
     vm.protect(Value::object(result));
     if let Err(t) = subscribe(vm, a, mode, result) {
@@ -138,15 +152,12 @@ fn combine(vm: &mut Vm, a: Args, mode: Mode) -> JsResult<Value> {
 
 fn subscribe(vm: &mut Vm, a: Args, mode: Mode, result: ObjId) -> JsResult<()> {
     let src = a.get(vm, 0);
-    let list = vm.iterate_to_vec(src)?;
-    let n = list.len();
-    // Shared by the handlers: collected values, and how many are missing.
-    let values = vm.new_array(vec![Value::UNDEFINED; n]);
-    let left = vm.heap.new_box(Value::index(n));
-    if n == 0 && mode != Mode::Race {
-        finish(vm, mode, result, values);
-        return Ok(());
-    }
+    // Shared by the handlers: collected values, and how many are missing. The
+    // count includes the loop below, so that nothing finishes early.
+    let values = vm.new_array(Vec::new());
+    vm.protect(values);
+    let left = vm.heap.new_box(Value::int(1));
+    vm.protect(left);
     let target = Value::object(result);
     let settle_ok: NativeFn = |vm, a| {
         if let Some(p) = vm.captured(a, 0).as_object() {
@@ -162,22 +173,63 @@ fn subscribe(vm: &mut Vm, a: Args, mode: Mode, result: ObjId) -> JsResult<()> {
         }
         Ok(Value::UNDEFINED)
     };
-    for (i, v) in list.into_iter().enumerate() {
+    let (ok, err): (NativeFn, NativeFn) = match mode {
+        Mode::All => (|vm, a| collect(vm, a, Mode::All, false), settle_err),
+        Mode::Settled => (|vm, a| collect(vm, a, Mode::Settled, false), |vm, a| collect(vm, a, Mode::Settled, true)),
+        Mode::Any => (settle_ok, |vm, a| collect(vm, a, Mode::Any, true)),
+        Mode::Race => (settle_ok, settle_err),
+    };
+    // Script may have replaced `Promise.resolve`, or be calling this on a
+    // subclass that has its own.
+    let ctor = a.this(vm);
+    let resolve = vm.get(ctor, names::RESOLVE.into())?;
+    vm.expect_callable(resolve)?;
+    let plain = ctor.as_object() == Some(vm.realm.promise_ctor)
+        && matches!(resolve.as_object().map(|o| &vm.heap[o].kind), Some(Kind::Native(_)));
+    vm.protect(resolve);
+    let at = vm.open_iter(src)?;
+    let mut i = 0;
+    while let Some(v) = vm.iter_next(at)? {
         let captures = vec![target, values, left, Value::index(i)];
-        let (ok, err): (NativeFn, NativeFn) = match mode {
-            Mode::All => (|vm, a| collect(vm, a, Mode::All, false), settle_err),
-            Mode::Settled => {
-                (|vm, a| collect(vm, a, Mode::Settled, false), |vm, a| collect(vm, a, Mode::Settled, true))
-            }
-            Mode::Any => (settle_ok, |vm, a| collect(vm, a, Mode::Any, true)),
-            Mode::Race => (settle_ok, settle_err),
-        };
         let on_ok = vm.native_closure("", 1, ok, captures.clone());
         let on_err = vm.native_closure("", 1, err, captures);
-        let p = vm.promise_resolve(v)?;
-        vm.add_reaction(p, Reaction::Then { on_ok, on_err, target: None });
+        vm.append(values, Value::UNDEFINED);
+        count(vm, left, 1);
+        let r = if plain { vm.promise_resolve(v).map(Value::object) } else { vm.call(resolve, ctor, &[v]) };
+        let r = r.and_then(|p| {
+            let known = p.as_object().filter(|&o| {
+                matches!(vm.heap[o].kind, Kind::Promise(_)) && vm.heap.proto_of(o) == Some(vm.realm.promise_proto)
+            });
+            let then = vm.get(p, names::THEN.into())?;
+            match (known, then.as_object().map(|o| &vm.heap[o].kind)) {
+                (Some(o), Some(Kind::Native(_))) => {
+                    vm.add_reaction(o, Reaction::Then { on_ok, on_err, target: None });
+                }
+                _ => {
+                    vm.expect_callable(then)?;
+                    vm.call(then, p, &[on_ok, on_err])?;
+                }
+            }
+            Ok(())
+        });
+        if let Err(t) = r {
+            return Err(vm.iter_abort(at, t));
+        }
+        i += 1;
+        vm.tick()?;
+    }
+    if count(vm, left, -1) == 0 && mode != Mode::Race {
+        finish(vm, mode, result, values);
     }
     Ok(())
+}
+
+/// Adjusts the number of outstanding promises.
+fn count(vm: &mut Vm, left: Value, by: i32) -> i32 {
+    let Some(b) = left.as_box() else { return 1 };
+    let n = vm.heap[b].as_int() + by;
+    vm.heap[b] = Value::int(n);
+    n
 }
 
 fn finish(vm: &mut Vm, mode: Mode, result: ObjId, values: Value) {
@@ -211,12 +263,9 @@ fn collect(vm: &mut Vm, a: Args, mode: Mode, rejected: bool) -> JsResult<Value> 
     if let (Some(o), Some(i)) = (values.as_object(), index.as_index()) {
         vm.heap.define(o, PropKey::Index(i), v, attr::ALL);
     }
-    if let Some(b) = vm.captured(a, 2).as_box() {
-        let n = vm.heap[b].as_int() - 1;
-        vm.heap[b] = Value::int(n);
-        if let (0, Some(p)) = (n, vm.captured(a, 0).as_object()) {
-            finish(vm, mode, p, values);
-        }
+    let left = vm.captured(a, 2);
+    if let (0, Some(p)) = (count(vm, left, -1), vm.captured(a, 0).as_object()) {
+        finish(vm, mode, p, values);
     }
     Ok(Value::UNDEFINED)
 }

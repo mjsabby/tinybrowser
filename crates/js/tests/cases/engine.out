@@ -1,0 +1,9 @@
+true false 99 \x61\.b\(c\)\x2d1\x20x
+[ 2, 4, 6 ] 0.6 [ 1, 2 ]
+1 b! Map(2) { 'a' => 1, 'b' => 'b!' }
+SGn/ Uint8Array(2) [ 72, 105 ] 01ff Uint8Array(2) [ 10, 255 ]
+true false
+[ 1, 10, 3 ] [ 3, 2, 1 ]
+RangeError
+RangeError Out of memory
+try 5

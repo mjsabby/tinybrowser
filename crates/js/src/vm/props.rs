@@ -127,9 +127,11 @@ impl Vm {
         };
         match self.heap.get_own(o, key) {
             Some(p) if p.attrs & attr::ACCESSOR == 0 => {
-                self.type_error(format!("Cannot assign to read only property '{k}' of object"))
+                let array = self.heap.array_len(o).is_some();
+                let what = if array { "[object Array]" } else { "#<Object>" };
+                self.type_error(format!("Cannot assign to read only property '{k}' of object '{what}'"))
             }
-            None if !self.heap[o].has(flag::EXTENSIBLE) => {
+            None if !self.heap[o].has(flag::EXTENSIBLE) || self.heap.beyond_fixed_length(o, key) => {
                 self.type_error(format!("Cannot add property {k}, object is not extensible"))
             }
             _ => self.type_error(format!("Cannot set property {k} of #<Object> which has only a getter")),
@@ -173,7 +175,7 @@ impl Vm {
                 }
                 if receiver == Value::object(cur) {
                     if key == PropKey::from(names::LENGTH) && self.heap.array_len(cur).is_some() {
-                        return self.set_length(cur, val);
+                        return self.define_own(cur, key, Descriptor { value: Some(val), ..Default::default() });
                     }
                     self.heap.define(cur, key, val, p.attrs);
                     return Ok(true);
@@ -199,20 +201,41 @@ impl Vm {
                 return Ok(true);
             }
         }
-        if !self.heap[r].has(flag::EXTENSIBLE) {
+        if !self.heap[r].has(flag::EXTENSIBLE) || self.heap.beyond_fixed_length(r, key) {
             return Ok(false);
         }
         self.heap.define(r, key, val, attr::ALL);
         Ok(true)
     }
 
-    fn set_length(&mut self, o: ObjId, val: Value) -> JsResult<bool> {
-        let n = self.to_num(val)?;
-        if n < 0.0 || n.fract() != 0.0 || n > u32::MAX as f64 {
-            return self.range_error("Invalid array length");
+    /// Redefines an array's `length`.
+    fn define_length(&mut self, o: ObjId, d: Descriptor) -> JsResult<bool> {
+        let new = match d.value {
+            Some(v) => {
+                let n = self.to_num(v)?;
+                if n < 0.0 || n.fract() != 0.0 || n > u32::MAX as f64 {
+                    return self.range_error("Invalid array length");
+                }
+                // The specification converts twice, which objects can observe.
+                if v.is_object() {
+                    self.to_num(v)?;
+                }
+                Some(n as u32)
+            }
+            None => None,
+        };
+        if d.is_accessor() || d.enumerable == Some(true) || d.configurable == Some(true) {
+            return Ok(false);
         }
-        self.heap.set_array_len(o, n as u32);
-        Ok(true)
+        let writable = self.heap.get_own(o, names::LENGTH.into()).is_some_and(|p| p.attrs & attr::W != 0);
+        if !writable {
+            return Ok(d.writable != Some(true) && new.is_none_or(|n| self.heap.array_len(o) == Some(n)));
+        }
+        let ok = new.is_none_or(|n| self.heap.set_array_len(o, n));
+        if d.writable == Some(false) {
+            self.heap.fix_length(o);
+        }
+        Ok(ok)
     }
 
     pub(crate) fn set_elem(&mut self, target: Value, k: Value, val: Value) -> JsResult<()> {
@@ -220,7 +243,7 @@ impl Vm {
             // Appending to and overwriting plain arrays.
             let ob = &self.heap[o];
             let open = ob.flags & (flag::FROZEN | flag::EXTENSIBLE) == flag::EXTENSIBLE;
-            if open && matches!(ob.kind, Kind::Array(_) | Kind::SparseArray(_)) {
+            if open && matches!(ob.kind, Kind::Array(_)) {
                 self.heap.define(o, PropKey::Index(i), val, attr::ALL);
                 return Ok(());
             }
@@ -248,7 +271,7 @@ impl Vm {
                 }
                 Kind::TypedArray(t) => {
                     if let PropKey::Index(i) = key {
-                        return Ok(i < t.length);
+                        return Ok(i < self.heap.typed_len(t));
                     }
                 }
                 _ => {}
@@ -355,6 +378,9 @@ impl Vm {
         Ok(self.heap.proto_of(o))
     }
     pub fn set_proto_of(&mut self, o: ObjId, proto: Option<ObjId>) -> JsResult<bool> {
+        if o == self.realm.object_proto {
+            return Ok(proto.is_none());
+        }
         if let Kind::Proxy(_) = self.heap[o].kind {
             return self.proxy_set_proto(o, proto);
         }
@@ -367,7 +393,7 @@ impl Vm {
         let mut p = proto;
         while let Some(q) = p {
             if q == o {
-                return self.type_error("Cyclic __proto__ value");
+                return Ok(false);
             }
             p = self.heap.proto_of(q);
         }
@@ -395,7 +421,8 @@ impl Vm {
             Kind::TypedArray(t) => {
                 if let PropKey::Index(i) = key {
                     let t = *t;
-                    if i >= t.length || d.is_accessor() || d.writable == Some(false) || d.configurable == Some(false) {
+                    let fixed = [d.writable, d.enumerable, d.configurable].contains(&Some(false));
+                    if i >= self.heap.typed_len(&t) || d.is_accessor() || fixed {
                         return Ok(false);
                     }
                     if let Some(v) = d.value {
@@ -406,18 +433,8 @@ impl Vm {
             }
             _ => {}
         }
-        let is_length = key == PropKey::from(names::LENGTH) && self.heap.array_len(o).is_some();
-        if is_length {
-            if d.is_accessor() || d.enumerable == Some(true) || d.configurable == Some(true) {
-                return Ok(false);
-            }
-            if let Some(v) = d.value {
-                if self.heap[o].has(flag::FROZEN) {
-                    return Ok(self.heap.array_len(o).map(Value::uint) == Some(v));
-                }
-                return self.set_length(o, v);
-            }
-            return Ok(true);
+        if key == PropKey::from(names::LENGTH) && self.heap.array_len(o).is_some() {
+            return self.define_length(o, d);
         }
         let bit = |v: Option<bool>, b: u8, old: u8| match v {
             Some(true) => b,
@@ -426,7 +443,7 @@ impl Vm {
         };
         let old = self.heap.get_own(o, key);
         let Some(old) = old else {
-            if !self.heap[o].has(flag::EXTENSIBLE) {
+            if !self.heap[o].has(flag::EXTENSIBLE) || self.heap.beyond_fixed_length(o, key) {
                 return Ok(false);
             }
             let flags = bit(d.enumerable, attr::E, 0) | bit(d.configurable, attr::C, 0);
@@ -484,11 +501,6 @@ impl Vm {
         set: Option<Value>,
         flags: u8,
     ) -> JsResult<bool> {
-        if let PropKey::Index(_) = key {
-            if self.heap.is_element_key(o) {
-                return self.type_error("Accessors with integer keys are not supported");
-            }
-        }
         let pair = self.accessor_pair(get.unwrap_or(Value::UNDEFINED), set.unwrap_or(Value::UNDEFINED));
         self.heap.define(o, key, pair, flags | attr::ACCESSOR);
         Ok(true)

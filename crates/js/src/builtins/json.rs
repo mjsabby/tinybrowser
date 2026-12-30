@@ -411,7 +411,12 @@ fn revive(vm: &mut Vm, holder: ObjId, key: PropKey, f: Value, depth: usize) -> J
     }
     let v = vm.get(Value::object(holder), key)?;
     if let Some(o) = v.as_object() {
-        for k in vm.enumerable_keys(o)? {
+        let keys = if super::array::is_array(vm, v) {
+            (0..vm.length_of(v)? as u32).map(PropKey::Index).collect()
+        } else {
+            vm.enumerable_keys(o)?
+        };
+        for k in keys {
             let r = revive(vm, o, k, f, depth + 1)?;
             if r.is_undefined() {
                 vm.delete_obj(o, k)?;
@@ -451,7 +456,12 @@ pub fn stringify(vm: &mut Vm, v: Value, replacer: Value, space: Value) -> JsResu
     } else if super::array::is_array(vm, replacer) {
         let mut keys = Vec::new();
         for k in vm.list_from_array_like(replacer)? {
-            if k.is_string() || k.is_number() || k.is_object() {
+            let wrapped = match k.as_object().map(|o| &vm.heap[o].kind) {
+                Some(Kind::Primitive(p)) => p.is_string() || p.is_number(),
+                _ => false,
+            };
+            if k.is_string() || k.is_number() || wrapped {
+                let k = Value::string(vm.to_str(k)?);
                 let k = vm.to_key(k)?;
                 if !keys.contains(&k) {
                     keys.push(k);
@@ -461,7 +471,8 @@ pub fn stringify(vm: &mut Vm, v: Value, replacer: Value, space: Value) -> JsResu
         w.keys = Some(keys);
     }
     let space = match space.as_object().map(|o| &vm.heap[o].kind) {
-        Some(Kind::Primitive(p)) => *p,
+        Some(Kind::Primitive(p)) if p.is_number() => Value::num(vm.to_num(space)?),
+        Some(Kind::Primitive(p)) if p.is_string() => Value::string(vm.to_str(space)?),
         _ => space,
     };
     if space.is_number() {
@@ -636,7 +647,10 @@ impl Writer {
                 self.out.push_unit(b',' as u16);
             }
             self.newline(self.indent.len());
-            let v = super::array::elem(vm, o, i)?;
+            let v = match &vm.heap[o].kind {
+                Kind::Array(_) => super::array::elem(vm, o, i)?,
+                _ => vm.get(Value::object(o), PropKey::Index(i as u32))?,
+            };
             if !self.value(vm, Value::object(o), PropKey::Index(i as u32), v)? {
                 self.out.push_str("null");
             }

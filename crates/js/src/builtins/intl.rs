@@ -33,6 +33,16 @@ const EN_MONTHS: &str =
 const EN_SHORT: &str = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
 const EN_DAYS: &str = "Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday";
 const EN_DAYS_SHORT: &str = "Sun|Mon|Tue|Wed|Thu|Fri|Sat";
+const DE_MONTHS: &str =
+    "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember";
+const DE_SHORT: &str = "Jan.|Feb.|März|Apr.|Mai|Juni|Juli|Aug.|Sept.|Okt.|Nov.|Dez.";
+const DE_DAYS: &str = "Sonntag|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag";
+const DE_DAYS_SHORT: &str = "So|Mo|Di|Mi|Do|Fr|Sa";
+const ES_MONTHS: &str =
+    "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre";
+const ES_SHORT: &str = "ene|feb|mar|abr|may|jun|jul|ago|sept|oct|nov|dic";
+const ES_DAYS: &str = "domingo|lunes|martes|miércoles|jueves|viernes|sábado";
+const ES_DAYS_SHORT: &str = "dom|lun|mar|mié|jue|vie|sáb";
 const CJK_MONTHS: &str = "1月|2月|3月|4月|5月|6月|7月|8月|9月|10月|11月|12月";
 
 macro_rules! locale {
@@ -62,18 +72,20 @@ const LOCALES: &[Locale] = &[
         EN_MONTHS, EN_SHORT, EN_DAYS, EN_DAYS_SHORT),
     locale!("en-GB" '.' ',' 1 false false false "dd/mm/y" "w d m y"
         EN_MONTHS, "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept|Oct|Nov|Dec", EN_DAYS, EN_DAYS_SHORT),
+    locale!("en-IN" '.' ',' 1 false false true "d/m/y" "w d m y"
+        EN_MONTHS, EN_SHORT, EN_DAYS, EN_DAYS_SHORT),
     locale!("de-DE" ',' '.' 1 true true false "d.m.y" "w, d. m y"
-        "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember",
-        "Jan.|Feb.|März|Apr.|Mai|Juni|Juli|Aug.|Sept.|Okt.|Nov.|Dez.",
-        "Sonntag|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag", "So|Mo|Di|Mi|Do|Fr|Sa"),
+        DE_MONTHS, DE_SHORT, DE_DAYS, DE_DAYS_SHORT),
+    locale!("de-CH" '.' '\'' 1 false false false "d.m.y" "w, d. m y"
+        DE_MONTHS, DE_SHORT, DE_DAYS, DE_DAYS_SHORT),
     locale!("fr-FR" ',' '\u{202f}' 1 true true false "dd/mm/y" "w d m y"
         "janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre",
         "janv.|févr.|mars|avr.|mai|juin|juil.|août|sept.|oct.|nov.|déc.",
         "dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi", "dim.|lun.|mar.|mer.|jeu.|ven.|sam."),
     locale!("es-ES" ',' '.' 2 true true false "d/m/y" "w, d de m de y"
-        "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre",
-        "ene|feb|mar|abr|may|jun|jul|ago|sept|oct|nov|dic",
-        "domingo|lunes|martes|miércoles|jueves|viernes|sábado", "dom|lun|mar|mié|jue|vie|sáb"),
+        ES_MONTHS, ES_SHORT, ES_DAYS, ES_DAYS_SHORT),
+    locale!("es-MX" '.' ',' 1 false false false "d/m/y" "w, d de m de y"
+        ES_MONTHS, ES_SHORT, ES_DAYS, ES_DAYS_SHORT),
     locale!("it-IT" ',' '.' 1 true false false "d/m/y" "w d m y"
         "gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre",
         "gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic",
@@ -550,11 +562,15 @@ impl NumberFormat {
         };
         let n = int.len();
         if min != usize::MAX && n >= 3 + min {
-            let head = (n - 1) % 3 + 1;
-            out.push(("integer", int[..head].to_owned()));
-            for i in (head..n).step_by(3) {
+            // Beyond the thousands, India groups by two digits.
+            let size = if l.tag == "en-IN" { 2 } else { 3 };
+            let mut at = (n - 4) % size + 1;
+            out.push(("integer", int[..at].to_owned()));
+            while at < n {
+                let next = if at == n - 3 { n } else { at + size };
                 out.push(("group", l.group.to_string()));
-                out.push(("integer", int[i..i + 3].to_owned()));
+                out.push(("integer", int[at..next].to_owned()));
+                at = next;
             }
         } else {
             out.push(("integer", int.to_owned()));
@@ -840,7 +856,8 @@ pub struct DateFormat {
 
 impl DateFormat {
     /// `date` / `time`: which fields to default to when none are requested.
-    pub(crate) fn new(vm: &mut Vm, locales: Value, o: Value, date: bool, time: bool) -> JsResult<DateFormat> {
+    /// Unless `any`, fields of only that kind count as a request.
+    pub(crate) fn new(vm: &mut Vm, locales: Value, o: Value, date: bool, time: bool, any: bool) -> JsResult<DateFormat> {
         let (tag, locale) = resolve_locale(vm, locales)?;
         if o.is_null() {
             return vm.type_error("Cannot convert undefined or null to object");
@@ -885,13 +902,13 @@ impl DateFormat {
                 return vm.type_error("Can't set option when dateStyle or timeStyle is used");
             }
             f.apply_styles();
-        } else if (date && !has_date && !(has_time && !time)) && !(has_time && time && date) || (!has_date && date && !time) {
-            (f.year, f.month, f.day) = (numeric(), numeric(), numeric());
+        } else if !((date || any) && has_date || (time || any) && has_time) {
+            if date {
+                (f.year, f.month, f.day) = (numeric(), numeric(), numeric());
+            }
             if time {
                 (f.hour, f.minute, f.second) = (numeric(), numeric(), numeric());
             }
-        } else if time && !has_time && !(has_date && date) {
-            (f.hour, f.minute, f.second) = (numeric(), numeric(), numeric());
         }
         Ok(f)
     }
@@ -914,7 +931,7 @@ impl DateFormat {
                 self.second = some("2-digit");
             }
             if t == "full" || t == "long" {
-                self.tz_name = some("short");
+                self.tz_name = some(if t == "full" { "long" } else { "short" });
             }
         }
     }
@@ -928,6 +945,7 @@ impl DateFormat {
         let f = Fields::new(t + zone.offset(t));
         let mut out = self.date_parts(&f);
         let time = self.time_parts(&f);
+        let gap = if time.is_empty() { ", " } else { " " };
         if !time.is_empty() {
             if !out.is_empty() {
                 let wordy = self.date_style.as_deref().is_some_and(|s| s == "full" || s == "long");
@@ -942,7 +960,7 @@ impl DateFormat {
         }
         if let Some(style) = &self.tz_name {
             if !out.is_empty() {
-                out.push(("literal", " ".into()));
+                out.push(("literal", gap.into()));
             }
             let minutes = (zone.offset(t) / 60_000.0) as i64;
             let gmt = |long: bool| {
@@ -961,9 +979,14 @@ impl DateFormat {
             let text = match style.as_str() {
                 "longOffset" => gmt(true),
                 "shortOffset" => gmt(false),
+                "long" | "longGeneric" => zone.long_name(t).unwrap_or_else(|| gmt(true)),
                 _ if zone.name() == "UTC" => "UTC".into(),
-                _ => zone.abbreviation(t).filter(|a| a.starts_with(['E', 'C', 'M', 'P', 'A', 'H']) && a.len() == 3 && !a.starts_with("CE") && !a.starts_with("EE"))
-                    .map_or_else(|| gmt(false), str::to_owned),
+                // Only North American abbreviations are familiar enough.
+                _ if zone.name().starts_with("America/") || zone.name() == "Pacific/Honolulu" => {
+                    let short = zone.abbreviation(t).filter(|a| a.len() <= 4 && a.ends_with('T'));
+                    short.map_or_else(|| gmt(false), str::to_owned)
+                }
+                _ => gmt(false),
             };
             out.push(("timeZoneName", text));
         }
@@ -1115,7 +1138,7 @@ impl DateFormat {
             out.push(("fractionalSecond", format!("{:03}", f.ms)[..self.fraction].to_owned()));
         }
         if self.hour.is_some() && self.hour12 {
-            out.push(("literal", "\u{202f}".into()));
+            out.push(("literal", " ".into()));
             out.push(("dayPeriod", if f.hour < 12 { "AM" } else { "PM" }.into()));
         }
         out
@@ -1514,7 +1537,7 @@ pub(super) fn init(vm: &mut Vm) {
         intl,
         "DateTimeFormat",
         |vm, a| {
-            let f = DateFormat::new(vm, a.get(vm, 0), a.get(vm, 1), true, false)?;
+            let f = DateFormat::new(vm, a.get(vm, 0), a.get(vm, 1), true, false, true)?;
             new_service(vm, a, Service::Date(f))
         },
         &[
@@ -1728,6 +1751,14 @@ fn relative_format(vm: &mut Vm, a: Args) -> JsResult<Value> {
     let f = NumberFormat::new(vm, Value::UNDEFINED, Value::UNDEFINED)?;
     let number = f.format(n.abs());
     let one = number == "1";
+    if style == "narrow" {
+        let short = match unit {
+            "minute" => "min",
+            "month" => "mo",
+            u => &u[..1],
+        };
+        return Ok(vm.str(&if past { format!("{number}{short} ago") } else { format!("in {number}{short}") }));
+    }
     let name = if style == "long" {
         format!("{unit}{}", if one { "" } else { "s" })
     } else {

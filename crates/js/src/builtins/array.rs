@@ -8,15 +8,21 @@ use std::cmp::Ordering;
 
 /// Largest length arrays can have.
 const MAX_LENGTH: f64 = 4294967295.0;
+/// Largest length array-likes can have.
+const MAX_SAFE: f64 = 9007199254740991.0;
 
 pub(super) fn init(vm: &mut Vm) {
     let p = vm.realm.array_proto;
     let c = vm.constructor("Array", 1, construct, p);
+    vm.realm.array_ctor = c;
     vm.methods(
         c,
         &[
             ("isArray", 1, |vm, a| Ok(Value::bool(is_array(vm, a.get(vm, 0))))),
-            ("of", 0, |vm, a| Ok(vm.new_array(a.collect(vm, 0)))),
+            ("of", 0, |vm, a| {
+                let items = a.collect(vm, 0);
+                build(vm, a, items, true)
+            }),
             ("from", 1, from),
             ("fromAsync", 1, from_async),
         ],
@@ -149,6 +155,9 @@ pub(super) fn shared_methods() -> Vec<(&'static str, u8, NativeFn)> {
         ("lastIndexOf", 1, |vm, a| {
             let o = this_object(vm, a)?;
             let len = vm.length_of(Value::object(o))?;
+            if len == 0.0 {
+                return Ok(Value::int(-1));
+            }
             let want = a.get(vm, 0);
             let from = if a.len() > 1 {
                 let i = a.get(vm, 1);
@@ -192,6 +201,9 @@ pub(super) fn is_array(vm: &Vm, v: Value) -> bool {
 pub(super) fn this_object(vm: &mut Vm, a: Args) -> JsResult<ObjId> {
     let v = a.this(vm);
     if let Some(o) = v.as_object() {
+        if matches!(&vm.heap[o].kind, Kind::TypedArray(t) if vm.heap[t.buffer].has(flag::DETACHED)) {
+            return vm.type_error("Cannot perform the operation on a detached ArrayBuffer");
+        }
         return Ok(o);
     }
     let o = vm.to_object(v)?;
@@ -235,7 +247,45 @@ fn set_elem(vm: &mut Vm, o: ObjId, i: usize, v: Value) -> JsResult<()> {
 fn this_items(vm: &mut Vm, a: Args) -> JsResult<Vec<Value>> {
     let o = this_object(vm, a)?;
     let len = checked_len(vm, o)?;
-    (0..len).map(|i| elem(vm, o, i)).collect()
+    items(vm, o, len)
+}
+
+/// The first `len` elements of an array-like, holes read as undefined.
+fn items(vm: &mut Vm, o: ObjId, len: usize) -> JsResult<Vec<Value>> {
+    if let Kind::Array(v) = &vm.heap[o].kind {
+        if v.len() == len && !v.iter().any(|v| v.is_hole()) {
+            return Ok(v.clone());
+        }
+    }
+    let mut out = Vec::with_capacity(len.min(1 << 16));
+    for i in 0..len {
+        out.push(elem(vm, o, i)?);
+        vm.heap.charge(8);
+        vm.tick()?;
+    }
+    Ok(out)
+}
+
+/// Moves an element to another position, or a hole.
+fn move_elem(vm: &mut Vm, o: ObjId, from: f64, to: f64) -> JsResult<()> {
+    let k = index_key(vm, to as usize)?;
+    vm.tick()?;
+    match elem_if_present(vm, o, from as usize)? {
+        Some(v) => vm.set(Value::object(o), k, v),
+        None => vm.delete(Value::object(o), k),
+    }
+}
+
+fn delete_elem(vm: &mut Vm, o: ObjId, i: f64) -> JsResult<()> {
+    let k = index_key(vm, i as usize)?;
+    vm.delete(Value::object(o), k)
+}
+
+fn set_len(vm: &mut Vm, o: ObjId, len: f64) -> JsResult<()> {
+    if len > MAX_SAFE {
+        return vm.type_error("Pushing elements past 2 ** 53 - 1 is not possible");
+    }
+    vm.set(Value::object(o), names::LENGTH.into(), Value::num(len))
 }
 
 fn checked_len(vm: &mut Vm, o: ObjId) -> JsResult<usize> {
@@ -270,6 +320,27 @@ fn construct(vm: &mut Vm, a: Args) -> JsResult<Value> {
     Ok(Value::object(vm.heap.new_object(Some(proto), Kind::Array(items))))
 }
 
+/// Finishes `Array.from` and `Array.of`, which create an instance of whatever
+/// constructor they are called on.
+fn build(vm: &mut Vm, a: Args, items: Vec<Value>, pass_len: bool) -> JsResult<Value> {
+    let c = a.this(vm);
+    if c == Value::object(vm.realm.array_ctor) || !vm.is_constructor(c) {
+        return Ok(vm.new_array(items));
+    }
+    let len = Value::index(items.len());
+    let list = vm.new_array(items);
+    vm.protect(list);
+    let out = vm.construct(c, if pass_len { std::slice::from_ref(&len) } else { &[] }, c)?;
+    vm.protect(out);
+    let (Some(o), Some(l)) = (out.as_object(), list.as_object()) else { return Ok(out) };
+    for i in 0..len.as_num() as usize {
+        let v = elem(vm, l, i)?;
+        vm.create_data(o, PropKey::Index(i as u32), v)?;
+    }
+    vm.set(out, names::LENGTH.into(), len)?;
+    Ok(out)
+}
+
 fn from(vm: &mut Vm, a: Args) -> JsResult<Value> {
     let (src, f, this) = (a.get(vm, 0), a.get(vm, 1), a.get(vm, 2));
     let cb = if f.is_undefined() { None } else { Some(vm.callback(f, this)?) };
@@ -277,38 +348,40 @@ fn from(vm: &mut Vm, a: Args) -> JsResult<Value> {
         let t = vm.brief(src);
         return vm.type_error(format!("{t} is not iterable"));
     }
-    let iterable = vm.get(src, sym::ITERATOR.into())?;
-    let list = if iterable.is_nullish() {
+    let method = vm.get(src, sym::ITERATOR.into())?;
+    let out = vm.new_array(Vec::new());
+    vm.protect(out);
+    if method.is_nullish() {
         let o = vm.to_object(src)?;
         let len = checked_len(vm, o)?;
         vm.protect(Value::object(o));
-        let Some(cb) = &cb else {
-            let list = (0..len).map(|i| elem(vm, o, i)).collect::<JsResult<Vec<_>>>()?;
-            return Ok(vm.new_array(list));
-        };
-        // `Array.from({length: n}, (_, i) => …)` need not build a list first.
-        let out = vm.new_array(Vec::with_capacity(len.min(1 << 20)));
-        vm.protect(out);
         for i in 0..len {
-            let v = elem(vm, o, i)?;
-            let v = vm.run_callback(cb, &[v, Value::index(i)])?;
+            let mut v = elem(vm, o, i)?;
+            if let Some(cb) = &cb {
+                v = vm.run_callback(cb, &[v, Value::index(i)])?;
+            }
             vm.append(out, v);
+            vm.tick()?;
         }
-        return Ok(out);
-    } else {
-        vm.iterate_to_vec(src)?
-    };
-    let out = vm.new_array(list);
-    if let (Some(cb), Some(o)) = (cb, out.as_object()) {
-        vm.protect(out);
-        let len = vm.heap.array_len(o).unwrap_or(0) as usize;
-        for i in 0..len {
-            let v = elem(vm, o, i)?;
-            let v = vm.run_callback(&cb, &[v, Value::index(i)])?;
-            vm.heap.define(o, PropKey::Index(i as u32), v, attr::ALL);
-        }
+        let list = vm.array_items_of(out);
+        return build(vm, a, list, true);
     }
-    Ok(out)
+    let Some(cb) = cb else {
+        let list = vm.iterate_to_vec(src)?;
+        return build(vm, a, list, false);
+    };
+    let at = vm.open_iter(src)?;
+    let mut i = 0;
+    while let Some(v) = vm.iter_next(at)? {
+        match vm.run_callback(&cb, &[v, Value::index(i)]) {
+            Ok(v) => vm.append(out, v),
+            Err(t) => return Err(vm.iter_abort(at, t)),
+        }
+        i += 1;
+        vm.tick()?;
+    }
+    let list = vm.array_items_of(out);
+    build(vm, a, list, false)
 }
 
 fn from_async(vm: &mut Vm, a: Args) -> JsResult<Value> {
@@ -327,6 +400,14 @@ fn from_async(vm: &mut Vm, a: Args) -> JsResult<Value> {
 }
 
 impl Vm {
+    /// Takes the elements out of an array the caller created.
+    fn array_items_of(&mut self, arr: Value) -> Vec<Value> {
+        match arr.as_object().map(|o| &mut self.heap[o].kind) {
+            Some(Kind::Array(v)) => std::mem::take(v),
+            _ => Vec::new(),
+        }
+    }
+
     /// Appends to an array the caller created.
     #[inline]
     pub(crate) fn append(&mut self, arr: Value, v: Value) {
@@ -391,6 +472,7 @@ fn map(vm: &mut Vm, a: Args) -> JsResult<Value> {
             None => Value::HOLE,
         };
         vm.append(out, v);
+        vm.tick()?;
     }
     Ok(out)
 }
@@ -450,6 +532,7 @@ fn flatten(vm: &mut Vm, o: ObjId, depth: f64, out: &mut Vec<Value>) -> JsResult<
             }
             None => out.push(v),
         }
+        vm.tick()?;
     }
     Ok(())
 }
@@ -485,6 +568,9 @@ fn reduce(vm: &mut Vm, a: Args, right: bool) -> JsResult<Value> {
 
 fn search_start(vm: &mut Vm, a: Args, o: ObjId) -> JsResult<(usize, usize)> {
     let len = vm.length_of(Value::object(o))?;
+    if len == 0.0 {
+        return Ok((0, 0));
+    }
     let from = a.get(vm, 1);
     let from = vm.relative_index(from, len, 0.0)?;
     Ok((len as usize, from as usize))
@@ -527,6 +613,7 @@ fn join_items(vm: &mut Vm, o: ObjId, sep: StrId, locale: bool, a: Args) -> JsRes
         if buf.len() > crate::string::MAX_LEN {
             return vm.range_error("Invalid string length");
         }
+        vm.tick()?;
     }
     vm.heap.charge(buf.len());
     Ok(Value::string(vm.heap.str_from_buf(buf)))
@@ -555,6 +642,8 @@ fn concat(vm: &mut Vm, a: Args) -> JsResult<Value> {
         for i in 0..len {
             let v = elem_if_present(vm, o, i)?.unwrap_or(Value::HOLE);
             out.push(v);
+            vm.heap.charge(8);
+            vm.tick()?;
         }
     }
     Ok(vm.new_array(out))
@@ -564,19 +653,22 @@ pub(super) fn copy_within(vm: &mut Vm, a: Args) -> JsResult<Value> {
     let o = this_object(vm, a)?;
     let len = vm.length_of(Value::object(o))?;
     let args = [a.get(vm, 0), a.get(vm, 1), a.get(vm, 2)];
-    let to = vm.relative_index(args[0], len, 0.0)?;
-    let from = vm.relative_index(args[1], len, 0.0)?;
+    let mut to = vm.relative_index(args[0], len, 0.0)?;
+    let mut from = vm.relative_index(args[1], len, 0.0)?;
     let end = vm.relative_index(args[2], len, len)?;
-    let count = (end - from).min(len - to).max(0.0) as usize;
-    let items = (0..count).map(|i| elem_if_present(vm, o, from as usize + i)).collect::<JsResult<Vec<_>>>()?;
-    for (i, v) in items.into_iter().enumerate() {
-        match v {
-            Some(v) => set_elem(vm, o, to as usize + i, v)?,
-            None => {
-                let k = index_key(vm, to as usize + i)?;
-                vm.delete(Value::object(o), k)?;
-            }
-        }
+    let mut count = (end - from).min(len - to);
+    // Overlapping ranges are copied from the far end.
+    let mut step = 1.0;
+    if from < to && to < from + count {
+        step = -1.0;
+        from += count - 1.0;
+        to += count - 1.0;
+    }
+    while count > 0.0 {
+        move_elem(vm, o, from, to)?;
+        from += step;
+        to += step;
+        count -= 1.0;
     }
     Ok(Value::object(o))
 }
@@ -639,18 +731,20 @@ fn push(vm: &mut Vm, a: Args) -> JsResult<Value> {
         vm.heap.charge(a.len() * 8);
         return Ok(Value::uint(vm.heap.array_len(o).unwrap_or(0)));
     }
-    let me = Value::object(o);
-    let len = vm.length_of(me)?;
+    let len = vm.length_of(Value::object(o))?;
     if !vm.heap[o].has(flag::EXTENSIBLE) && a.len() > 0 {
         return vm.type_error(format!("Cannot add property {len}, object is not extensible"));
+    }
+    let new = len + a.len() as f64;
+    if new > MAX_SAFE {
+        return vm.type_error("Pushing elements past 2 ** 53 - 1 is not possible");
     }
     for i in 0..a.len() {
         let v = a.get(vm, i);
         set_elem(vm, o, len as usize + i, v)?;
     }
-    let new = Value::num(len + a.len() as f64);
-    vm.set(me, names::LENGTH.into(), new)?;
-    Ok(new)
+    set_len(vm, o, new)?;
+    Ok(Value::num(new))
 }
 
 fn shift(vm: &mut Vm, a: Args) -> JsResult<Value> {
@@ -663,19 +757,20 @@ fn shift(vm: &mut Vm, a: Args) -> JsResult<Value> {
             return Ok(items.remove(0).or_undefined());
         }
     }
-    let me = Value::object(o);
-    let items = this_items(vm, a)?;
-    let Some((first, rest)) = items.split_first() else {
-        vm.set(me, names::LENGTH.into(), Value::ZERO)?;
+    let len = vm.length_of(Value::object(o))?;
+    if len == 0.0 {
+        set_len(vm, o, 0.0)?;
         return Ok(Value::UNDEFINED);
-    };
-    for (i, v) in rest.iter().enumerate() {
-        set_elem(vm, o, i, *v)?;
     }
-    let k = index_key(vm, rest.len())?;
-    vm.delete(me, k)?;
-    vm.set(me, names::LENGTH.into(), Value::index(rest.len()))?;
-    Ok(*first)
+    let first = elem(vm, o, 0)?;
+    let mut k = 1.0;
+    while k < len {
+        move_elem(vm, o, k, k - 1.0)?;
+        k += 1.0;
+    }
+    delete_elem(vm, o, len - 1.0)?;
+    set_len(vm, o, len - 1.0)?;
+    Ok(first)
 }
 
 fn unshift(vm: &mut Vm, a: Args) -> JsResult<Value> {
@@ -688,14 +783,23 @@ fn unshift(vm: &mut Vm, a: Args) -> JsResult<Value> {
             return Ok(Value::index(items.len()));
         }
     }
-    let mut items = new;
-    items.extend(this_items(vm, a)?);
-    for (i, v) in items.iter().enumerate() {
-        set_elem(vm, o, i, *v)?;
+    let len = vm.length_of(Value::object(o))?;
+    let n = new.len() as f64;
+    if n > 0.0 {
+        if len + n > MAX_SAFE {
+            return vm.type_error("Pushing elements past 2 ** 53 - 1 is not possible");
+        }
+        let mut k = len;
+        while k > 0.0 {
+            k -= 1.0;
+            move_elem(vm, o, k, k + n)?;
+        }
+        for (i, v) in new.into_iter().enumerate() {
+            set_elem(vm, o, i, v)?;
+        }
     }
-    let len = Value::index(items.len());
-    vm.set(Value::object(o), names::LENGTH.into(), len)?;
-    Ok(len)
+    set_len(vm, o, len + n)?;
+    Ok(Value::num(len + n))
 }
 
 fn reverse(vm: &mut Vm, a: Args) -> JsResult<Value> {
@@ -706,17 +810,21 @@ fn reverse(vm: &mut Vm, a: Args) -> JsResult<Value> {
         }
         return Ok(Value::object(o));
     }
-    let len = vm.length_of(Value::object(o))? as usize;
-    let mut items = (0..len).map(|i| elem_if_present(vm, o, i)).collect::<JsResult<Vec<_>>>()?;
-    items.reverse();
-    for (i, v) in items.into_iter().enumerate() {
-        match v {
-            Some(v) => set_elem(vm, o, i, v)?,
-            None => {
-                let k = index_key(vm, i)?;
-                vm.delete(Value::object(o), k)?;
+    let len = vm.length_of(Value::object(o))?;
+    let (mut lo, mut hi) = (0.0, len - 1.0);
+    while lo < hi {
+        let a = elem_if_present(vm, o, lo as usize)?;
+        let b = elem_if_present(vm, o, hi as usize)?;
+        for (i, v, other) in [(lo, b, a), (hi, a, b)] {
+            match v {
+                Some(v) => set_elem(vm, o, i as usize, v)?,
+                None if other.is_some() => delete_elem(vm, o, i)?,
+                None => {}
             }
         }
+        lo += 1.0;
+        hi -= 1.0;
+        vm.tick()?;
     }
     Ok(Value::object(o))
 }
@@ -737,6 +845,7 @@ fn slice(vm: &mut Vm, a: Args) -> JsResult<Value> {
     let mut out = Vec::with_capacity((to - from).min(1 << 20));
     for i in from..to {
         out.push(elem_if_present(vm, o, i)?.unwrap_or(Value::HOLE));
+        vm.tick()?;
     }
     Ok(vm.new_array(out))
 }
@@ -768,17 +877,41 @@ fn splice(vm: &mut Vm, a: Args) -> JsResult<Value> {
             return Ok(vm.new_array(removed));
         }
     }
-    let mut items = (0..len as usize).map(|i| elem(vm, o, i)).collect::<JsResult<Vec<_>>>()?;
-    let removed = items.splice(from..to, new).collect();
-    let me = Value::object(o);
-    for (i, v) in items.iter().enumerate().skip(from) {
-        set_elem(vm, o, i, *v)?;
+    let n = new.len() as f64;
+    if len + n - count > MAX_SAFE {
+        return vm.type_error("Pushing elements past 2 ** 53 - 1 is not possible");
     }
-    for i in items.len()..len as usize {
-        let k = index_key(vm, i)?;
-        vm.delete(me, k)?;
+    if count > MAX_LENGTH {
+        return vm.range_error("Invalid array length");
     }
-    vm.set(me, names::LENGTH.into(), Value::index(items.len()))?;
+    let mut removed = Vec::new();
+    for i in from..to {
+        removed.push(elem_if_present(vm, o, i)?.unwrap_or(Value::HOLE));
+        vm.heap.charge(8);
+        vm.tick()?;
+    }
+    if n < count {
+        let mut k = start;
+        while k < len - count {
+            move_elem(vm, o, k + count, k + n)?;
+            k += 1.0;
+        }
+        let mut k = len;
+        while k > len - count + n {
+            k -= 1.0;
+            delete_elem(vm, o, k)?;
+        }
+    } else if n > count {
+        let mut k = len - count;
+        while k > start {
+            k -= 1.0;
+            move_elem(vm, o, k + count, k + n)?;
+        }
+    }
+    for (i, v) in new.into_iter().enumerate() {
+        set_elem(vm, o, from + i, v)?;
+    }
+    set_len(vm, o, len - count + n)?;
     Ok(vm.new_array(removed))
 }
 
@@ -799,11 +932,12 @@ fn sort(vm: &mut Vm, a: Args) -> JsResult<Value> {
     let f = comparator(vm, a)?;
     let o = this_object(vm, a)?;
     let len = checked_len(vm, o)?;
-    let mut items = Vec::with_capacity(len);
+    let mut items = Vec::with_capacity(len.min(1 << 24));
     for i in 0..len {
         if let Some(v) = elem_if_present(vm, o, i)? {
             items.push(v);
         }
+        vm.tick()?;
     }
     let present = items.len();
     let mut items = sort_values(vm, items, f)?;

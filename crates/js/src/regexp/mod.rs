@@ -87,6 +87,12 @@ pub struct Program {
     anchored: bool,
 }
 
+/// Reports what is wrong with a literal, if anything.
+pub fn check(pattern: StrView<'_>, flags: StrView<'_>) -> Result<(), String> {
+    let flags = Flags::parse(flags).ok_or("Invalid regular expression flags")?;
+    parse::parse(pattern, flags).map(|_| ())
+}
+
 /// Compiles a pattern given in UTF-16.
 pub fn compile(pattern: StrView<'_>, flags: Flags) -> Result<Program, String> {
     let tree = parse::parse(pattern, flags)?;

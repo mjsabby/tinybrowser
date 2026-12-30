@@ -273,13 +273,15 @@ impl Vm {
         let Some(h) = home.as_object() else { return self.reference_error("'super' keyword unexpected here") };
         match self.proto_of(h)? {
             Some(p) => self.get_obj(p, key, this),
-            None => Ok(Value::UNDEFINED),
+            None => self.nullish_access(Value::NULL, key, "read", "reading"),
         }
     }
     pub(super) fn set_super(&mut self, home: Value, key: Value, v: Value, this: Value) -> JsResult<()> {
         let key = self.to_key(key)?;
         let Some(h) = home.as_object() else { return self.reference_error("'super' keyword unexpected here") };
-        let start = self.proto_of(h)?.unwrap_or(h);
+        let Some(start) = self.proto_of(h)? else {
+            return self.nullish_access(Value::NULL, key, "set", "setting");
+        };
         if !self.set_obj(start, key, v, this)? {
             let k = self.heap.key_to_string(key);
             return self.type_error(format!("Cannot assign to read only property '{k}' of object"));

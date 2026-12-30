@@ -274,8 +274,13 @@ impl Vm {
     }
     /// The `length` of an array-like.
     pub(crate) fn length_of(&mut self, v: Value) -> JsResult<f64> {
-        if let Some(n) = v.as_object().and_then(|o| self.heap.array_len(o)) {
-            return Ok(n as f64);
+        if let Some(o) = v.as_object() {
+            if let Some(n) = self.heap.array_len(o) {
+                return Ok(n as f64);
+            }
+            if let Kind::TypedArray(t) = &self.heap[o].kind {
+                return Ok(self.heap.typed_len(t) as f64);
+            }
         }
         let l = self.get(v, names::LENGTH.into())?;
         self.to_length(l)

@@ -169,18 +169,29 @@ pub fn word_at(s: &str, at: usize) -> (usize, usize) {
     let at = at.min(s.len());
     let Some(c) = s[at..].chars().next().or_else(|| s[..at].chars().next_back()) else { return (0, 0) };
     let kind = word_kind(c);
+    let digit = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
+    // Whether the character `c` at `i` belongs to the word around it.
+    let joins = |i: usize, c: char| {
+        let after = || s[i + c.len_utf8()..].chars().next();
+        let before = || s[..i].chars().next_back();
+        word_kind(c) == kind
+            || (kind == WordKind::Word
+                && match c {
+                    '\'' | '’' => after().is_some_and(char::is_alphabetic) && before().is_some_and(char::is_alphabetic),
+                    '.' | ',' => digit(before()) && digit(after()),
+                    _ => false,
+                })
+    };
     let mut start = at;
     for (i, c) in s[..at].char_indices().rev() {
-        let joins = word_kind(c) == kind || (kind == WordKind::Word && matches!(c, '\'' | '’'));
-        if !joins {
+        if !joins(i, c) {
             break;
         }
         start = i;
     }
     let mut end = at;
     for (i, c) in s[at..].char_indices() {
-        let joins = word_kind(c) == kind || (kind == WordKind::Word && matches!(c, '\'' | '’'));
-        if !joins {
+        if !joins(at + i, c) {
             break;
         }
         end = at + i + c.len_utf8();
@@ -213,5 +224,9 @@ mod tests {
         assert_eq!(word_at(s, 1), (0, 5));
         assert_eq!(word_at(s, 8), (7, 10));
         assert_eq!(word_at(s, 5), (5, 6));
+        let s = "it's 3.5, ok.";
+        assert_eq!(word_at(s, 0), (0, 4));
+        assert_eq!(word_at(s, 5), (5, 8));
+        assert_eq!(word_at(s, 10), (10, 12));
     }
 }

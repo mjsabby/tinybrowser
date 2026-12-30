@@ -14,7 +14,7 @@ use super::lexer::{Lexer, Tok, Token};
 use crate::heap::Heap;
 use crate::names;
 use crate::value::{NameKey, PropKey, StrId};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 type PResult<T> = Result<T, SyntaxError>;
 
@@ -60,11 +60,23 @@ struct ScopeB {
     refs: Vec<RefB>,
     /// Where hoisted function declarations are instantiated.
     hoist_pos: u32,
+    /// `var` names declared inside this block but living in the function scope.
+    through: HashSet<Name>,
+    /// Scope of a destructured `catch` parameter, which `var` may not shadow.
+    strict_catch: bool,
 }
 
 impl ScopeB {
     fn new(kind: ScopeKind, pos: u32) -> ScopeB {
-        ScopeB { kind, vars: Vec::new(), index: HashMap::new(), refs: Vec::new(), hoist_pos: pos }
+        ScopeB {
+            kind,
+            vars: Vec::new(),
+            index: HashMap::new(),
+            refs: Vec::new(),
+            hoist_pos: pos,
+            through: HashSet::new(),
+            strict_catch: false,
+        }
     }
     fn find(&self, name: Name) -> Option<usize> {
         if self.vars.len() > 8 {
@@ -98,6 +110,18 @@ struct Ctx {
     super_prop: bool,
     super_call: bool,
     new_target: bool,
+    /// Class field initialiser or static block: no `arguments`.
+    class_init: bool,
+    /// Static block: `await` is reserved.
+    static_block: bool,
+}
+
+/// Private names of a class body being parsed.
+#[derive(Default)]
+struct PrivateEnv {
+    /// Name to (static, has getter, has setter); both flags off for the rest.
+    declared: HashMap<Name, (bool, bool, bool)>,
+    used: Vec<(Name, u32)>,
 }
 
 pub struct Options {
@@ -117,16 +141,30 @@ pub struct Parser<'s, 'h> {
     allow_await: bool,
     has_await: bool,
     no_in: bool,
-    /// Offset of a `{a = 1}` that must still become a pattern.
-    cover_error: Option<u32>,
+    /// A construct such as `{a = 1}` that must still become a pattern.
+    cover_error: Option<CoverError>,
+    /// Starts of expressions that cannot turn into patterns because they are
+    /// parenthesised or have a comma after a rest element.
+    fixed: HashSet<u32>,
+    /// Where an arrow function may start: the beginning of an assignment
+    /// expression.
+    arrow_at: u32,
+    /// Latest `yield` or `await` expression in the current function.
+    suspends: Option<u32>,
+    /// Latest use of `await` as an identifier.
+    await_ident: Option<u32>,
+    privates: Vec<PrivateEnv>,
     depth: u32,
     hidden: u32,
 }
 
+type CoverError = (u32, &'static str);
+
 struct Saved {
     ctx: Ctx,
     no_in: bool,
-    cover_error: Option<u32>,
+    cover_error: Option<CoverError>,
+    suspends: Option<u32>,
 }
 
 fn is_lexical(k: VarKind) -> bool {
@@ -144,6 +182,8 @@ pub fn parse_program(src: &str, heap: &mut Heap, opts: Options) -> PResult<Progr
         super_prop: false,
         super_call: false,
         new_target: false,
+        class_init: false,
+        static_block: false,
     };
     let mut p = Parser {
         lx,
@@ -157,6 +197,11 @@ pub fn parse_program(src: &str, heap: &mut Heap, opts: Options) -> PResult<Progr
         has_await: false,
         no_in: false,
         cover_error: None,
+        fixed: HashSet::new(),
+        arrow_at: u32::MAX,
+        suspends: None,
+        await_ident: None,
+        privates: Vec::new(),
         depth: 0,
         hidden: 0,
     };
@@ -207,6 +252,7 @@ impl Parser<'_, '_> {
             Tok::Num | Tok::BigInt => "Unexpected number".to_owned(),
             Tok::Str => "Unexpected string".to_owned(),
             Tok::TemplateFull | Tok::TemplateHead => "Unexpected template string".to_owned(),
+            Tok::EscapedKeyword => "Keyword must not contain escaped characters".to_owned(),
             k => format!("Unexpected token '{}'", k.text()),
         };
         self.fail(msg, t.start)
@@ -275,6 +321,8 @@ impl Parser<'_, '_> {
             return self.fail("let is disallowed as a lexically bound name", pos);
         }
         let dup = |p: &Self| p.fail(format!("Identifier '{}' has already been declared", p.text(name)), pos);
+        // Functions at the top of a module are lexical, unlike in scripts.
+        let module_level = self.module && self.scopes.len() == 1;
         if kind == VarKind::Var {
             let mut i = self.scopes.len() - 1;
             loop {
@@ -282,7 +330,11 @@ impl Parser<'_, '_> {
                 if let Some(v) = s.find(name) {
                     let v = &s.vars[v];
                     let is_fn_scope = matches!(s.kind, ScopeKind::Function { .. });
-                    if is_lexical(v.kind) || (v.kind == VarKind::Function && !is_fn_scope) {
+                    let lexical_fn = !is_fn_scope || (self.module && i == 0);
+                    if is_lexical(v.kind)
+                        || (v.kind == VarKind::Function && lexical_fn)
+                        || (v.kind == VarKind::Catch && s.strict_catch)
+                    {
                         return dup(self);
                     }
                     if is_fn_scope {
@@ -296,12 +348,16 @@ impl Parser<'_, '_> {
                     self.scopes[i].add(name, kind, 0);
                     return Ok(());
                 }
+                self.scopes[i].through.insert(name);
                 i -= 1;
             }
         }
         let s = self.scope();
+        if s.through.contains(&name) {
+            return dup(self);
+        }
         if let Some(i) = s.find(name) {
-            let fn_level = matches!(s.kind, ScopeKind::Function { .. });
+            let fn_level = matches!(s.kind, ScopeKind::Function { .. }) && !module_level;
             let old = &mut s.vars[i];
             // Functions may redeclare vars, params and functions at function level.
             let ok = kind == VarKind::Function
@@ -413,7 +469,12 @@ impl Parser<'_, '_> {
     }
 
     fn save(&mut self, ctx: Ctx) -> Saved {
-        let s = Saved { ctx: self.ctx, no_in: self.no_in, cover_error: self.cover_error };
+        let s = Saved {
+            ctx: self.ctx,
+            no_in: self.no_in,
+            cover_error: self.cover_error,
+            suspends: self.suspends.take(),
+        };
         self.ctx = ctx;
         self.no_in = false;
         self.cover_error = None;
@@ -423,6 +484,7 @@ impl Parser<'_, '_> {
         self.ctx = s.ctx;
         self.no_in = s.no_in;
         self.cover_error = s.cover_error;
+        self.suspends = s.suspends;
     }
 
     // ---- statements ----------------------------------------------------
@@ -543,11 +605,16 @@ impl Parser<'_, '_> {
                         let p = self.binding(VarKind::Catch)?;
                         self.expect(Tok::RParen)?;
                         self.mark_initialized(0);
+                        self.scope().strict_catch = !matches!(p, Pattern::Ident(..));
                         Some(p)
                     } else {
                         None
                     };
+                    let at = self.tok.start;
                     let body = self.block()?;
+                    if let Some(v) = body.scope.vars.iter().find(|v| self.scopes.last().is_some_and(|s| s.find(v.name).is_some())) {
+                        return self.fail(format!("Identifier '{}' has already been declared", self.text(v.name)), at);
+                    }
                     let scope = self.close_scope(None);
                     Some(Catch { scope, param, body })
                 } else {
@@ -598,14 +665,14 @@ impl Parser<'_, '_> {
                 if next == Tok::LParen || next == Tok::Dot {
                     return self.expression_statement(pos);
                 }
-                if !self.module || self.scopes.len() > 1 {
-                    return self.fail("Cannot use import statement outside a module", pos);
+                if !self.module || self.scopes.len() > 1 || !decl {
+                    return self.fail("Cannot use import statement outside a module's top level", pos);
                 }
                 let i = self.import()?;
                 stmt(StmtKind::Import(i))
             }
             Tok::Export => {
-                if !self.module || self.scopes.len() > 1 {
+                if !self.module || self.scopes.len() > 1 || !decl {
                     return self.fail("Unexpected token 'export'", pos);
                 }
                 let e = self.export()?;
@@ -620,24 +687,33 @@ impl Parser<'_, '_> {
                     let k = self.declaration(VarKind::Let)?;
                     return stmt(k);
                 }
-                if name == names::ASYNC && decl {
+                if name == names::ASYNC {
                     let next = self.peek()?;
                     if next.kind == Tok::Function && !next.nl {
+                        if !decl {
+                            return self.fail("Async functions can only be declared at the top level of a block", pos);
+                        }
                         self.advance()?;
                         let f = self.function_declaration(true, pos)?;
                         return stmt(StmtKind::Function(f));
                     }
                 }
-                if self.peek()?.kind == Tok::Colon {
-                    self.advance()?;
-                    self.advance()?;
-                    let body = self.statement(false)?;
-                    return stmt(StmtKind::Labeled(name, Box::new(body)));
-                }
-                self.expression_statement(pos)
+                self.labeled_or_expression(pos)
             }
+            Tok::Ident => self.labeled_or_expression(pos),
             _ => self.expression_statement(pos),
         }
+    }
+
+    fn labeled_or_expression(&mut self, pos: u32) -> PResult<Stmt> {
+        if matches!(self.lx.next_byte(), b':' | b'/' | b'\n' | b'\r') && self.peek()?.kind == Tok::Colon {
+            let t = self.advance()?;
+            self.check_binding_name(&t)?;
+            self.advance()?;
+            let body = self.statement(false)?;
+            return Ok(Stmt { pos, kind: StmtKind::Labeled(t.name, Box::new(body)) });
+        }
+        self.expression_statement(pos)
     }
 
     fn expression_statement(&mut self, pos: u32) -> PResult<Stmt> {
@@ -713,11 +789,14 @@ impl Parser<'_, '_> {
             self.no_in = false;
             init = Some(ForInit::Decl(kind, d));
         } else if !self.at(Tok::Semi) {
-            let starts_async = self.at_word(names::ASYNC);
+            let async_of = self.at_word(names::ASYNC) && {
+                let next = self.peek()?;
+                next.kind == Tok::Ident && next.name == names::OF
+            };
             self.no_in = true;
             let e = self.expression_cover()?;
             self.no_in = false;
-            if (self.at_word(names::OF) && !starts_async) || self.at(Tok::In) {
+            if (self.at_word(names::OF) && (is_await || !async_of)) || self.at(Tok::In) {
                 let target = self.to_pattern(e)?;
                 return self.for_each(ForTarget::Assign(target), is_await);
             }
@@ -827,7 +906,14 @@ impl Parser<'_, '_> {
         Ok(())
     }
     fn module_export_name(&mut self) -> PResult<Name> {
-        if self.at(Tok::Str) || self.tok.name != names::EMPTY {
+        if self.at(Tok::Str) {
+            let t = self.advance()?;
+            if self.heap[t.name].view().code_points().any(|c| (0xd800..0xe000).contains(&c)) {
+                return self.fail("Invalid module export name: contains unpaired surrogate character", t.start);
+            }
+            return Ok(t.name);
+        }
+        if self.tok.name != names::EMPTY && self.tok.kind != Tok::PrivateName {
             return Ok(self.advance()?.name);
         }
         self.unexpected()
@@ -858,7 +944,12 @@ impl Parser<'_, '_> {
                 let e = Expr { pos: start, end: self.prev_end, kind: ExprKind::Function(f) };
                 return Ok(Export::Default(e));
             }
-            if self.at(Tok::Class) && self.peek()?.kind == Tok::Ident {
+            let next = if self.at(Tok::Class) { Some(self.peek()?.kind) } else { None };
+            if next.is_some_and(|k| k != Tok::Ident) {
+                let c = self.class(false)?;
+                return Ok(Export::Default(Expr { pos: start, end: self.prev_end, kind: ExprKind::Class(c) }));
+            }
+            if next.is_some() {
                 let c = self.class(true)?;
                 let name = c.name.unwrap_or(names::DEFAULT);
                 let s = Stmt { pos: start, kind: StmtKind::Class(c) };
@@ -876,9 +967,14 @@ impl Parser<'_, '_> {
         }
         if self.eat(Tok::LBrace)? {
             let mut list = Vec::new();
+            let mut not_local = None;
             while !self.eat(Tok::RBrace)? {
-                let pos = self.tok.start;
+                let t = self.tok;
+                let pos = t.start;
                 let local = self.module_export_name()?;
+                if t.kind != Tok::Ident || self.check_binding_name(&t).is_err() {
+                    not_local.get_or_insert(pos);
+                }
                 let exported = if self.eat_word(names::AS)? { self.module_export_name()? } else { local };
                 list.push((local, exported, pos));
                 if !self.at(Tok::RBrace) {
@@ -892,6 +988,9 @@ impl Parser<'_, '_> {
                 return Ok(Export::From(from, strip(list)));
             }
             self.semicolon()?;
+            if let Some(pos) = not_local {
+                return self.fail("Only declared names can be exported", pos);
+            }
             for (local, _, pos) in &list {
                 self.reference(*local, *pos, false);
             }
@@ -915,11 +1014,26 @@ impl Parser<'_, '_> {
 
     // ---- bindings ------------------------------------------------------
 
-    fn check_binding_name(&self, t: &Token) -> PResult<()> {
+    /// Rejects words that are reserved in strict code or the current context.
+    fn check_binding_name(&mut self, t: &Token) -> PResult<()> {
         let n = t.name;
-        let reserved = [names::LET, names::STATIC, names::YIELD].contains(&n)
-            || (n == names::AWAIT && (self.module || self.ctx.is_async));
-        if reserved {
+        const RESERVED: [Name; 9] = [
+            names::LET,
+            names::STATIC,
+            names::YIELD,
+            names::IMPLEMENTS,
+            names::INTERFACE,
+            names::PACKAGE,
+            names::PRIVATE,
+            names::PROTECTED,
+            names::PUBLIC,
+        ];
+        if n == names::AWAIT {
+            self.await_ident = Some(t.start);
+        }
+        if RESERVED.contains(&n)
+            || (n == names::AWAIT && (self.module || self.ctx.is_async || self.ctx.static_block))
+        {
             return self.fail(format!("Unexpected strict mode reserved word '{}'", self.text(n)), t.start);
         }
         Ok(())
@@ -1006,17 +1120,20 @@ impl Parser<'_, '_> {
 
     fn check_cover(&self) -> PResult<()> {
         match self.cover_error {
-            Some(pos) => self.fail("Invalid shorthand property initializer", pos),
+            Some((pos, message)) => self.fail(message, pos),
             None => Ok(()),
         }
     }
 
     /// Reinterprets an expression as an assignment target.
     fn to_pattern(&mut self, e: Expr) -> PResult<Pattern> {
-        if self.cover_error.is_some_and(|p| p >= e.pos && p < e.end) {
+        if self.cover_error.is_some_and(|c| c.0 >= e.pos && c.0 < e.end) {
             self.cover_error = None;
         }
         let invalid = |p: &Self, pos| p.fail("Invalid destructuring assignment target", pos);
+        if matches!(e.kind, ExprKind::Array(_) | ExprKind::Object(_)) && self.fixed.contains(&e.pos) {
+            return invalid(self, e.pos);
+        }
         Ok(match e.kind {
             ExprKind::Ident(n) => {
                 if n == names::ARGUMENTS || n == names::EVAL {
@@ -1056,11 +1173,20 @@ impl Parser<'_, '_> {
                     match p {
                         Property::Value(k, v) => props.push((k, self.to_elem(v)?)),
                         Property::CoverInit(name, pos, default) => {
+                            if name == names::ARGUMENTS || name == names::EVAL {
+                                return self.fail("Unexpected eval or arguments in strict mode", pos);
+                            }
                             self.reference(name, pos, true);
                             let elem = PatElem { target: Pattern::Ident(name, pos), default: Some(default) };
                             props.push((PropName::Name(name), elem));
                         }
-                        Property::Spread(inner) if i + 1 == n => rest = Some(Box::new(self.to_pattern(inner)?)),
+                        Property::Spread(inner) if i + 1 == n => {
+                            let target = self.to_pattern(inner)?;
+                            if matches!(target, Pattern::Object { .. } | Pattern::Array { .. }) {
+                                return self.fail("`...` must be followed by an assignable reference", e.pos);
+                            }
+                            rest = Some(Box::new(target));
+                        }
                         _ => return invalid(self, e.pos),
                     }
                 }
@@ -1072,7 +1198,9 @@ impl Parser<'_, '_> {
 
     fn to_elem(&mut self, e: Expr) -> PResult<PatElem> {
         match e.kind {
-            ExprKind::Assign(target, default) => Ok(PatElem { target: *target, default: Some(*default) }),
+            ExprKind::Assign(target, default) if !self.fixed.contains(&e.pos) => {
+                Ok(PatElem { target: *target, default: Some(*default) })
+            }
             _ => Ok(PatElem { target: self.to_pattern(e)?, default: None }),
         }
     }
@@ -1082,6 +1210,9 @@ impl Parser<'_, '_> {
     fn declare_params(&mut self, p: &Pattern) -> PResult<()> {
         match p {
             Pattern::Ident(n, pos) => {
+                if self.fixed.contains(pos) {
+                    return self.fail("Invalid destructuring assignment target", *pos);
+                }
                 self.declare(*n, VarKind::Param, *pos)?;
                 self.scope().refs.retain(|r| !(r.assign && r.pos == *pos && r.name == *n));
                 Ok(())
@@ -1129,7 +1260,23 @@ impl Parser<'_, '_> {
     fn function(&mut self, is_async: bool, start: u32, created: u32, is_expr: bool) -> PResult<Box<Function>> {
         self.expect(Tok::Function)?;
         let is_generator = self.eat(Tok::Star)?;
-        let name = if self.at(Tok::Ident) { Some(self.advance()?.name) } else { None };
+        let name = if self.at(Tok::Ident) {
+            let t = self.advance()?;
+            if is_expr {
+                // The name binds inside the function, where only its own kind counts.
+                let ctx = self.ctx;
+                (self.ctx.is_async, self.ctx.static_block) = (is_async, false);
+                let ok = self.check_binding_name(&t);
+                self.ctx = ctx;
+                ok?;
+                if t.name == names::EVAL || t.name == names::ARGUMENTS {
+                    return self.fail("Unexpected eval or arguments in strict mode", t.start);
+                }
+            }
+            Some(t.name)
+        } else {
+            None
+        };
         self.function_rest(FnKind::Normal, is_async, is_generator, name, is_expr, start, created)
     }
 
@@ -1152,7 +1299,10 @@ impl Parser<'_, '_> {
             super_prop: method,
             super_call: kind == FnKind::DerivedCtor,
             new_target: true,
+            class_init: false,
+            static_block: false,
         });
+        let await_ident = self.await_ident;
         self.scopes.push(ScopeB::new(
             ScopeKind::Function { arrow: false, derived: kind == FnKind::DerivedCtor },
             start,
@@ -1182,7 +1332,13 @@ impl Parser<'_, '_> {
         if !arity_ok {
             return self.fail("Getter must have no parameters and setter exactly one", start);
         }
-        let body = self.function_body()?;
+        if let Some(pos) = self.suspends {
+            return self.fail("Yield and await expressions are not allowed in formal parameters", pos);
+        }
+        let simple = rest.is_none()
+            && params.iter().all(|p| matches!(p.target, Pattern::Ident(..)) && p.default.is_none());
+        let body = self.function_body(simple)?;
+        self.await_ident = await_ident;
         let end = self.prev_end;
         let (scope, this_box, self_name) = self.close_function(created, if is_expr { name } else { None });
         self.restore(saved);
@@ -1202,12 +1358,28 @@ impl Parser<'_, '_> {
         }))
     }
 
-    /// Statements between braces, directly in the current function scope.
-    fn function_body(&mut self) -> PResult<Vec<Stmt>> {
+    /// Statements between braces, directly in the current function scope. With
+    /// `simple` unset, a "use strict" directive is an error.
+    fn function_body(&mut self, simple: bool) -> PResult<Vec<Stmt>> {
         let pos = self.tok.start;
         self.scope().hoist_pos = pos;
         self.expect(Tok::LBrace)?;
         let mut body = Vec::new();
+        while self.at(Tok::Str) {
+            let t = self.tok;
+            let s = self.statement(true)?;
+            let directive = matches!(&s.kind, StmtKind::Expr(e) if e.end == t.end);
+            body.push(s);
+            if !directive {
+                break;
+            }
+            if !simple && t.name == names::USE_STRICT && t.end - t.start == 12 {
+                return self.fail(
+                    "Illegal 'use strict' directive in function with non-simple parameter list",
+                    t.start,
+                );
+            }
+        }
         while !self.at(Tok::RBrace) {
             body.push(self.statement(true)?);
         }
@@ -1228,6 +1400,13 @@ impl Parser<'_, '_> {
         if self.tok.nl {
             return self.unexpected();
         }
+        if let Some(pos) = self.suspends.filter(|p| *p >= start) {
+            return self.fail("Yield and await expressions are not allowed in formal parameters", pos);
+        }
+        if let Some(pos) = self.await_ident.filter(|p| is_async && *p >= start) {
+            return self.fail("Unexpected strict mode reserved word 'await'", pos);
+        }
+        let simple = rest.is_none() && list.iter().all(|e| matches!(e.kind, ExprKind::Ident(_)));
         let mut params = Vec::new();
         for e in list {
             params.push(self.to_elem(e)?);
@@ -1252,7 +1431,7 @@ impl Parser<'_, '_> {
         let no_in = self.no_in;
         let saved = self.save(Ctx { in_fn: true, is_async, is_gen: false, is_arrow: true, ..outer });
         let body = if self.at(Tok::LBrace) {
-            self.function_body()?
+            self.function_body(simple)?
         } else {
             self.scope().hoist_pos = self.tok.start;
             self.no_in = no_in;
@@ -1302,6 +1481,7 @@ impl Parser<'_, '_> {
         }
         let parent = if self.eat(Tok::Extends)? { Some(self.unary_postfix()?) } else { None };
         self.expect(Tok::LBrace)?;
+        self.privates.push(PrivateEnv::default());
         let mut ctor = None;
         let mut members = Vec::new();
         while !self.eat(Tok::RBrace)? {
@@ -1309,6 +1489,12 @@ impl Parser<'_, '_> {
                 continue;
             }
             self.class_member(parent.is_some(), &mut ctor, &mut members)?;
+        }
+        let env = self.privates.pop().unwrap_or_default();
+        for (n, pos) in env.used {
+            if !env.declared.contains_key(&n) {
+                self.use_private(n, pos)?;
+            }
         }
         let end = self.prev_end;
         self.mark_initialized(0);
@@ -1319,13 +1505,47 @@ impl Parser<'_, '_> {
         Ok(Box::new(Class { name, parent, ctor, members, scope, start, end }))
     }
 
+    /// Logs the use of a private name, to be checked once the class is complete.
+    fn use_private(&mut self, name: Name, pos: u32) -> PResult<()> {
+        match self.privates.last_mut() {
+            Some(env) => {
+                env.used.push((name, pos));
+                Ok(())
+            }
+            None => {
+                let n = self.text(name);
+                self.fail(format!("Private field '{n}' must be declared in an enclosing class"), pos)
+            }
+        }
+    }
+    fn declare_private(&mut self, name: Name, is_static: bool, accessor: Option<bool>, pos: u32) -> PResult<()> {
+        let text = self.text(name);
+        if text == "#constructor" {
+            return self.fail("Classes may not have a private field named '#constructor'", pos);
+        }
+        let (getter, setter) = (accessor == Some(true), accessor == Some(false));
+        let Some(env) = self.privates.last_mut() else { return self.unexpected() };
+        match env.declared.get_mut(&name) {
+            None => {
+                env.declared.insert(name, (is_static, getter, setter));
+                Ok(())
+            }
+            // A getter and a setter may share a name.
+            Some((s, g, t)) if *s == is_static && ((getter && !*g && *t) || (setter && *g && !*t)) => {
+                (*g, *t) = (true, true);
+                Ok(())
+            }
+            Some(_) => self.fail(format!("Identifier '{text}' has already been declared"), pos),
+        }
+    }
+
     fn class_member(
         &mut self,
         derived: bool,
         ctor: &mut Option<Box<Function>>,
         out: &mut Vec<Member>,
     ) -> PResult<()> {
-        let pos = self.tok.start;
+        let mut pos = self.tok.start;
         // `static`, `async`, `get`, `set` are modifiers only if a name follows.
         let is_modifier = |k: Tok| !matches!(k, Tok::LParen | Tok::Assign | Tok::Semi | Tok::RBrace);
         let mut is_static = false;
@@ -1341,6 +1561,7 @@ impl Parser<'_, '_> {
             if is_modifier(next.kind) {
                 self.advance()?;
                 is_static = true;
+                pos = self.tok.start;
             }
         }
         let (mut is_async, mut is_gen, mut accessor) = (false, false, None);
@@ -1359,8 +1580,26 @@ impl Parser<'_, '_> {
             is_gen = true;
         }
         let start = self.tok.start;
-        let was_string_ctor = self.at(Tok::Str);
-        let key = self.prop_name()?;
+        let key = if self.at(Tok::PrivateName) {
+            let name = self.advance()?.name;
+            self.declare_private(name, is_static, accessor, start)?;
+            PropName::Private(name)
+        } else {
+            self.prop_name()?
+        };
+        let named = |n: Name| matches!(key, PropName::Name(k) if k == n);
+        let is_field = accessor.is_none() && !self.at(Tok::LParen);
+        if is_static && named(names::PROTOTYPE) {
+            return self.fail("Classes may not have a static property named 'prototype'", start);
+        }
+        if named(names::CONSTRUCTOR) {
+            if is_field {
+                return self.fail("Classes may not have a field named 'constructor'", start);
+            }
+            if accessor.is_some() && !is_static {
+                return self.fail("Class constructor may not be an accessor", start);
+            }
+        }
         if let Some(getter) = accessor {
             let kind = if getter { FnKind::Getter } else { FnKind::Setter };
             let f = self.function_rest(kind, false, false, None, false, pos, start)?;
@@ -1369,8 +1608,7 @@ impl Parser<'_, '_> {
             return Ok(());
         }
         if self.at(Tok::LParen) {
-            let is_ctor = !is_static && matches!(key, PropName::Name(names::CONSTRUCTOR)) && !was_string_ctor;
-            if is_ctor {
+            if !is_static && named(names::CONSTRUCTOR) {
                 if ctor.is_some() {
                     return self.fail("A class may only have one constructor", start);
                 }
@@ -1406,6 +1644,8 @@ impl Parser<'_, '_> {
             super_prop: true,
             super_call: false,
             new_target: true,
+            class_init: true,
+            static_block: false,
         });
         self.scopes.push(ScopeB::new(ScopeKind::Function { arrow: false, derived: false }, start));
         let init = if self.eat(Tok::Assign)? { Some(self.assign_checked()?) } else { None };
@@ -1426,10 +1666,12 @@ impl Parser<'_, '_> {
             super_prop: true,
             super_call: false,
             new_target: true,
+            class_init: true,
+            static_block: true,
         });
         let allow = std::mem::replace(&mut self.allow_await, false);
         self.scopes.push(ScopeB::new(ScopeKind::Function { arrow: false, derived: false }, pos));
-        let body = self.function_body()?;
+        let body = self.function_body(true)?;
         let (scope, _, _) = self.close_function(class_start, None);
         self.allow_await = allow;
         self.restore(saved);
@@ -1470,11 +1712,7 @@ impl Parser<'_, '_> {
                 self.expect(Tok::RBracket)?;
                 PropName::Computed(e)
             }
-            Tok::PrivateName => {
-                self.advance()?;
-                PropName::Private(t.name)
-            }
-            _ if t.name != names::EMPTY => {
+            _ if t.name != names::EMPTY && t.kind != Tok::PrivateName => {
                 self.advance()?;
                 PropName::Name(t.name)
             }
@@ -1485,8 +1723,10 @@ impl Parser<'_, '_> {
     // ---- expressions ---------------------------------------------------
 
     fn expression(&mut self) -> PResult<Expr> {
+        let outer = self.cover_error.take();
         let e = self.expression_cover()?;
         self.check_cover()?;
+        self.cover_error = outer;
         Ok(e)
     }
 
@@ -1504,8 +1744,10 @@ impl Parser<'_, '_> {
     }
 
     fn assign_checked(&mut self) -> PResult<Expr> {
+        let outer = self.cover_error.take();
         let e = self.assign()?;
         self.check_cover()?;
+        self.cover_error = outer;
         Ok(e)
     }
 
@@ -1523,6 +1765,7 @@ impl Parser<'_, '_> {
         }
         let refs_from = self.scope().refs.len();
         let simple_ident = self.at(Tok::Ident);
+        self.arrow_at = start;
         let left = self.conditional()?;
         if self.at(Tok::Arrow) && simple_ident {
             // `x => …`: a bare identifier directly followed by the arrow.
@@ -1584,6 +1827,7 @@ impl Parser<'_, '_> {
 
     fn yield_expr(&mut self) -> PResult<Expr> {
         let pos = self.advance()?.start;
+        self.suspends = Some(pos);
         let none = self.tok.nl
             || matches!(
                 self.tok.kind,
@@ -1599,9 +1843,15 @@ impl Parser<'_, '_> {
         Ok(Expr { pos, end: self.prev_end, kind })
     }
 
+    /// Whether `e` is an arrow function that was only just parsed: no operator
+    /// can apply to it without parentheses.
+    fn bare_arrow(&self, e: &Expr) -> bool {
+        matches!(&e.kind, ExprKind::Function(f) if f.kind == FnKind::Arrow && f.end == self.prev_end)
+    }
+
     fn conditional(&mut self) -> PResult<Expr> {
         let test = self.binary(0)?;
-        if !self.at(Tok::Question) {
+        if !self.at(Tok::Question) || self.bare_arrow(&test) {
             return Ok(test);
         }
         self.check_cover()?;
@@ -1617,9 +1867,16 @@ impl Parser<'_, '_> {
 
     fn binary(&mut self, min: u8) -> PResult<Expr> {
         let paren = self.at(Tok::LParen);
+        // Whether the left operand starts with a unary operator; constants such
+        // as `-1` lose theirs to folding.
+        let mut unary = matches!(
+            self.tok.kind,
+            Tok::Minus | Tok::Plus | Tok::Bang | Tok::Tilde | Tok::TypeOf | Tok::Void | Tok::Delete
+        );
         let mut left = if self.at(Tok::PrivateName) {
             // `#x in obj`
             let t = self.advance()?;
+            self.use_private(t.name, t.start)?;
             if !self.at(Tok::In) || min > 7 {
                 return self.unexpected();
             }
@@ -1630,6 +1887,9 @@ impl Parser<'_, '_> {
         } else {
             self.unary()?
         };
+        if self.bare_arrow(&left) {
+            return Ok(left);
+        }
         let mut left_paren = paren;
         loop {
             use BinOp::*;
@@ -1666,7 +1926,7 @@ impl Parser<'_, '_> {
                 return Ok(left);
             }
             self.check_cover()?;
-            if op == Ok(Exp) && !left_paren && matches!(left.kind, ExprKind::Unary(..) | ExprKind::Await(_)) {
+            if op == Ok(Exp) && !left_paren && (unary || matches!(left.kind, ExprKind::Await(_))) {
                 return self.fail(
                     "Unary operator used immediately before exponentiation expression; use parentheses",
                     left.pos,
@@ -1696,6 +1956,7 @@ impl Parser<'_, '_> {
             };
             left = Expr { pos, end: self.prev_end, kind };
             left_paren = false;
+            unary = false;
         }
     }
 
@@ -1719,7 +1980,14 @@ impl Parser<'_, '_> {
             Tok::Ident if self.at_word(names::AWAIT) => {
                 let top_level = self.allow_await && !self.ctx.in_fn;
                 if !self.ctx.is_async && !top_level {
-                    if self.module || self.ctx.in_fn {
+                    // `await` is an ordinary name here; point out the likely
+                    // mistake when an operand follows.
+                    let next = self.peek()?;
+                    let operand = matches!(
+                        next.kind,
+                        Tok::Ident | Tok::Num | Tok::Str | Tok::New | Tok::This | Tok::LBracket | Tok::Function
+                    );
+                    if self.module || self.ctx.static_block || (operand && !next.nl) {
                         return self.fail(
                             "await is only valid in async functions and the top level bodies of modules",
                             pos,
@@ -1728,6 +1996,7 @@ impl Parser<'_, '_> {
                     return self.postfix();
                 }
                 self.has_await |= !self.ctx.in_fn;
+                self.suspends = Some(pos);
                 self.advance()?;
                 self.enter()?;
                 let e = self.unary()?;
@@ -1742,7 +2011,11 @@ impl Parser<'_, '_> {
         self.depth -= 1;
         self.check_cover()?;
         if op == UnaryOp::Delete {
-            match &e.kind {
+            let mut target = &e.kind;
+            while let ExprKind::Chain(inner) = target {
+                target = &inner.kind;
+            }
+            match target {
                 ExprKind::Ident(_) => return self.fail("Delete of an unqualified identifier in strict mode", pos),
                 ExprKind::Private { .. } => return self.fail("Private fields can not be deleted", pos),
                 _ => {}
@@ -1793,10 +2066,8 @@ impl Parser<'_, '_> {
         let pos = self.tok.start;
         let mut e = if self.at(Tok::New) { self.new_expr()? } else { self.primary()? };
         // An arrow function is not a member expression.
-        if let ExprKind::Function(f) = &e.kind {
-            if f.kind == FnKind::Arrow && self.prev_end == f.end {
-                return Ok(e);
-            }
+        if self.bare_arrow(&e) {
+            return Ok(e);
         }
         let mut chained = false;
         loop {
@@ -1812,8 +2083,9 @@ impl Parser<'_, '_> {
                         }
                         Tok::LBracket if optional => self.index(e, optional)?,
                         Tok::PrivateName => {
-                            let name = self.advance()?.name;
-                            ExprKind::Private { object: Box::new(e), name, optional }
+                            let t = self.advance()?;
+                            self.use_private(t.name, t.start)?;
+                            ExprKind::Private { object: Box::new(e), name: t.name, optional }
                         }
                         _ if self.tok.name != names::EMPTY && self.tok.kind != Tok::Str => {
                             let name = self.advance()?.name;
@@ -1894,6 +2166,9 @@ impl Parser<'_, '_> {
             self.reference(names::NEW_TARGET, pos, false);
             return Ok(Expr { pos, end: self.prev_end, kind: ExprKind::NewTarget });
         }
+        if self.at(Tok::Import) && self.peek()?.kind != Tok::Dot {
+            return self.fail("Cannot use new with import", pos);
+        }
         self.enter()?;
         let cpos = self.tok.start;
         let mut callee = if self.at(Tok::New) { self.new_expr()? } else { self.primary()? };
@@ -1902,8 +2177,9 @@ impl Parser<'_, '_> {
                 Tok::Dot => {
                     self.advance()?;
                     if self.at(Tok::PrivateName) {
-                        let name = self.advance()?.name;
-                        ExprKind::Private { object: Box::new(callee), name, optional: false }
+                        let t = self.advance()?;
+                        self.use_private(t.name, t.start)?;
+                        ExprKind::Private { object: Box::new(callee), name: t.name, optional: false }
                     } else if self.tok.name != names::EMPTY && self.tok.kind != Tok::Str {
                         let name = self.advance()?.name;
                         ExprKind::Member { object: Box::new(callee), name, optional: false }
@@ -1992,10 +2268,17 @@ impl Parser<'_, '_> {
             }
             Tok::TemplateFull | Tok::TemplateHead => {
                 let t = self.template()?;
+                if t.quasis.iter().any(|q| q.0.is_none()) {
+                    return self.fail("Invalid escape sequence in template", pos);
+                }
                 Ok(Expr { pos, end: self.prev_end, kind: ExprKind::Template(Box::new(t)) })
             }
             Tok::Slash | Tok::SlashAssign => {
                 let (source, flags) = self.lx.regexp(t.start, self.heap)?;
+                if let Err(e) = crate::regexp::check(self.heap[source].view(), self.heap[flags].view()) {
+                    let text = self.text(source);
+                    return self.fail(format!("Invalid regular expression: /{text}/{}: {e}", self.text(flags)), pos);
+                }
                 self.prev_end = self.lx.pos as u32;
                 self.tok = self.lx.next(self.heap)?;
                 Ok(Expr { pos, end: self.prev_end, kind: ExprKind::RegExp(source, flags) })
@@ -2018,7 +2301,7 @@ impl Parser<'_, '_> {
                 }
                 self.reference(names::HOME, pos, false);
                 let kind = if self.eat(Tok::Dot)? {
-                    if self.tok.name == names::EMPTY || self.tok.kind == Tok::Str {
+                    if self.tok.name == names::EMPTY || matches!(self.tok.kind, Tok::Str | Tok::PrivateName) {
                         return self.unexpected();
                     }
                     ExprKind::SuperMember(self.advance()?.name)
@@ -2063,14 +2346,23 @@ impl Parser<'_, '_> {
                         let f = self.function(true, pos, pos, true)?;
                         return Ok(Expr { pos, end: self.prev_end, kind: ExprKind::Function(f) });
                     }
-                    Tok::Ident => {
+                    Tok::Ident if self.arrow_at == pos => {
                         // `async x => …`
+                        let before = (self.tok, self.lx.pos, self.prev_end);
                         self.advance()?;
                         let refs_from = self.scope().refs.len();
                         let id = self.advance()?;
                         if !self.at(Tok::Arrow) {
-                            return self.unexpected();
+                            if id.name != names::OF {
+                                return self.unexpected();
+                            }
+                            // `for (async of …)`
+                            (self.tok, self.lx.pos, self.prev_end) = before;
+                            self.advance()?;
+                            self.reference(names::ASYNC, pos, false);
+                            return Ok(Expr { pos, end: t.end, kind: ExprKind::Ident(names::ASYNC) });
                         }
+                        self.check_binding_name(&id)?;
                         self.reference(id.name, id.start, false);
                         let e = Expr { pos: id.start, end: id.end, kind: ExprKind::Ident(id.name) };
                         return self.arrow(vec![e], None, true, pos, refs_from);
@@ -2083,22 +2375,25 @@ impl Parser<'_, '_> {
                 }
             }
         }
-        let reserved = t.name == names::LET
-            || t.name == names::STATIC
-            || t.name == names::YIELD
-            || (t.name == names::AWAIT && (self.module || self.ctx.is_async));
-        if reserved {
-            return self.fail(format!("Unexpected strict mode reserved word '{}'", self.text(t.name)), pos);
-        }
+        self.check_binding_name(&t)?;
+        self.check_arguments(&t)?;
         self.advance()?;
         self.reference(t.name, pos, false);
         Ok(Expr { pos, end: t.end, kind: ExprKind::Ident(t.name) })
+    }
+
+    fn check_arguments(&self, t: &Token) -> PResult<()> {
+        if self.ctx.class_init && t.name == names::ARGUMENTS {
+            return self.fail("'arguments' is not allowed in class field initializer or static initialization block", t.start);
+        }
+        Ok(())
     }
 
     /// `( … )`: a parenthesised expression, arrow parameters, or (after `async`)
     /// possibly call arguments.
     fn paren(&mut self, is_async: bool, start: u32) -> PResult<Expr> {
         let refs_from = self.scope().refs.len();
+        let may_be_arrow = self.arrow_at == start;
         let open = self.expect(Tok::LParen)?.start;
         let no_in = std::mem::replace(&mut self.no_in, false);
         let outer_cover = self.cover_error.take();
@@ -2127,7 +2422,7 @@ impl Parser<'_, '_> {
         }
         self.expect(Tok::RParen)?;
         self.no_in = no_in;
-        if self.at(Tok::Arrow) && !self.tok.nl {
+        if self.at(Tok::Arrow) && !self.tok.nl && may_be_arrow {
             let e = self.arrow(list, rest, is_async, start, refs_from)?;
             self.cover_error = outer_cover;
             return Ok(e);
@@ -2149,9 +2444,9 @@ impl Parser<'_, '_> {
         }
         if list.len() == 1 {
             let e = list.remove(0);
-            // `({a}) = 1` is not an assignment pattern.
-            if self.at(Tok::Assign) && matches!(e.kind, ExprKind::Object(_) | ExprKind::Array(_)) {
-                return self.fail("Invalid destructuring assignment target", e.pos);
+            // `({a}) = 1` and `[(a = 1)] = b` are not assignment patterns.
+            if matches!(e.kind, ExprKind::Ident(_) | ExprKind::Object(_) | ExprKind::Array(_) | ExprKind::Assign(..)) {
+                self.fixed.insert(e.pos);
             }
             // Keep the inner span for error messages but let the parentheses
             // delimit optional chains and function names.
@@ -2173,6 +2468,9 @@ impl Parser<'_, '_> {
             if self.eat(Tok::Ellipsis)? {
                 let e = self.assign()?;
                 list.push(Some(Expr { pos: at, end: self.prev_end, kind: ExprKind::Spread(Box::new(e)) }));
+                if self.at(Tok::Comma) {
+                    self.fixed.insert(pos);
+                }
             } else {
                 list.push(Some(self.assign()?));
             }
@@ -2189,8 +2487,25 @@ impl Parser<'_, '_> {
         let pos = self.advance()?.start;
         let no_in = std::mem::replace(&mut self.no_in, false);
         let mut props = Vec::new();
+        let mut has_proto = false;
         while !self.at(Tok::RBrace) {
-            props.push(self.property()?);
+            let at = self.tok.start;
+            let shorthand = self.lx.next_byte() != b':';
+            let p = self.property()?;
+            match &p {
+                Property::Value(PropName::Name(names::PROTO), _) if !shorthand => {
+                    if has_proto {
+                        let error = (at, "Duplicate __proto__ fields are not allowed in object literals");
+                        self.cover_error.get_or_insert(error);
+                    }
+                    has_proto = true;
+                }
+                Property::Spread(_) if self.at(Tok::Comma) => {
+                    self.fixed.insert(pos);
+                }
+                _ => {}
+            }
+            props.push(p);
             if !self.at(Tok::RBrace) {
                 self.expect(Tok::Comma)?;
             }
@@ -2227,9 +2542,6 @@ impl Parser<'_, '_> {
         }
         let key_tok = self.tok;
         let key = self.prop_name()?;
-        if let PropName::Private(_) = key {
-            return self.fail("Unexpected private name in object literal", pos);
-        }
         if self.at(Tok::LParen) {
             let f = self.function_rest(FnKind::Method, is_async, is_gen, None, false, pos, pos)?;
             return Ok(Property::Method(key, f));
@@ -2245,11 +2557,12 @@ impl Parser<'_, '_> {
             return self.unexpected();
         }
         self.check_binding_name(&key_tok)?;
+        self.check_arguments(&key_tok)?;
         self.reference(key_tok.name, key_tok.start, false);
         if self.at(Tok::Assign) {
             let at = self.advance()?.start;
             let default = self.assign_checked()?;
-            self.cover_error.get_or_insert(at);
+            self.cover_error.get_or_insert((at, "Invalid shorthand property initializer"));
             return Ok(Property::CoverInit(key_tok.name, key_tok.start, default));
         }
         let e = Expr { pos: key_tok.start, end: key_tok.end, kind: ExprKind::Ident(key_tok.name) };

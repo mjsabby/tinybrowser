@@ -130,7 +130,8 @@ impl Vm {
             self.rejections.push(p);
         }
         for reaction in reactions {
-            self.jobs.push_back(Job::React { reaction, rejected, value });
+            self.heap.charge(64);
+        self.jobs.push_back(Job::React { reaction, rejected, value });
         }
     }
     pub fn reject_promise(&mut self, p: ObjId, reason: Value) {
@@ -180,6 +181,7 @@ impl Vm {
         if rejected && !was_handled {
             self.rejections.retain(|&r| r != p);
         }
+        self.heap.charge(64);
         self.jobs.push_back(Job::React { reaction, rejected, value });
     }
 
@@ -191,6 +193,7 @@ impl Vm {
     }
 
     pub fn enqueue_job(&mut self, func: Value, arg: Value) {
+        self.heap.charge(64);
         self.jobs.push_back(Job::Call { func, arg });
     }
 

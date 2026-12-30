@@ -244,6 +244,7 @@ impl Vm {
                 }
                 self.heap.charge(8);
             }
+            self.tick()?;
         }
         match list.as_object().map(|o| &mut self.heap[o].kind) {
             Some(Kind::Array(a)) => Ok(std::mem::take(a)),

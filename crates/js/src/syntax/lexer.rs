@@ -12,6 +12,8 @@ macro_rules! tokens {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum Tok {
             Eof, Ident, PrivateName, Num, BigInt, Str,
+            /// A reserved word spelled with escapes: usable as a property name only.
+            EscapedKeyword,
             /// A whole template without substitutions, or its head up to `${`.
             TemplateFull, TemplateHead,
             $($p,)* $($k,)*
@@ -20,7 +22,7 @@ macro_rules! tokens {
             pub fn text(self) -> &'static str {
                 match self {
                     Tok::Eof => "end of input", Tok::Ident => "identifier", Tok::PrivateName => "private name",
-                    Tok::Num | Tok::BigInt => "number", Tok::Str => "string",
+                    Tok::Num | Tok::BigInt => "number", Tok::Str => "string", Tok::EscapedKeyword => "escaped keyword",
                     Tok::TemplateFull | Tok::TemplateHead => "template",
                     $(Tok::$p => $ptext,)* $(Tok::$k => $ktext,)*
                 }
@@ -114,6 +116,12 @@ impl<'s> Lexer<'s> {
         }
     }
 
+    /// The next significant byte, without scanning past comments or line ends.
+    pub fn next_byte(&self) -> u8 {
+        let rest = &self.bytes[self.pos.min(self.bytes.len())..];
+        rest.iter().copied().find(|b| !matches!(b, b' ' | b'\t')).unwrap_or(0)
+    }
+
     /// Skips white space and comments; reports whether a line break was crossed.
     fn skip_trivia(&mut self) -> LexResult<bool> {
         let mut nl = false;
@@ -186,9 +194,14 @@ impl<'s> Lexer<'s> {
             }
             b'#' => {
                 self.pos += 1;
+                let first = self.char_at(self.pos.min(self.src.len()));
+                if !first.is_some_and(|c| matches!(c, '$' | '_' | '\\') || tb_unicode::is_id_start(c as u32)) {
+                    return err("Invalid or unexpected token", start);
+                }
                 let mut inner = t;
                 self.ident(heap, &mut inner)?;
-                t.name = heap.intern_str(&self.src[start..self.pos]);
+                let name = format!("#{}", heap[inner.name].view().to_rust());
+                t.name = heap.intern_str(&name);
                 Tok::PrivateName
             }
             b'.' if self.peek(1).is_ascii_digit() => self.number(heap, &mut t)?,
@@ -313,21 +326,25 @@ impl<'s> Lexer<'s> {
                 }
             } else {
                 match self.char_at(self.pos) {
-                    Some(c) if c == '$' || tb_unicode::is_id_continue(c as u32) => {
+                    Some(c) if matches!(c, '$' | '\u{200c}' | '\u{200d}') || tb_unicode::is_id_continue(c as u32) => {
                         self.pos += c.len_utf8();
                         c
                     }
                     _ => break,
                 }
             };
-            let ok = if text.is_empty() { tb_unicode::is_id_start(c as u32) } else { tb_unicode::is_id_continue(c as u32) };
-            if !ok && !matches!(c, '$' | '_' | '\u{200c}' | '\u{200d}') {
+            let ok = if text.is_empty() {
+                tb_unicode::is_id_start(c as u32)
+            } else {
+                tb_unicode::is_id_continue(c as u32) || matches!(c, '\u{200c}' | '\u{200d}')
+            };
+            if !ok && !matches!(c, '$' | '_') {
                 return err("Invalid Unicode escape sequence", self.pos);
             }
             text.push(c);
         }
         t.name = heap.intern_str(&text);
-        Ok(keyword(&text).unwrap_or(Tok::Ident))
+        Ok(if keyword(&text).is_some() { Tok::EscapedKeyword } else { Tok::Ident })
     }
 
     /// After `\u`: `XXXX` or `{X…}`.
@@ -405,7 +422,7 @@ impl<'s> Lexer<'s> {
                 Tok::Num
             }
         } else {
-            if self.peek(0) == b'0' && self.peek(1).is_ascii_digit() {
+            if self.peek(0) == b'0' && (self.peek(1).is_ascii_digit() || self.peek(1) == b'_') {
                 return err("Octal literals are not allowed; use the 0o prefix", start);
             }
             self.digits(10, &mut text)?;

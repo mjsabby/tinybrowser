@@ -46,13 +46,15 @@ pub(super) fn init(vm: &mut Vm) {
                 Ok(v)
             }),
             ("getOrInsertComputed", 2, |vm, a| {
+                map(vm, a, "Map")?;
                 let (key, f) = (a.get(vm, 0), a.get(vm, 1));
                 let f = vm.expect_callable(f)?;
                 let k = vm.map_key(key);
                 if let Some(v) = map(vm, a, "Map")?.get(k) {
                     return Ok(v);
                 }
-                let v = vm.call(f, Value::UNDEFINED, &[key])?;
+                let arg = vm.unmap_key(k);
+                let v = vm.call(f, Value::UNDEFINED, &[arg])?;
                 map(vm, a, "Map")?.insert(k, v);
                 Ok(v)
             }),
@@ -133,6 +135,26 @@ pub(super) fn init(vm: &mut Vm) {
                 map(vm, a, "WeakMap")?.insert(k, v);
                 Ok(a.this(vm))
             }),
+            ("getOrInsert", 2, |vm, a| {
+                let (k, v) = (weak_key(vm, a.get(vm, 0))?, a.get(vm, 1));
+                let m = map(vm, a, "WeakMap")?;
+                if let Some(v) = m.get(k) {
+                    return Ok(v);
+                }
+                m.insert(k, v);
+                Ok(v)
+            }),
+            ("getOrInsertComputed", 2, |vm, a| {
+                map(vm, a, "WeakMap")?;
+                let (k, f) = (weak_key(vm, a.get(vm, 0))?, a.get(vm, 1));
+                let f = vm.expect_callable(f)?;
+                if let Some(v) = map(vm, a, "WeakMap")?.get(k) {
+                    return Ok(v);
+                }
+                let v = vm.call(f, Value::UNDEFINED, &[k])?;
+                map(vm, a, "WeakMap")?.insert(k, v);
+                Ok(v)
+            }),
             ("has", 1, |vm, a| has(vm, a, "WeakMap")),
             ("delete", 1, |vm, a| remove(vm, a, "WeakMap")),
         ],
@@ -190,6 +212,9 @@ pub(super) fn init(vm: &mut Vm) {
         &[
             ("register", 2, |vm, a| {
                 let entry = WeakEntry { target: weak_key(vm, a.get(vm, 0))?, held: a.get(vm, 1), token: a.get(vm, 2) };
+                if !entry.token.is_undefined() {
+                    weak_key(vm, entry.token)?;
+                }
                 match a.this(vm).as_object().map(|o| &mut vm.heap[o].kind) {
                     Some(Kind::FinalizationRegistry(r)) => r.1.push(entry),
                     _ => return vm.type_error("not a FinalizationRegistry"),
@@ -197,7 +222,7 @@ pub(super) fn init(vm: &mut Vm) {
                 Ok(Value::UNDEFINED)
             }),
             ("unregister", 1, |vm, a| {
-                let token = a.get(vm, 0);
+                let token = weak_key(vm, a.get(vm, 0))?;
                 match a.this(vm).as_object().map(|o| &mut vm.heap[o].kind) {
                     Some(Kind::FinalizationRegistry(r)) => {
                         let before = r.1.len();
@@ -225,8 +250,7 @@ fn weak_key(vm: &mut Vm, v: Value) -> JsResult<Value> {
     if ok {
         return Ok(v);
     }
-    let t = vm.brief(v);
-    vm.type_error(format!("Invalid value used as weak map key: {t}"))
+    vm.type_error("Invalid value used as weak map key")
 }
 
 fn table<'a>(vm: &'a mut Vm, v: Value, class: &str) -> Option<&'a mut OrderedMap> {
@@ -271,11 +295,14 @@ fn construct(vm: &mut Vm, a: Args, class: &'static str) -> JsResult<Value> {
     }
     vm.protect(me);
     let weak = class.starts_with("Weak");
-    let at = vm.open_iter(src)?;
     // Subclasses may override the method that adds entries.
     let adder = if keyed { names::SET } else { names::ADD };
-    let own = vm.heap.proto_of(proto) != Some(vm.realm.object_proto);
-    let custom = if own { vm.get(me, adder.into())? } else { Value::UNDEFINED };
+    let mut custom = vm.get(me, adder.into())?;
+    vm.expect_callable(custom)?;
+    if matches!(custom.as_object().map(|o| &vm.heap[o].kind), Some(Kind::Native(_))) {
+        custom = Value::UNDEFINED;
+    }
+    let at = vm.open_iter(src)?;
     while let Some(e) = vm.iter_next(at)? {
         let r = (|| {
             let (k, v) = if keyed {
@@ -288,7 +315,7 @@ fn construct(vm: &mut Vm, a: Args, class: &'static str) -> JsResult<Value> {
                 (e, e)
             };
             if !custom.is_undefined() {
-                vm.call(custom, me, &[k, v])?;
+                vm.call(custom, me, &[k, v][..1 + keyed as usize])?;
                 return Ok(());
             }
             let k = if weak { weak_key(vm, k)? } else { vm.map_key(k) };
@@ -301,6 +328,7 @@ fn construct(vm: &mut Vm, a: Args, class: &'static str) -> JsResult<Value> {
         if let Err(t) = r {
             return Err(vm.iter_abort(at, t));
         }
+        vm.tick()?;
     }
     Ok(me)
 }
@@ -414,10 +442,17 @@ impl SetRecord {
             return Ok(table(vm, self.object, "Set").map(|t| t.iter().map(|e| e.0).collect()).unwrap_or_default());
         }
         let it = vm.call(self.keys, self.object, &[])?;
+        if !it.is_object() {
+            return vm.type_error("Result of the keys method is not an object");
+        }
         let next = vm.get(it, names::NEXT.into())?;
         let mut out = Vec::new();
         loop {
+            vm.tick()?;
             let r = vm.call(next, it, &[])?;
+            if !r.is_object() {
+                return vm.type_error("Iterator result is not an object");
+            }
             let done = vm.get(r, names::DONE.into())?;
             if vm.truthy(done) {
                 return Ok(out);

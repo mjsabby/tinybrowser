@@ -1,0 +1,40 @@
+Sun Mar 10 2024 01:30:00 GMT-0500 (Eastern Standard Time) 300 Sun Mar 10 2024 03:30:00 GMT-0400 (Eastern Daylight Time) 240 Sun Mar 10 2024 03:30:00 GMT-0400 (Eastern Daylight Time) Sun Nov 03 2024 01:30:00 GMT-0400 (Eastern Daylight Time) 1730611800000 Wed Dec 31 1969 19:00:00 GMT-0500 (Eastern Standard Time) Thu Jul 04 2024 12:00:00 GMT-0400 (Eastern Daylight Time) Wed Jul 03 2024 20:00:00 GMT-0400 (Eastern Daylight Time)
+Sun Mar 10 2024 01:30:00 GMT-0500 (Eastern Standard Time) Sun, 10 Mar 2024 06:30:00 GMT 3/10/2024, 1:30:00 AM 3/10/2024 1:30:00 AM 0 1 2024 Wed Jan 31 2024 00:00:00 GMT-0500 (Eastern Standard Time) 1999 -1 18000000
+Sat Mar 02 2024 00:00:00 GMT-0500 (Eastern Standard Time)
+2024-03-03T07:02:02.001Z
+Wed Feb 28 2024 02:02:02 GMT-0500 (Eastern Standard Time)
+Wed Feb 28 1900 02:02:02 GMT-0500 (Eastern Standard Time) 300
+1709614800000 1709665500000 1709629200000 1709614800000 1709614800000 1709652000000 1709632800000 1709251200000 1704067200000 1709652030000
+3/10/2024 Sunday, March 10, 2024 March 10, 2024 at 1:30 AM Mar 10, 2024 3/10/24, 1:30:00 AM EST Mar 10 March 2024 Sun 1 AM 01:30 1:30:00 AM 03/10/24 3/10/24, 6:30 AM 3:30:00 PM Japan Standard Time 3/10/2024, EST Sunday, March 10, 2024 M 3/10/2024 AD 01 000 1 AM Eastern Standard Time
+10/03/2024 10.3.2024 10/03/2024 2024/3/10 10 Mar 2024 10/03/2024 01:30:00 10.3.2024, 01:30:00 Mar 10 01:30 AM
+[
+  { type: 'month', value: 'Mar' },
+  { type: 'literal', value: ' ' },
+  { type: 'day', value: '10' },
+  { type: 'literal', value: ', ' },
+  { type: 'year', value: '2024' }
+] America/New_York
+1,234,567.891 0 -0 -1,234.5 NaN ∞ 1,000,000,000,000,000,000,000 0 123,456,789,012,345,678,901,234,567,890 1,234.50 1,234.6 26% 25.6% $1,234.50 -€5.00 ¥1,235 ($5.00) $1,234 GBP 5.00 5.00 US dollars
+999 999 1K 1 thousand 1.2K 1.2 thousand 12K 12 thousand 123K 123 thousand 1.2M 1.2 million 1.5B 1.5 billion 2.4T 2.4 trillion 1M 1 million 0.05 0.05 -1.5K -1.5 thousand
+1.235E4 12.345E3 1,230 1.50 1234 05 +5 0 16 km/h 16 liters 3 MB 20°C 1.01 3 4 2 -3 1.2 1.23 5
+1.234.567,891 1 234 567,891 12,34,567.891 1'234'567.891 1.234,50 € 1 234,50 € ￥1,235 25 % 1234 12.345 1,234.5 1.234,5 50% 123,456 1,234.5,6,789
+[
+  { type: 'minusSign', value: '-' },
+  { type: 'currency', value: '$' },
+  { type: 'integer', value: '1' },
+  { type: 'group', value: ',' },
+  { type: 'integer', value: '234' },
+  { type: 'decimal', value: '.' },
+  { type: 'fraction', value: '50' }
+] 3
+ |_|-|10|9|a|A|ä|ab|aB|Ab|b|e|é|z|Z [ 'a1', 'a9', 'a10' ] 0 0 1 -1 [ 'apfel', 'Äpfel', 'Zebra' ]
+[ 'other', 'one', 'other', 'other' ] [
+  'one',   'two',
+  'few',   'other',
+  'other', 'one',
+  'two',   'few'
+]
+yesterday tomorrow today 3 months ago in 2 weeks last year 1 day ago in 5 min. 5h ago
+a a and b a, b, and c a, b, or c a, b a b c
+[ 'Hello', "it's", '3.5', "o'clock" ] 4
+[ 'en-US' ]

@@ -215,6 +215,16 @@ impl Vm {
         Value::object(ns)
     }
 
+    fn unresolved(&mut self, from: &str, name: Option<StrId>, r: Option<Resolution>) -> Throw {
+        let n = name.map(|n| self.heap.str_to_rust(n)).unwrap_or_default();
+        let msg = if r.is_some() {
+            format!("The requested module '{from}' contains conflicting star exports for name '{n}'")
+        } else {
+            format!("The requested module '{from}' does not provide an export named '{n}'")
+        };
+        self.throw(ErrorType::Syntax, &msg)
+    }
+
     fn link(&mut self, order: &[ModuleId]) -> JsResult<()> {
         // First every module's own variables, then the references between them.
         for &id in order {
@@ -251,17 +261,16 @@ impl Vm {
                         let v = self.namespace(m);
                         self.heap.new_box(v)
                     }
-                    other => {
-                        let n = imported.map(|n| self.heap.str_to_rust(n)).unwrap_or_default();
-                        let msg = if other.is_some() {
-                            format!("The requested module '{from}' contains conflicting star exports for name '{n}'")
-                        } else {
-                            format!("The requested module '{from}' does not provide an export named '{n}'")
-                        };
-                        return Err(self.throw(ErrorType::Syntax, &msg));
-                    }
+                    other => return Err(self.unresolved(&from, imported, other)),
                 };
                 self.modules[i].upvals[upval as usize] = cell;
+            }
+            for &(exported, req, imported) in &info.indirect {
+                let r = self.resolve_export(id, exported, &mut Vec::new());
+                if !matches!(r, Some(Resolution::Cell(_) | Resolution::Namespace(_))) {
+                    let from = self.modules[i].requests[req].clone();
+                    return Err(self.unresolved(&from, imported, r));
+                }
             }
             self.modules[i].stage = Stage::Linked;
         }

@@ -130,6 +130,84 @@ pub struct TimeZone {
     zone: Zone,
 }
 
+/// Zones sharing a name, that name, and the name (or word) used in summer.
+const ZONE_NAMES: &[(&str, &str, &str)] = &[
+    ("UTC Etc/UTC", "Coordinated Universal Time", ""),
+    (
+        "America/New_York America/Detroit America/Toronto America/Indiana/Indianapolis America/Kentucky/Louisville \
+         America/Nassau America/Panama America/Jamaica America/Cancun US/Eastern",
+        "Eastern Standard Time",
+        "Daylight",
+    ),
+    (
+        "America/Chicago America/Winnipeg America/Mexico_City America/Costa_Rica America/Guatemala America/Regina \
+         America/El_Salvador America/Menominee US/Central",
+        "Central Standard Time",
+        "Daylight",
+    ),
+    ("America/Denver America/Edmonton America/Boise America/Phoenix US/Mountain", "Mountain Standard Time", "Daylight"),
+    ("America/Los_Angeles America/Vancouver America/Tijuana US/Pacific", "Pacific Standard Time", "Daylight"),
+    ("America/Anchorage America/Juneau", "Alaska Standard Time", "Daylight"),
+    ("Pacific/Honolulu", "Hawaii-Aleutian Standard Time", ""),
+    ("America/Halifax America/Puerto_Rico Atlantic/Bermuda", "Atlantic Standard Time", "Daylight"),
+    ("America/St_Johns", "Newfoundland Standard Time", "Daylight"),
+    ("America/Sao_Paulo", "Brasilia Standard Time", ""),
+    ("America/Argentina/Buenos_Aires America/Buenos_Aires", "Argentina Standard Time", ""),
+    ("America/Santiago", "Chile Standard Time", "Summer"),
+    ("America/Bogota", "Colombia Standard Time", ""),
+    ("America/Lima", "Peru Standard Time", ""),
+    ("America/Caracas", "Venezuela Time", ""),
+    ("Europe/London", "Greenwich Mean Time", "British Summer Time"),
+    ("Europe/Dublin", "Greenwich Mean Time", "Irish Standard Time"),
+    ("Africa/Abidjan Africa/Accra Africa/Dakar Atlantic/Reykjavik", "Greenwich Mean Time", ""),
+    ("Europe/Lisbon Atlantic/Canary Atlantic/Madeira", "Western European Standard Time", "Summer"),
+    (
+        "Europe/Paris Europe/Berlin Europe/Madrid Europe/Rome Europe/Amsterdam Europe/Brussels Europe/Vienna \
+         Europe/Zurich Europe/Stockholm Europe/Oslo Europe/Copenhagen Europe/Warsaw Europe/Prague Europe/Budapest \
+         Europe/Belgrade Europe/Zagreb Europe/Ljubljana Europe/Bratislava Europe/Luxembourg Europe/Malta \
+         Europe/Tirane Europe/Sarajevo Europe/Skopje Africa/Tunis Africa/Algiers",
+        "Central European Standard Time",
+        "Summer",
+    ),
+    (
+        "Europe/Athens Europe/Helsinki Europe/Kiev Europe/Kyiv Europe/Bucharest Europe/Sofia Europe/Riga \
+         Europe/Tallinn Europe/Vilnius Europe/Chisinau Asia/Beirut Asia/Nicosia Africa/Cairo Africa/Tripoli",
+        "Eastern European Standard Time",
+        "Summer",
+    ),
+    ("Europe/Moscow", "Moscow Standard Time", ""),
+    ("Africa/Johannesburg", "South Africa Standard Time", ""),
+    ("Africa/Nairobi Africa/Addis_Ababa Africa/Kampala Africa/Dar_es_Salaam", "East Africa Time", ""),
+    ("Africa/Lagos Africa/Kinshasa Africa/Luanda", "West Africa Standard Time", ""),
+    ("Africa/Harare Africa/Maputo Africa/Khartoum Africa/Kigali Africa/Lusaka", "Central Africa Time", ""),
+    ("Asia/Kolkata Asia/Calcutta Asia/Colombo", "India Standard Time", ""),
+    ("Asia/Karachi", "Pakistan Standard Time", ""),
+    ("Asia/Dhaka", "Bangladesh Standard Time", ""),
+    ("Asia/Kathmandu Asia/Katmandu", "Nepal Time", ""),
+    ("Asia/Tehran", "Iran Standard Time", ""),
+    ("Asia/Riyadh Asia/Baghdad Asia/Kuwait Asia/Qatar Asia/Bahrain", "Arabian Standard Time", ""),
+    ("Asia/Dubai Asia/Muscat", "Gulf Standard Time", ""),
+    ("Asia/Jerusalem", "Israel Standard Time", "Daylight"),
+    ("Asia/Shanghai", "China Standard Time", ""),
+    ("Asia/Taipei", "Taipei Standard Time", ""),
+    ("Asia/Hong_Kong", "Hong Kong Standard Time", ""),
+    ("Asia/Singapore", "Singapore Standard Time", ""),
+    ("Asia/Kuala_Lumpur", "Malaysia Time", ""),
+    ("Asia/Manila", "Philippine Standard Time", ""),
+    ("Asia/Bangkok Asia/Ho_Chi_Minh Asia/Saigon Asia/Phnom_Penh", "Indochina Time", ""),
+    ("Asia/Jakarta", "Western Indonesia Time", ""),
+    ("Asia/Tokyo", "Japan Standard Time", ""),
+    ("Asia/Seoul", "Korean Standard Time", ""),
+    (
+        "Australia/Sydney Australia/Melbourne Australia/Hobart Australia/Brisbane Australia/Canberra",
+        "Australian Eastern Standard Time",
+        "Daylight",
+    ),
+    ("Australia/Adelaide Australia/Darwin", "Australian Central Standard Time", "Daylight"),
+    ("Australia/Perth", "Australian Western Standard Time", ""),
+    ("Pacific/Auckland", "New Zealand Standard Time", "Daylight"),
+];
+
 impl TimeZone {
     pub fn utc() -> TimeZone {
         TimeZone { name: "UTC".into(), zone: Zone::Fixed(0) }
@@ -220,6 +298,23 @@ impl TimeZone {
     /// Short name such as `CET`, if the zone data has a proper one.
     pub(crate) fn abbreviation(&self, utc: f64) -> Option<&str> {
         self.at(utc).1.filter(|a| a.chars().all(|c| c.is_ascii_alphabetic()))
+    }
+
+    /// English name such as `Central European Summer Time`.
+    pub(crate) fn long_name(&self, utc: f64) -> Option<String> {
+        let (_, standard, summer) = ZONE_NAMES.iter().find(|z| z.0.split(' ').any(|n| n == self.name()))?;
+        let offset = self.offset(utc);
+        let year = Fields::new(utc).year as f64;
+        let is_summer = [0.0, 6.0].iter().any(|m| offset > self.offset(days_from_civil(year, *m, 15.0) * DAY));
+        Some(match *summer {
+            "" => (*standard).to_owned(),
+            // A lone word replaces the one before `Time`.
+            word if !word.contains(' ') => {
+                let base = standard.strip_suffix(" Standard Time").unwrap_or(standard);
+                format!("{base} {} Time", if is_summer { word } else { "Standard" })
+            }
+            whole => (if is_summer { whole } else { standard }).to_owned(),
+        })
     }
 
     /// Converts local to UTC time. Times skipped or repeated by a clock change are
@@ -690,7 +785,7 @@ fn to_text(vm: &Vm, t: f64, date: bool, time: bool) -> String {
     let f = Fields::new(t + offset);
     let mut out = String::new();
     if date {
-        let year = if f.year < 0 { format!("-{:06}", -f.year) } else { format!("{:04}", f.year) };
+        let year = if f.year < 0 { format!("-{:04}", -f.year) } else { format!("{:04}", f.year) };
         out = format!(
             "{} {} {:02} {year}",
             &WEEKDAYS[f.weekday as usize][..3],
@@ -712,7 +807,8 @@ fn to_text(vm: &Vm, t: f64, date: bool, time: bool) -> String {
             m.abs() / 60,
             m.abs() % 60
         ));
-        let name = vm.timezone.abbreviation(t).unwrap_or(vm.timezone.name());
+        let long = vm.timezone.long_name(t);
+        let name = long.as_deref().or(vm.timezone.abbreviation(t)).unwrap_or(vm.timezone.name());
         out.push_str(&format!(" ({name})"));
     }
     out
@@ -821,7 +917,7 @@ pub(super) fn init(vm: &mut Vm) {
                     return Ok(Value::string(names::INVALID_DATE));
                 }
                 let f = Fields::new(t);
-                let year = if f.year < 0 { format!("-{:06}", -f.year) } else { format!("{:04}", f.year) };
+                let year = if f.year < 0 { format!("-{:04}", -f.year) } else { format!("{:04}", f.year) };
                 let s = format!(
                     "{}, {:02} {} {year} {:02}:{:02}:{:02} GMT",
                     &WEEKDAYS[f.weekday as usize][..3],
@@ -862,7 +958,7 @@ fn locale_text(vm: &mut Vm, a: Args, date: bool, time: bool) -> JsResult<Value> 
     if t.is_nan() {
         return Ok(Value::string(names::INVALID_DATE));
     }
-    let f = intl::DateFormat::new(vm, a.get(vm, 0), a.get(vm, 1), date, time)?;
+    let f = intl::DateFormat::new(vm, a.get(vm, 0), a.get(vm, 1), date, time, date && time)?;
     let s = f.format(vm, t);
     Ok(vm.str(&s))
 }

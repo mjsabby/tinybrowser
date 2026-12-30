@@ -335,7 +335,16 @@ fn match_at_last_index(vm: &mut Vm, o: ObjId, s: StrId) -> JsResult<bool> {
         set_last_index(vm, o, 0)?;
         return Ok(false);
     }
-    let hit = run(vm, o, s, start as usize, f.sticky)?;
+    let mut start = start as usize;
+    if f.full_unicode() && start > 0 {
+        // Not in the middle of a surrogate pair.
+        let v = vm.heap.view(s);
+        let low = v.get(start).is_some_and(|u| (0xdc00..0xe000).contains(&u));
+        if low && v.code_point_at(start - 1).1 == 2 {
+            start -= 1;
+        }
+    }
+    let hit = run(vm, o, s, start, f.sticky)?;
     if stateful {
         let end = if hit { vm.scratch.captures()[1] as usize } else { 0 };
         set_last_index(vm, o, end)?;

@@ -33,7 +33,7 @@ pub(super) fn init(vm: &mut Vm) {
             ("set", 1, set),
             ("subarray", 2, |vm, a| {
                 let t = this_typed(vm, a)?;
-                let (from, to) = range(vm, a, 0, t.length)?;
+                let (from, to) = range(vm, a, 0, vm.heap.typed_len(&t))?;
                 let view = TypedArray {
                     offset: t.offset + from * t.ty.size() as u32,
                     length: to.saturating_sub(from),
@@ -42,29 +42,28 @@ pub(super) fn init(vm: &mut Vm) {
                 Ok(new_view(vm, view))
             }),
             ("slice", 2, |vm, a| {
-                let t = this_typed(vm, a)?;
+                let t = attached(vm, a)?;
                 let (from, to) = range(vm, a, 0, t.length)?;
+                attached(vm, a)?;
                 let size = t.ty.size();
-                let at = t.offset as usize + from as usize * size;
-                let n = to.saturating_sub(from) as usize * size;
-                let bytes = bytes_of(vm, t.buffer)[at..at + n].to_vec();
+                let bytes = raw(vm, &t)[from as usize * size..to.max(from) as usize * size].to_vec();
                 Ok(from_bytes(vm, t.ty, bytes))
             }),
             ("fill", 1, |vm, a| {
-                let t = this_typed(vm, a)?;
+                let t = attached(vm, a)?;
                 let v = a.get(vm, 0);
                 let v = convert(vm, t.ty, v)?;
                 let (from, to) = range(vm, a, 1, t.length)?;
-                let (raw, n) = vm.heap.encode(t.ty, v);
+                attached(vm, a)?;
+                let (code, n) = vm.heap.encode(t.ty, v);
                 if from < to {
-                    let at = t.offset as usize;
-                    let dst = &mut bytes_mut(vm, t.buffer)[at + from as usize * n..at + to as usize * n];
-                    dst.chunks_exact_mut(n).for_each(|c| c.copy_from_slice(&raw[..n]));
+                    let dst = &mut raw_mut(vm, &t)[from as usize * n..to as usize * n];
+                    dst.chunks_exact_mut(n).for_each(|c| c.copy_from_slice(&code[..n]));
                 }
                 Ok(a.this(vm))
             }),
             ("map", 1, |vm, a| {
-                let t = this_typed(vm, a)?;
+                let t = attached(vm, a)?;
                 let me = a.this(vm);
                 let cb = vm.callback(a.get(vm, 0), a.get(vm, 1))?;
                 let out = from_bytes(vm, t.ty, vec![0; t.length as usize * t.ty.size()]);
@@ -82,25 +81,26 @@ pub(super) fn init(vm: &mut Vm) {
                 Ok(out)
             }),
             ("filter", 1, |vm, a| {
-                let t = this_typed(vm, a)?;
+                let t = attached(vm, a)?;
                 let me = a.this(vm);
                 let cb = vm.callback(a.get(vm, 0), a.get(vm, 1))?;
-                let mut keep = Vec::new();
+                let size = t.ty.size();
+                let mut bytes = Vec::new();
                 for i in 0..t.length as usize {
                     let v = vm.heap.typed_get(&t, i).unwrap_or(Value::UNDEFINED);
+                    // Kept as it is now; the callback may change the array.
+                    let n = bytes.len();
+                    bytes.extend_from_slice(raw(vm, &t).get(i * size..(i + 1) * size).unwrap_or(&[0; 8][..size]));
                     let r = vm.run_callback(&cb, &[v, Value::index(i), me])?;
-                    if vm.truthy(r) {
-                        keep.push(i);
+                    if !vm.truthy(r) {
+                        bytes.truncate(n);
                     }
                 }
-                let size = t.ty.size();
-                let src = &bytes_of(vm, t.buffer)[t.offset as usize..];
-                let bytes = keep.iter().flat_map(|i| &src[i * size..(i + 1) * size]).copied().collect();
                 Ok(from_bytes(vm, t.ty, bytes))
             }),
             ("sort", 1, |vm, a| {
                 let f = super::array::comparator(vm, a)?;
-                let t = this_typed(vm, a)?;
+                let t = attached(vm, a)?;
                 sort(vm, t, f)?;
                 Ok(a.this(vm))
             }),
@@ -118,29 +118,30 @@ pub(super) fn init(vm: &mut Vm) {
                 vm.invoke(copy, "reverse", &[])
             }),
             ("with", 2, |vm, a| {
-                let copy = copy_of_this(vm, a)?;
-                let Some(t) = typed(vm, copy) else { return Ok(copy) };
+                let t = attached(vm, a)?;
                 let (i, v) = (a.get(vm, 0), a.get(vm, 1));
                 let i = vm.to_integer(i)?;
                 let v = convert(vm, t.ty, v)?;
                 let at = if i < 0.0 { i + t.length as f64 } else { i };
-                if at < 0.0 || at >= t.length as f64 {
+                if at < 0.0 || at >= vm.heap.typed_len(&t) as f64 {
                     return vm.range_error("Invalid typed array index");
                 }
+                let copy = copy_of_this(vm, a)?;
+                let Some(t) = typed(vm, copy) else { return Ok(copy) };
                 vm.heap.typed_put(&t, at as usize, v);
                 Ok(copy)
             }),
             ("copyWithin", 2, |vm, a| {
-                let t = this_typed(vm, a)?;
+                let t = attached(vm, a)?;
                 let len = t.length as f64;
                 let args = [a.get(vm, 0), a.get(vm, 1), a.get(vm, 2)];
                 let to = vm.relative_index(args[0], len, 0.0)? as usize;
                 let from = vm.relative_index(args[1], len, 0.0)? as usize;
                 let end = vm.relative_index(args[2], len, len)? as usize;
+                attached(vm, a)?;
                 let n = end.saturating_sub(from).min(t.length as usize - to);
-                let (size, base) = (t.ty.size(), t.offset as usize);
-                let at = |i: usize| base + i * size;
-                bytes_mut(vm, t.buffer).copy_within(at(from)..at(from + n), at(to));
+                let size = t.ty.size();
+                raw_mut(vm, &t).copy_within(from * size..(from + n) * size, to * size);
                 Ok(a.this(vm))
             }),
         ],
@@ -148,15 +149,33 @@ pub(super) fn init(vm: &mut Vm) {
     alias(vm, p, "values", sym::ITERATOR.into());
     let ts = Value::object(vm.realm.array_to_string);
     vm.heap.define(p, names::TO_STRING.into(), ts, attr::HIDDEN);
-    vm.accessor(p, "length", |vm, a| Ok(Value::uint(this_typed(vm, a)?.length)), None, attr::C);
+    vm.accessor(
+        p,
+        "length",
+        |vm, a| {
+            let t = this_typed(vm, a)?;
+            Ok(Value::uint(vm.heap.typed_len(&t)))
+        },
+        None,
+        attr::C,
+    );
     vm.accessor(p, "buffer", |vm, a| Ok(Value::object(this_typed(vm, a)?.buffer)), None, attr::C);
-    vm.accessor(p, "byteOffset", |vm, a| Ok(Value::uint(this_typed(vm, a)?.offset)), None, attr::C);
+    vm.accessor(
+        p,
+        "byteOffset",
+        |vm, a| {
+            let t = this_typed(vm, a)?;
+            Ok(Value::uint(if is_detached(vm, t.buffer) { 0 } else { t.offset }))
+        },
+        None,
+        attr::C,
+    );
     vm.accessor(
         p,
         "byteLength",
         |vm, a| {
             let t = this_typed(vm, a)?;
-            Ok(Value::index(t.length as usize * t.ty.size()))
+            Ok(Value::index(vm.heap.typed_len(&t) as usize * t.ty.size()))
         },
         None,
         attr::C,
@@ -206,6 +225,33 @@ fn this_typed(vm: &mut Vm, a: Args) -> JsResult<TypedArray> {
         Some(t) => Ok(t),
         None => vm.type_error("this is not a typed array."),
     }
+}
+
+/// `this` as a typed array whose buffer is still there.
+fn attached(vm: &mut Vm, a: Args) -> JsResult<TypedArray> {
+    let t = this_typed(vm, a)?;
+    check_attached(vm, t.buffer)?;
+    Ok(t)
+}
+
+fn is_detached(vm: &Vm, buffer: ObjId) -> bool {
+    vm.heap[buffer].has(flag::DETACHED)
+}
+fn check_attached(vm: &mut Vm, buffer: ObjId) -> JsResult<()> {
+    if is_detached(vm, buffer) {
+        return vm.type_error("Cannot perform the operation on a detached ArrayBuffer");
+    }
+    Ok(())
+}
+
+/// The bytes behind a view; none if the buffer is detached.
+fn raw<'a>(vm: &'a Vm, t: &TypedArray) -> &'a [u8] {
+    let at = t.offset as usize;
+    bytes_of(vm, t.buffer).get(at..at + t.length as usize * t.ty.size()).unwrap_or(&[])
+}
+fn raw_mut<'a>(vm: &'a mut Vm, t: &TypedArray) -> &'a mut [u8] {
+    let at = t.offset as usize;
+    bytes_mut(vm, t.buffer).get_mut(at..at + t.length as usize * t.ty.size()).unwrap_or(&mut [])
 }
 
 pub(crate) fn bytes_of(vm: &Vm, buffer: ObjId) -> &[u8] {
@@ -280,9 +326,8 @@ fn from_bytes(vm: &mut Vm, ty: ElemType, bytes: Vec<u8>) -> Value {
 }
 
 fn copy_of_this(vm: &mut Vm, a: Args) -> JsResult<Value> {
-    let t = this_typed(vm, a)?;
-    let at = t.offset as usize;
-    let bytes = bytes_of(vm, t.buffer)[at..at + t.length as usize * t.ty.size()].to_vec();
+    let t = attached(vm, a)?;
+    let bytes = raw(vm, &t).to_vec();
     Ok(from_bytes(vm, t.ty, bytes))
 }
 
@@ -323,14 +368,16 @@ fn construct(vm: &mut Vm, a: Args, ty: ElemType) -> JsResult<Value> {
         if offset < 0.0 || offset % size as f64 != 0.0 {
             return vm.range_error(format!("start offset of {} should be a multiple of {size}", ty.name()));
         }
-        let length = if length.is_undefined() {
+        let length = if length.is_undefined() { None } else { Some(vm.to_integer(length)?) };
+        check_attached(vm, o)?;
+        let length = if let Some(n) = length {
+            n
+        } else {
             let rest = total as f64 - offset;
             if rest % size as f64 != 0.0 {
                 return vm.range_error(format!("byte length of {} should be a multiple of {size}", ty.name()));
             }
             rest / size as f64
-        } else {
-            vm.to_integer(length)?
         };
         if length < 0.0 || offset + length * size as f64 > total as f64 {
             let t = crate::numconv::number_to_string(if length < 0.0 { offset } else { length });
@@ -339,13 +386,12 @@ fn construct(vm: &mut Vm, a: Args, ty: ElemType) -> JsResult<Value> {
         return make(vm, TypedArray { buffer: o, offset: offset as u32, length: length as u32, ty });
     }
     let bytes = if let Kind::TypedArray(s) = vm.heap[o].kind {
+        check_attached(vm, s.buffer)?;
         if s.ty.is_bigint() != ty.is_bigint() {
             return vm.type_error("Cannot mix BigInt and other types, use explicit conversions");
         }
         check_size(vm, s.length as f64, size)?;
-        let at = s.offset as usize;
-        let raw = &bytes_of(vm, s.buffer)[at..at + s.length as usize * s.ty.size()];
-        if s.ty == ty { raw.to_vec() } else { recode(vm, s, ty) }
+        if s.ty == ty { raw(vm, &s).to_vec() } else { recode(vm, s, ty) }
     } else {
         let items = items_of(vm, src)?;
         check_size(vm, items.len() as f64, size)?;
@@ -380,15 +426,30 @@ fn build(vm: &mut Vm, a: Args, items: Vec<Value>) -> JsResult<Value> {
         let t = vm.brief(c);
         return vm.type_error(format!("{t} is not a constructor"));
     }
+    let n = items.len();
     let list = vm.new_array(items);
-    vm.construct(c, &[list], c)
+    vm.protect(list);
+    let out = vm.construct(c, &[Value::index(n)], c)?;
+    vm.protect(out);
+    let (Some(t), Some(l)) = (typed(vm, out), list.as_object()) else {
+        return vm.type_error("this is not a typed array.");
+    };
+    check_attached(vm, t.buffer)?;
+    if (t.length as usize) < n {
+        return vm.type_error("Derived TypedArray constructor created an array which was too small");
+    }
+    for i in 0..n {
+        let v = elem(vm, l, i)?;
+        vm.typed_set(&t, i, v)?;
+    }
+    Ok(out)
 }
 
 fn from(vm: &mut Vm, a: Args) -> JsResult<Value> {
     let (src, f, this) = (a.get(vm, 0), a.get(vm, 1), a.get(vm, 2));
+    let cb = if f.is_undefined() { None } else { Some(vm.callback(f, this)?) };
     let mut items = items_of(vm, src)?;
-    if !f.is_undefined() {
-        let cb = vm.callback(f, this)?;
+    if let Some(cb) = cb {
         let list = vm.new_array(items);
         vm.protect(list);
         let Some(o) = list.as_object() else { return Ok(list) };
@@ -413,22 +474,22 @@ fn set(vm: &mut Vm, a: Args) -> JsResult<Value> {
         Some(s) if s.ty.is_bigint() != t.ty.is_bigint() => {
             return vm.type_error("Cannot mix BigInt and other types, use explicit conversions");
         }
-        Some(s) if s.ty == t.ty => {
-            let at = s.offset as usize;
-            bytes_of(vm, s.buffer)[at..at + s.length as usize * s.ty.size()].to_vec()
+        Some(s) => {
+            attached(vm, a)?;
+            check_attached(vm, s.buffer)?;
+            if s.ty == t.ty { raw(vm, &s).to_vec() } else { recode(vm, s, t.ty) }
         }
-        Some(s) => recode(vm, s, t.ty),
         None => {
             let items = vm.list_from_array_like(src)?;
             encode_all(vm, t.ty, &items)?
         }
     };
     let at = offset * t.ty.size() as f64;
-    if at + bytes.len() as f64 > (t.length as usize * t.ty.size()) as f64 {
+    if at + bytes.len() as f64 > (vm.heap.typed_len(&t) as usize * t.ty.size()) as f64 {
         return vm.range_error("offset is out of bounds");
     }
-    let at = t.offset as usize + at as usize;
-    bytes_mut(vm, t.buffer)[at..at + bytes.len()].copy_from_slice(&bytes);
+    let at = at as usize;
+    raw_mut(vm, &t)[at..at + bytes.len()].copy_from_slice(&bytes);
     Ok(Value::UNDEFINED)
 }
 
@@ -470,6 +531,31 @@ fn this_buffer(vm: &mut Vm, a: Args) -> JsResult<ObjId> {
     }
 }
 
+fn transfer(vm: &mut Vm, a: Args) -> JsResult<Value> {
+    let o = this_buffer(vm, a)?;
+    let n = a.get(vm, 0);
+    let n = if n.is_undefined() { bytes_of(vm, o).len() as f64 } else { vm.to_integer(n)? };
+    check_attached(vm, o)?;
+    if !(0.0..=MAX_BYTES).contains(&n) {
+        return vm.range_error("Array buffer allocation failed");
+    }
+    let mut bytes = vm.detach_buffer(o);
+    bytes.resize(n as usize, 0);
+    Ok(Value::object(vm.new_array_buffer(bytes)))
+}
+
+impl Vm {
+    /// Takes the contents out of an ArrayBuffer, which becomes unusable.
+    pub fn detach_buffer(&mut self, o: ObjId) -> Vec<u8> {
+        let bytes = match &mut self.heap[o].kind {
+            Kind::ArrayBuffer(b) => std::mem::take(b),
+            _ => return Vec::new(),
+        };
+        self.heap[o].flags |= flag::DETACHED;
+        bytes
+    }
+}
+
 fn buffer(vm: &mut Vm) {
     let p = vm.realm.array_buffer_proto;
     let c = vm.constructor(
@@ -499,28 +585,15 @@ fn buffer(vm: &mut Vm) {
         &[
             ("slice", 2, |vm, a| {
                 let o = this_buffer(vm, a)?;
+                check_attached(vm, o)?;
                 let (from, to) = range(vm, a, 0, bytes_of(vm, o).len() as u32)?;
+                check_attached(vm, o)?;
                 let bytes = bytes_of(vm, o)[from as usize..to.max(from) as usize].to_vec();
                 Ok(Value::object(vm.new_array_buffer(bytes)))
             }),
-            ("transfer", 0, |vm, a| {
-                let o = this_buffer(vm, a)?;
-                if vm.heap[o].has(flag::DETACHED) {
-                    return vm.type_error("Cannot perform ArrayBuffer.prototype.transfer on a detached ArrayBuffer");
-                }
-                let n = a.get(vm, 0);
-                let n = if n.is_undefined() { bytes_of(vm, o).len() as f64 } else { vm.to_integer(n)? };
-                if !(0.0..=MAX_BYTES).contains(&n) {
-                    return vm.range_error("Array buffer allocation failed");
-                }
-                let mut bytes = match &mut vm.heap[o].kind {
-                    Kind::ArrayBuffer(b) => std::mem::take(b),
-                    _ => Vec::new(),
-                };
-                vm.heap[o].flags |= flag::DETACHED;
-                bytes.resize(n as usize, 0);
-                Ok(Value::object(vm.new_array_buffer(bytes)))
-            }),
+            ("transfer", 0, transfer),
+            // Buffers never change their size here, so this is the same thing.
+            ("transferToFixedLength", 0, transfer),
         ],
     );
     vm.accessor(
@@ -555,19 +628,29 @@ fn this_view(vm: &mut Vm, a: Args) -> JsResult<TypedArray> {
     }
 }
 
-/// Position of an access of `size` bytes at the offset in argument 0.
-fn view_position(vm: &mut Vm, a: Args, size: usize) -> JsResult<(ObjId, usize)> {
+/// The view, and the offset in argument 0.
+fn view_offset(vm: &mut Vm, a: Args) -> JsResult<(TypedArray, f64)> {
     let t = this_view(vm, a)?;
     let at = a.get(vm, 0);
     let at = vm.to_integer(at)?;
-    if at < 0.0 || at + size as f64 > t.length as f64 {
+    if !(0.0..=9007199254740991.0).contains(&at) {
         return vm.range_error("Offset is outside the bounds of the DataView");
     }
-    Ok((t.buffer, t.offset as usize + at as usize))
+    Ok((t, at))
+}
+/// Position in the buffer of an access of `size` bytes.
+fn view_position(vm: &mut Vm, t: TypedArray, at: f64, size: usize) -> JsResult<usize> {
+    check_attached(vm, t.buffer)?;
+    if at + size as f64 > t.length as f64 {
+        return vm.range_error("Offset is outside the bounds of the DataView");
+    }
+    Ok(t.offset as usize + at as usize)
 }
 
 fn view_get(vm: &mut Vm, a: Args, ty: ElemType) -> JsResult<Value> {
-    let (buffer, at) = view_position(vm, a, ty.size())?;
+    let (t, at) = view_offset(vm, a)?;
+    let at = view_position(vm, t, at, ty.size())?;
+    let buffer = t.buffer;
     let little = vm.truthy(a.get(vm, 1));
     if let Some(v) = vm.heap.decode(ty, bytes_of(vm, buffer), at, little) {
         return Ok(v);
@@ -585,9 +668,11 @@ fn view_get(vm: &mut Vm, a: Args, ty: ElemType) -> JsResult<Value> {
 }
 
 fn view_set(vm: &mut Vm, a: Args, ty: ElemType) -> JsResult<Value> {
+    let (t, at) = view_offset(vm, a)?;
     let v = a.get(vm, 1);
     let v = convert(vm, ty, v)?;
-    let (buffer, at) = view_position(vm, a, ty.size())?;
+    let at = view_position(vm, t, at, ty.size())?;
+    let buffer = t.buffer;
     let little = vm.truthy(a.get(vm, 2));
     let (mut raw, n) = vm.heap.encode(ty, v);
     if !little {
@@ -611,6 +696,9 @@ fn data_view(vm: &mut Vm) {
             let total = bytes_of(vm, buffer).len() as f64;
             let (offset, length) = (a.get(vm, 1), a.get(vm, 2));
             let offset = vm.to_integer(offset)?;
+            if offset >= 0.0 {
+                check_attached(vm, buffer)?;
+            }
             if offset < 0.0 || offset > total {
                 return vm.range_error("Start offset is outside the bounds of the buffer");
             }
@@ -636,8 +724,13 @@ fn data_view(vm: &mut Vm) {
         F16 "getFloat16" "setFloat16", F32 "getFloat32" "setFloat32", F64 "getFloat64" "setFloat64",
         I64 "getBigInt64" "setBigInt64", U64 "getBigUint64" "setBigUint64");
     vm.accessor(p, "buffer", |vm, a| Ok(Value::object(this_view(vm, a)?.buffer)), None, attr::C);
-    vm.accessor(p, "byteLength", |vm, a| Ok(Value::uint(this_view(vm, a)?.length)), None, attr::C);
-    vm.accessor(p, "byteOffset", |vm, a| Ok(Value::uint(this_view(vm, a)?.offset)), None, attr::C);
+    fn live_view(vm: &mut Vm, a: Args) -> JsResult<TypedArray> {
+        let t = this_view(vm, a)?;
+        check_attached(vm, t.buffer)?;
+        Ok(t)
+    }
+    vm.accessor(p, "byteLength", |vm, a| Ok(Value::uint(live_view(vm, a)?.length)), None, attr::C);
+    vm.accessor(p, "byteOffset", |vm, a| Ok(Value::uint(live_view(vm, a)?.offset)), None, attr::C);
     vm.tag(p, "DataView");
 }
 
@@ -697,59 +790,242 @@ pub fn from_base64(text: &str, url: bool) -> Option<Vec<u8>> {
     if digits % 4 == 1 || (padding > 0 && (digits + padding) % 4 != 0) || padding > 2 { None } else { Some(out) }
 }
 
+/// What to do with an incomplete group of digits at the end.
+#[derive(PartialEq, Clone, Copy)]
+enum LastChunk {
+    Loose,
+    Strict,
+    Leave,
+}
+
+struct Decoded {
+    bytes: Vec<u8>,
+    /// How much of the text the bytes account for.
+    read: usize,
+    ok: bool,
+}
+
+/// The decoder behind `Uint8Array.fromBase64` and `setFromBase64`, producing at
+/// most `max` bytes.
+fn decode_base64(text: &[u16], url: bool, last: LastChunk, max: usize) -> Decoded {
+    let mut d = Decoded { bytes: Vec::new(), read: 0, ok: true };
+    if max == 0 {
+        return d;
+    }
+    let skip = |mut i: usize| {
+        while matches!(text.get(i), Some(32 | 9 | 10 | 12 | 13)) {
+            i += 1;
+        }
+        i
+    };
+    // Bits and number of digits of the current group.
+    let (mut acc, mut n) = (0u32, 0);
+    let mut i = 0;
+    let finish = |d: &mut Decoded, acc: u32, n: u32| {
+        // Two digits make one byte, three make two; leftover bits are zero.
+        let extra = if n == 2 { acc & 15 } else { acc & 3 };
+        if n < 2 || (last == LastChunk::Strict && extra != 0) {
+            d.ok = false;
+            return;
+        }
+        let bits = acc << (24 - 6 * n);
+        d.bytes.extend_from_slice(&bits.to_be_bytes()[1..n as usize]);
+        d.read = text.len();
+    };
+    loop {
+        i = skip(i);
+        let Some(&u) = text.get(i) else {
+            match last {
+                _ if n == 0 => d.read = text.len(),
+                LastChunk::Leave => {}
+                LastChunk::Loose => finish(&mut d, acc, n),
+                LastChunk::Strict => d.ok = false,
+            }
+            return d;
+        };
+        i += 1;
+        if u == b'=' as u16 {
+            if n < 2 {
+                d.ok = false;
+                return d;
+            }
+            i = skip(i);
+            if n == 2 {
+                match text.get(i) {
+                    None if last == LastChunk::Leave => return d,
+                    Some(61) => i = skip(i + 1),
+                    _ => {
+                        d.ok = false;
+                        return d;
+                    }
+                }
+            }
+            if i < text.len() {
+                d.ok = false;
+            } else {
+                finish(&mut d, acc, n);
+            }
+            return d;
+        }
+        let c = u8::try_from(u).unwrap_or(0);
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' if !url => 62,
+            b'/' if !url => 63,
+            b'-' if url => 62,
+            b'_' if url => 63,
+            _ => {
+                d.ok = false;
+                return d;
+            }
+        };
+        let left = max - d.bytes.len();
+        if (left == 1 && n == 2) || (left == 2 && n == 3) {
+            return d;
+        }
+        acc = acc << 6 | v as u32;
+        n += 1;
+        if n == 4 {
+            d.bytes.extend_from_slice(&acc.to_be_bytes()[1..]);
+            (acc, n) = (0, 0);
+            d.read = i;
+            if d.bytes.len() == max {
+                return d;
+            }
+        }
+    }
+}
+
+fn decode_hex(text: &[u16], max: usize) -> Decoded {
+    let mut d = Decoded { bytes: Vec::new(), read: 0, ok: text.len() % 2 == 0 };
+    if !d.ok {
+        return d;
+    }
+    let digit = |u: u16| char::from_u32(u as u32).and_then(|c| c.to_digit(16));
+    for p in text.chunks(2) {
+        if d.bytes.len() == max {
+            break;
+        }
+        let (Some(h), Some(l)) = (digit(p[0]), digit(p[1])) else {
+            d.ok = false;
+            break;
+        };
+        d.bytes.push((h << 4 | l) as u8);
+        d.read += 2;
+    }
+    d
+}
+
 fn text_encodings(vm: &mut Vm, ctor: ObjId, proto: ObjId) {
-    fn this_bytes(vm: &mut Vm, a: Args) -> JsResult<Vec<u8>> {
-        this_typed(vm, a)?;
-        let v = a.this(vm);
-        Ok(vm.buffer_source(v).unwrap_or_default().to_vec())
+    fn this_bytes(vm: &mut Vm, a: Args) -> JsResult<TypedArray> {
+        match this_typed(vm, a)? {
+            t if t.ty == ElemType::U8 => Ok(t),
+            _ => vm.type_error("this is not a Uint8Array"),
+        }
     }
     fn is_url(vm: &mut Vm, options: Value) -> JsResult<bool> {
         if options.is_undefined() {
             return Ok(false);
         }
+        if !options.is_object() {
+            return vm.type_error("options must be an object");
+        }
         let v = vm.get_str(options, "alphabet")?;
-        Ok(!v.is_undefined() && vm.to_text(v)? == "base64url")
+        match v.as_string().map(|s| vm.heap.str_to_rust(s)).as_deref() {
+            None if v.is_undefined() => Ok(false),
+            Some("base64") => Ok(false),
+            Some("base64url") => Ok(true),
+            _ => vm.type_error("alphabet must be 'base64' or 'base64url'"),
+        }
+    }
+    fn text_arg(vm: &mut Vm, a: Args) -> JsResult<Vec<u16>> {
+        match a.get(vm, 0).as_string() {
+            Some(s) => Ok(vm.heap.view(s).units().collect()),
+            None => vm.type_error("the first argument must be a string"),
+        }
+    }
+    fn base64_arg(vm: &mut Vm, a: Args, max: Option<TypedArray>) -> JsResult<Decoded> {
+        let text = text_arg(vm, a)?;
+        let o = a.get(vm, 1);
+        let url = is_url(vm, o)?;
+        let v = if o.is_undefined() { o } else { vm.get_str(o, "lastChunkHandling")? };
+        let last = match v.as_string().map(|s| vm.heap.str_to_rust(s)).as_deref() {
+            None if v.is_undefined() => LastChunk::Loose,
+            Some("loose") => LastChunk::Loose,
+            Some("strict") => LastChunk::Strict,
+            Some("stop-before-partial") => LastChunk::Leave,
+            _ => return vm.type_error("invalid lastChunkHandling option"),
+        };
+        let max = match max {
+            Some(t) => {
+                check_attached(vm, t.buffer)?;
+                t.length as usize
+            }
+            None => usize::MAX,
+        };
+        Ok(decode_base64(&text, url, last, max))
+    }
+    fn store(vm: &mut Vm, t: TypedArray, d: Decoded, what: &str) -> JsResult<Value> {
+        let n = d.bytes.len();
+        raw_mut(vm, &t)[..n].copy_from_slice(&d.bytes);
+        if !d.ok {
+            return Err(vm.throw(ErrorType::Syntax, &format!("Invalid {what} string")));
+        }
+        let o = vm.new_object();
+        vm.heap.put(o, "read", Value::index(d.read));
+        vm.heap.put(o, "written", Value::index(n));
+        Ok(Value::object(o))
     }
     vm.methods(
         proto,
         &[
             ("toBase64", 0, |vm, a| {
-                let bytes = this_bytes(vm, a)?;
+                let t = this_bytes(vm, a)?;
                 let o = a.get(vm, 0);
                 let url = is_url(vm, o)?;
                 let omit = if o.is_undefined() { o } else { vm.get_str(o, "omitPadding")? };
                 let pad = !vm.truthy(omit);
-                Ok(vm.str(&to_base64(&bytes, url, pad)))
+                check_attached(vm, t.buffer)?;
+                let text = to_base64(raw(vm, &t), url, pad);
+                Ok(vm.str(&text))
             }),
             ("toHex", 0, |vm, a| {
-                let hex: String = this_bytes(vm, a)?.iter().map(|b| format!("{b:02x}")).collect();
+                let t = this_bytes(vm, a)?;
+                check_attached(vm, t.buffer)?;
+                let hex: String = raw(vm, &t).iter().map(|b| format!("{b:02x}")).collect();
                 Ok(vm.str(&hex))
+            }),
+            ("setFromBase64", 1, |vm, a| {
+                let t = this_bytes(vm, a)?;
+                let d = base64_arg(vm, a, Some(t))?;
+                store(vm, t, d, "base64")
+            }),
+            ("setFromHex", 1, |vm, a| {
+                let t = this_bytes(vm, a)?;
+                let text = text_arg(vm, a)?;
+                check_attached(vm, t.buffer)?;
+                store(vm, t, decode_hex(&text, t.length as usize), "hex")
             }),
         ],
     );
+    fn finish(vm: &mut Vm, d: Decoded, what: &str) -> JsResult<Value> {
+        if !d.ok {
+            return Err(vm.throw(ErrorType::Syntax, &format!("Invalid {what} string")));
+        }
+        Ok(from_bytes(vm, ElemType::U8, d.bytes))
+    }
     vm.methods(
         ctor,
         &[
             ("fromBase64", 1, |vm, a| {
-                let (s, o) = (a.get(vm, 0), a.get(vm, 1));
-                let text = vm.to_text(s)?;
-                let url = is_url(vm, o)?;
-                match from_base64(&text, url) {
-                    Some(b) => Ok(from_bytes(vm, ElemType::U8, b)),
-                    None => Err(vm.throw(ErrorType::Syntax, "Invalid base64 string")),
-                }
+                let d = base64_arg(vm, a, None)?;
+                finish(vm, d, "base64")
             }),
             ("fromHex", 1, |vm, a| {
-                let s = a.get(vm, 0);
-                let text = vm.to_text(s)?;
-                let digits: Option<Vec<u32>> = text.chars().map(|c| c.to_digit(16)).collect();
-                match digits.filter(|d| d.len() % 2 == 0) {
-                    Some(d) => {
-                        let bytes = d.chunks(2).map(|p| (p[0] << 4 | p[1]) as u8).collect();
-                        Ok(from_bytes(vm, ElemType::U8, bytes))
-                    }
-                    None => Err(vm.throw(ErrorType::Syntax, "Invalid hex string")),
-                }
+                let text = text_arg(vm, a)?;
+                finish(vm, decode_hex(&text, usize::MAX), "hex")
             }),
         ],
     );

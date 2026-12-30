@@ -1,0 +1,40 @@
+Base { pub: 'p', computed: 2, fn: [Function: fn], x: 1 } Derived {
+  pub: 'p',
+  computed: 2,
+  fn: [Function: fn],
+  x: 10,
+  y: 11,
+  z: 'Base(10)'
+} Derived {
+  pub: 'p',
+  computed: 2,
+  fn: [Function: fn],
+  x: 14,
+  y: 15,
+  z: 'Base(14)',
+  made: true
+}
+3 Base! static block 0 Base! 1 1 priv1 true false Derived:Base(10) 101
+150 [ 12, 6, 6, 8 ]
+constructor,secret,callPriv,has,toString,tag,acc [ 'pub', 'computed', 'fn', 'x' ] function 1 Derived true true Derived
+TypeError: Class constructor Base cannot be invoked without 'new' | ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | TypeError: Super constructor null of anonymous class is not a constructor | TypeError: Class extends value 5 is not a constructor or null
+TypeError: Cannot read private member #p from an object whose class did not declare it | TypeError: Cannot write private member #p to an object whose class did not declare it
+Arr(3) [ 1, 2, 3 ] 6 3 true true
+Arr(1) [ 1 ]
+Err: bad true [object Error]
+1 default 1 M2(1) [Map] { 'a' => 1 }
+mixed 3 Mixed 
+Anon Inner Inner Anon {} Inner {}
+[ 1, 2, 3 ] AsyncGeneratorFunction Promise
+true
+NT NT2 true undefined
+F1 { '5': 'five', a: 1, b: 2, 'quoted key': 1, get: 2, set: 3 } 3 4 1 4
+own proto hi 1
+3
+true class X { } false false
+S2
+{ over: 1 }
+5 string5 default51 10 true true
+true 5 [ 1, 3 ]
+got 1
+1000 [ 999, 998, 997 ] 999

@@ -1,0 +1,102 @@
+[ 1, 4, 2 ] [
+  5, 1,     4,
+  2, 3,     6,
+  7, [ 8 ]
+] 2 -1 true 5-1-4-2-3 [ 10, 2, 8, 4, 6 ] [ 5, 4, 3 ] 15 32415 5 3 2 3 true true
+[ 1, 2, 3, 4, 5 ] [ 5, 4, 3, 2, 1 ] [ 1, 10, 9, 'a', 'b', null, undefined, <1 empty item> ] [ 2, 1, 3 ] [ 3, 2, 4, 1, 5 ] [ 5, 99, 4, 2, 3 ] [ 5, 'x', 'y', 'z', 2, 3 ]
+[ 2, 3 ] [ 1, 'ins', 'a', 'b', 'c' ] [ 4, 5 ] [ 1, 'ins', 'a', 'b', 'c' ] [] [ 1, 'ins', 'a', 'b', 'c' ]
+7 2 1 7 [
+  0,   0,   'ins',
+  'a', 'b', 'c',
+  1
+] 7
+[ 1, 2, [ 3, [ 4 ] ] ] [ 1, 2, 3, 4 ] [ 1, [ 2 ], 2, [ 4 ] ] [ <3 empty items> ] [ 0, 0, 0 ] [ 0, 1, 4 ] [ 7, 8 ] [ 4, 5, 3, 4, 5 ] [ 1, 9, 3 ] [ <1 empty item>, 1, <1 empty item>, 2 ] { value: [ 0, 1 ], done: false } [ 0, 1 ] [ [ 0, 'x' ], [ 1, 'y' ] ]
+[ 1, <1 empty item>, 3 ] [ 2, <1 empty item>, 6 ] 3 false undefined [1,null,3] [ '0', '2' ]
+[ 1, <1 empty item>, 3, <6 empty items>, 1 ] 10
+101 [ <100 empty items>, 1 ]
+4000000001 [ '4000000000' ]
+[ 1, 2, 3 ] [ 'Z', 'a', 'z', 'é' ] [ false, true ] [ [ 1, 'a' ], [ 2, 'b' ] ]
+Bo,Di,Al,Cy
+true [ 0, 1, 2, 3, 4 ]
+1,2,3 1,2,3 , ||NaN
+16 HELLO, WÖRLD! 😀 hello, wörld! 😀  😀 llo,  4 10 e 246 128512 [
+  'H',      'e', 'l',
+  'l',      'o', ',',
+  ' ',      'W', 'ö',
+  'r',      'l', 'd',
+  '!',      ' ', '\ud83d',
+  '\ude00'
+] [ 'Hello', 'Wörld! 😀' ] [ 'Hello', 'Wörld', '😀' ] true true true HeLlo, Wörld! 😀 HeLLo, WörLd! 😀 � true
+121abc abc  | trim| x |  x| ababab [ 'a', 'b' ] -1 -1 SS 2 ας FI 2 1 a\n1 Hi 😀
+x1null 2 a1b3 Smith, John [John Smith] $ [ '2024', '01', '15' ] [ '1', '2', '3' ] [ 'a10', 'b22' ] null null baa [t]est
+a	b
+c"d'e\ [ `a\tb\nc"d'e\\`, "it's", 'q"q', 'b`t\'"' ] true true b undefined [ '0', '1' ] [ 'a', 'b', '', 'c' ] [ '' ] [] [ '', '' ] [ 'a', 'b', '' ]
+a%20b%26c%2F%C3%BC%F0%9F%98%80 http://x.y/a%20b?q=%C3%BC#h 😀  URIError: URI malformed URIError: URI malformed
+1234.57 0.000001234 1e+21 1.00 -2 3 1234.57 0.00001 1.23e+3 ff 11111111 0.1 -73 5135235413265003022600000 7b.74bc6a7ef9dc 42 31 5 35 NaN 3.14 0.5 -Infinity NaN 5 0 0 0
+9007199254740991 2.220446049250313e-16 5e-324 1.7976931348623157e+308 true false false true true RangeError: toFixed() digits argument must be between 0 and 100 RangeError: toString() radix argument must be between 2 and 36
+-0 3 -2 -4 -1 3 5 0 3 3 0 0 5.5 5.050000190734863 31 -5 0.7853981633974483 Infinity -Infinity NaN 0 1.1752011936438014 1.4142135623730951 3.141592653589793 2.718281828459045
+[
+  '1.00 1.00 1e+0',
+  '1.50 1.50 1.5e+0',
+  '100.12 100 1.00123456e+2',
+  '100000.00 1.00e+5 1e+5',
+  '123456.79 1.23e+5 1.23456789e+5',
+  '0.10 0.100 1e-1',
+  '0.14 0.143 1.4285714285714285e-1',
+  '0.00 1.00e-10 1e-10',
+  '9007199254740992.00 9.01e+15 9.007199254740992e+15',
+  '4.35 4.35 4.35e+0',
+  '0.61 0.615 6.15e-1',
+  '10.23 10.2 1.0235e+1'
+]
+100000000000000000000n -3n -1n 5902958103587056517120n -3n 1n -5n -8n -6n true true 6n 255n -1n 255n 7b bigint TypeError: Cannot mix BigInt and other types, use explicit conversions RangeError: The number 1.5 cannot be converted to a BigInt because it is not an integer RangeError: Division by zero TypeError: Cannot convert a BigInt value to a number n [ 1n, 2n, 3n ] 1219326311370217952237463801111263526900n 363558641556578823726n 698635n 1152921504606846976n 18446744073709552000 12
+{ '1': 'one', '2': 'two', b: 1, a: 2, [Symbol(s)]: 3 } [ '1', '2', 'b', 'a' ] [ 'one', 'two', 1, 2 ] [ [ '1', 'one' ], [ '2', 'two' ], [ 'b', 1 ], [ 'a', 2 ] ] {"1":"one","2":"two","b":1,"a":2} [ Symbol(s) ]
+{ '1': 'one', '2': 'two', b: 1, a: 2, c: 3, [Symbol(s)]: 3 } { x: 1, y: 2 } { k: 'v' } { value: 2, writable: true, enumerable: true, configurable: true } {
+  x: {
+    get: [Function: get x],
+    set: undefined,
+    enumerable: true,
+    configurable: true
+  },
+  y: { value: 2, writable: true, enumerable: true, configurable: true }
+} true false true [object Object] [object Array] [object Null] [object Date]
+{} 1 [] TypeError: Cannot assign to read only property 'hid' of object '#<Object>' TypeError: Cannot delete property 'hid' of #<Object> TypeError: Cannot redefine property: hid false null [Object: null prototype] {} {}
+<ref *1> {
+  name: 'c',
+  self: [Circular *1],
+  list: [ [Circular *1], { cyc: [Circular *1] } ]
+}
+{ a: { b: { c: [Object] } } } [ [ [ [Array] ] ] ] {
+  f: [Function: f],
+  g: [class A],
+  h: [Function: h],
+  s: Symbol(q),
+  n: null,
+  u: undefined,
+  d: 1970-01-01T00:00:00.000Z,
+  r: /x/g,
+  e: [],
+  o: {}
+}
+[Object: null prototype] { a: [ 'apple', 'avocado' ], b: [ 'banana' ] } Map(2) { 1 => [ 1, 3 ], 0 => [ 2 ] } {
+  a: [ 1, { b: 1970-01-01T00:00:00.005Z } ],
+  m: Map(1) { 1 => Set(1) { 2 } }
+}
+Map(4) { 'b' => 2, NaN => 'nan', 0 => 'zero', 'a' => 3 } nan zero 4 [ 'b', NaN, 0, 'a' ] [ 2, 'nan', 'zero', 3 ] false
+[ 'b', NaN, 'a', 'new' ]
+8
+Set(5) { 1, 2, 3, 4, 5 } Set(2) { 3, 4 } Set(2) { 1, 2 } Set(3) { 1, 2, 5 } true true true Set(4) { 'h', 'e', 'l', 'o' } [ 2, 4, 6, 8 ]
+5 false TypeError: Invalid value used as weak map key true true
+Symbol(desc) desc true k TypeError: Cannot convert a Symbol value to a string true 1
+[ '1', 'b', Symbol(desc) ] true 2 true false
+10 dflt true false [ 'b', 'virt' ] [ 'set b', 'del a', 'get b', 'get zzz', 'get b', 'get virt' ] { b: 10, virt: 'dflt' }
+TypeError: Cannot perform 'get' on a proxy that has been revoked
+30 { made: [ 1 ] }
+c RangeError: r [ 1, 2 ] true [] true false Error N: M
+string TypeError: q
+2 object [ true, false, false ] [
+  false, false,
+  false, false,
+  false, true,
+  true,  true
+]

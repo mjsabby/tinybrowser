@@ -1,0 +1,66 @@
+4 3 -1 0.5 4 1 7 6 -6 -2147483648 4294967295 -1
+10 52 52 3 31 0 12 1000 NaN 0 NaN 5 1 NaN 2
+true false true false true false true true true false
+ [object Object] 1,23 1,2,3 null  ,1
+object undefined function symbol bigint undefined function
+true false -Infinity true -1
+[ 1, 3, 5 ]
+[ 2, 1 ]
+ReferenceError: Cannot access 'q' before initialization | TypeError: Assignment to constant variable. | ReferenceError: missing is not defined | TypeError: Cannot read properties of null (reading 'x') | TypeError: Cannot read properties of undefined (reading 'y') | TypeError: log.z is not a function | TypeError: log[0] is not a function
+TypeError: Cannot read properties of undefined (reading 'c') | TypeError: o.a is not a function | TypeError: arrow is not a constructor | TypeError: 1 is not iterable | TypeError
+hoisted
+2
+2,1,0,1,10,11
+[ 'onetwo', 'two', 'three', 'defthree' ]
+6
+[ '0', '1', 'b', 'a' ]
+[ 'x1', 'y2' ]
+try catch [ 'fin', 'fin' ]
+r3 [ 'f1', 'f2', 'f3' ]
+b 2
+1 5 { d: 2, e: 3 } { f: 4, g: 5 }
+1 10 [ 4, 5 ]
+2 1
+9 7
+[ 1, 2, 1, 4 ] [ 5, 6, 'x', 'y' ] { arr: [ <1 empty item>, 2 ], k: 1 }
+5 yx [ 4, 1, 2, [ 3, 4 ] ]
+called undefined undefined undefined 0 5 dflt
+4 4
+true { z: 4 } true
+[ 'h', 'é', 'l', 'l', 'o' ] [ 1, undefined, 3 ] { '0': 9, '1': 'b', k: 1 } 5 [ 1, 2 ] [ [ 1, 2 ] ]
+a|\n|b1,2 multi
+line nested 2
+true true
+8 true 1 {
+  '42': 'n',
+  dyn1: 1,
+  v: [Getter/Setter],
+  m: [Function: m],
+  am: [AsyncFunction: am],
+  gen: [GeneratorFunction: gen],
+  'quoted-key': 1,
+  _v: 4
+} [ '42', 'dyn1', 'v', 'm', 'am', 'gen', 'quoted-key', '_v' ]
+9 undefined true true false true true true
+0.30000000000000004 1e+21 1e-7 123456789012345680000 0.3333333333333333 100 1e+100 -1e-100 5e-324 1.7976931348623157e+308 9007199254740992 255 3 15 1000000 0.5 5 0.000001 Infinity
+2147483648 -2147483649 4294967294 4294967296 -0 0 2 -2 1.5 NaN NaN
+2147483648 -2147483649 2147483648 2147483648 0.30000000000000004
+3 c [ 1, 2, 3 ] [Object: null prototype] { odd: [ 1, 3 ], even: [ 2 ] }
+1 undefined [ 1 ] undefined 5 6
+1 named   bound named length,name,prototype
+m 3 object
+own 1 TypeError TypeError {}
+TypeError: Cannot assign to read only property 'a TypeError: Cannot add property z, object is not extensible TypeError: Cannot delete property 'a' of #<Object> 2 true
+MyErr: boom
+true true true 7 MyErr MyErr: x [object Error]
+1 inner
+optional binding
+true
+obj,key,val,a,b,c,f,x,y
+11
+[ 12, 2, 3 ] 2
+3 3 2 1
+3
+[ 10, 2 ] 1
+block
+3 2 AB

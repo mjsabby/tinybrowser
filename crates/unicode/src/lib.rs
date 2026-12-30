@@ -154,7 +154,7 @@ pub fn is_id_start(cp: u32) -> bool {
     if cp < 0x80 {
         return (cp as u8).is_ascii_alphabetic();
     }
-    category(cp).is_letter()
+    (category(cp).is_letter() && cp != 0x2e2f)
         || category(cp) == Category::Nl
         || matches!(cp, 0x1885 | 0x1886 | 0x2118 | 0x212e | 0x309b | 0x309c)
 }

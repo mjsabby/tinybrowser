@@ -129,10 +129,17 @@ pub(super) fn init(vm: &mut Vm) {
             }),
             ("sumPrecise", 1, |vm, a| {
                 let v = a.get(vm, 0);
-                let list = vm.iterate_to_vec(v)?;
-                if let Some(bad) = list.iter().find(|v| !v.is_number()) {
-                    let t = vm.brief(*bad);
-                    return vm.type_error(format!("Math.sumPrecise: {t} is not a number"));
+                let at = vm.open_iter(v)?;
+                let mut list = Vec::new();
+                while let Some(v) = vm.iter_next(at)? {
+                    if !v.is_number() {
+                        let t = vm.brief(v);
+                        let e = vm.throw(ErrorType::Type, &format!("Math.sumPrecise: {t} is not a number"));
+                        return Err(vm.iter_abort(at, e));
+                    }
+                    list.push(v);
+                    vm.heap.charge(8);
+                    vm.tick()?;
                 }
                 if list.is_empty() {
                     return Ok(Value::double(-0.0));

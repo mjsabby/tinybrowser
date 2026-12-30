@@ -65,7 +65,9 @@ fn dynamic(vm: &mut Vm, a: Args, head: &str) -> JsResult<Value> {
     }
     let body = params.pop().unwrap_or_default();
     let text = format!("({head} anonymous({}\n) {{\n{body}\n}})", params.join(","));
-    vm.eval("anonymous", &text)
+    let mut source = crate::bytecode::Source::new("anonymous", &text);
+    source.dynamic = true;
+    vm.run_source(source, true)
 }
 
 fn bind(vm: &mut Vm, a: Args) -> JsResult<Value> {
@@ -73,7 +75,8 @@ fn bind(vm: &mut Vm, a: Args) -> JsResult<Value> {
     let Some(id) = f.as_object().filter(|_| vm.is_callable(f)) else {
         return vm.type_error("Bind must be called on a function");
     };
-    let len = vm.get(f, names::LENGTH.into())?;
+    let own = vm.get_own(id, names::LENGTH.into())?;
+    let len = if own.is_some() { vm.get(f, names::LENGTH.into())? } else { Value::ZERO };
     let len = if len.is_number() { vm.to_integer(len)? } else { 0.0 };
     let name = vm.get(f, names::NAME.into())?;
     let name = if name.is_string() { vm.to_text(name)? } else { String::new() };

@@ -243,6 +243,9 @@ pub enum Op {
 
     // ---- coroutines ----
     AsyncStart,
+    /// Replaces a missing `this` by the global object; only in functions made
+    /// by the `Function` constructor.
+    DefaultThis,
     GenStart,
     Yield(R, R),
     Await(R, R),
@@ -276,12 +279,14 @@ pub enum UpvalSrc {
 pub struct Source {
     pub name: String,
     pub text: String,
+    /// Holds a single function built by the `Function` constructor.
+    pub dynamic: bool,
     line_starts: OnceCell<Vec<u32>>,
 }
 
 impl Source {
     pub fn new(name: &str, text: &str) -> Source {
-        Source { name: name.to_owned(), text: text.to_owned(), line_starts: OnceCell::new() }
+        Source { name: name.to_owned(), text: text.to_owned(), dynamic: false, line_starts: OnceCell::new() }
     }
     /// One-based line and column of a byte offset.
     pub fn line_col(&self, pos: u32) -> (u32, u32) {

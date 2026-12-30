@@ -58,6 +58,9 @@ impl Compiler<'_> {
             // Never assigned, so closures capture it by value.
             self.bind(v.name, Loc::Reg(r), VarKind::Pseudo, false);
         }
+        if self.source.dynamic && self.fns.len() == 2 && !self.source.text.contains("use strict") {
+            self.emit(Op::DefaultThis);
+        }
         if f.is_async && !f.is_generator {
             self.emit(Op::AsyncStart);
         }

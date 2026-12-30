@@ -42,6 +42,8 @@ const STACK_SLOTS: usize = 1 << 20;
 const MAX_FRAMES: usize = 12_000;
 /// Limit on script → native → script nesting, which uses the native stack.
 const MAX_NATIVE_DEPTH: u32 = 200;
+/// Script using more memory than this gets a `RangeError`.
+const DEFAULT_MEMORY_LIMIT: usize = if usize::BITS >= 64 { 2 << 30 } else { 512 << 20 };
 /// Safe points between checks for interruption.
 const POLL_INTERVAL: u32 = 20_000;
 
@@ -102,7 +104,7 @@ realm! {
     array_values,
     array_iterator_next, map_entries, map_iterator_next, set_values, set_iterator_next, string_iterator,
     string_iterator_next, generator_next,
-    array_to_string, has_instance, date_to_primitive, date_value_of, regexp_exec,
+    array_ctor, array_to_string, has_instance, date_to_primitive, date_value_of, regexp_exec,
 }
 
 impl Realm {
@@ -228,8 +230,9 @@ pub struct Vm {
     pub(crate) timezone: builtins::date::TimeZone,
     /// Language tag used when script names none.
     pub(crate) locale: String,
-    /// Collect at every safe point, to flush out missing roots in tests.
-    pub gc_stress: bool,
+    /// Unless zero, collect after every so many safe points, to flush out missing
+    /// roots in tests.
+    pub gc_stress: u32,
     pub gc_count: u32,
     /// How the last coroutine to run gave up control.
     pub(crate) outcome: coroutine::Outcome,
@@ -238,6 +241,8 @@ pub struct Vm {
     pub(crate) script_count: u32,
     /// Arrays being joined, to cut cycles.
     pub(crate) join_stack: Vec<ObjId>,
+    memory_limit: usize,
+    ticks: u32,
     /// Recently compiled regular expressions.
     pub(crate) regex_cache: Vec<(Vec<u16>, regexp::Flags, Rc<regexp::Program>)>,
     /// `heap.proto_epoch` for which `RegExp.prototype.exec` was found intact.
@@ -277,12 +282,14 @@ impl Vm {
             rng: [seed | 1, seed.rotate_left(32) ^ 0x9e37_79b9_7f4a_7c15],
             timezone: builtins::date::TimeZone::system(),
             locale: "en-US".into(),
-            gc_stress: false,
+            gc_stress: 0,
             gc_count: 0,
             outcome: coroutine::Outcome::Returned,
             console: Default::default(),
             script_count: 0,
             join_stack: Vec::new(),
+            memory_limit: DEFAULT_MEMORY_LIMIT,
+            ticks: 0,
             regex_cache: Vec::new(),
             regexp_epoch: 0,
         };
@@ -335,15 +342,42 @@ impl Vm {
     /// Called at a safe point once the budget is used up.
     #[cold]
     pub(crate) fn poll(&mut self) -> JsResult<()> {
-        self.heap.budget = if self.gc_stress { 1 } else { POLL_INTERVAL };
+        self.heap.budget = if self.gc_stress > 0 { self.gc_stress } else { POLL_INTERVAL };
         if self.interrupt.load(Ordering::Relaxed) {
             return Err(Throw(Value::UNINIT));
         }
-        if self.gc_blocked == 0 && (self.gc_stress || self.heap.allocated > self.heap.threshold) {
+        if self.gc_blocked == 0 && (self.gc_stress > 0 || self.heap.allocated > self.heap.threshold) {
             self.collect();
         } else if self.heap.allocated > self.heap.threshold {
             // Blocked: look again soon, but not at every safe point.
             self.heap.threshold += self.heap.threshold / 8;
+        }
+        self.check_memory()
+    }
+
+    fn check_memory(&mut self) -> JsResult<()> {
+        if self.heap.live + self.heap.allocated > self.memory_limit {
+            return self.range_error("Out of memory");
+        }
+        Ok(())
+    }
+
+    /// Limits how much memory script may use, approximately. Beyond it, script
+    /// gets a `RangeError`.
+    pub fn set_memory_limit(&mut self, bytes: usize) {
+        self.memory_limit = bytes;
+    }
+
+    /// To be called now and then by long loops in native code, which would
+    /// otherwise notice neither interruption nor exhaustion of memory.
+    #[inline]
+    pub(crate) fn tick(&mut self) -> JsResult<()> {
+        self.ticks = self.ticks.wrapping_add(1);
+        if self.ticks & 0xfff == 0 {
+            if self.interrupt.load(Ordering::Relaxed) {
+                return Err(Throw(Value::UNINIT));
+            }
+            return self.check_memory();
         }
         Ok(())
     }
@@ -465,18 +499,18 @@ impl Vm {
 
     /// Compiles and runs a classic script.
     pub fn run_script(&mut self, name: &str, text: &str) -> JsResult<Value> {
-        self.run_source(name, text, false)
+        self.run_source(Source::new(name, text), false)
     }
 
     /// Runs a script and returns its completion value: a promise for it if the
     /// script uses top-level `await`.
     pub fn eval(&mut self, name: &str, text: &str) -> JsResult<Value> {
-        self.run_source(name, text, true)
+        self.run_source(Source::new(name, text), true)
     }
 
-    fn run_source(&mut self, name: &str, text: &str, eval: bool) -> JsResult<Value> {
+    pub(crate) fn run_source(&mut self, src: Source, eval: bool) -> JsResult<Value> {
         self.script_count += 1;
-        let src = Rc::new(Source::new(name, text));
+        let src = Rc::new(src);
         match compiler::compile_script(src.clone(), &mut self.heap, eval) {
             Ok(f) => self.run_function(f, Vec::new()),
             Err(e) => Err(self.syntax_error(e, &src)),
@@ -550,6 +584,7 @@ impl Vm {
         let p = self.realm.function_proto;
         let o = self.heap.new_object(Some(p), Kind::NativeClosure(Box::new(NativeClosure { native, captures })));
         self.heap[o].flags |= flag::LAZY_FN;
+        self.heap.charge(96);
         Value::object(o)
     }
     /// Values captured by the native closure being called.
@@ -626,6 +661,11 @@ impl Vm {
         c
     }
 
+    /// Defines a global function implemented by the host.
+    pub fn set_global_fn(&mut self, name: &str, len: u8, func: NativeFn) {
+        let f = self.native(name, len, func);
+        self.set_global(name, Value::object(f));
+    }
     pub fn set_global(&mut self, name: &str, v: Value) {
         let g = self.realm.global;
         let key = self.heap.key(name);

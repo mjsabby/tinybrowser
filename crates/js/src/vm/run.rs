@@ -1129,6 +1129,11 @@ impl Vm {
 
                     // ---- coroutines ----
                     Op::AsyncStart => {}
+                    Op::DefaultThis => {
+                        if get!(0).is_nullish() {
+                            set!(0, Value::object(self.realm.global));
+                        }
+                    }
                     Op::GenStart => {
                         sync!();
                         suspended!(tri!(self.start_generator()))
@@ -1189,7 +1194,8 @@ impl Vm {
             None => Value::NULL,
         };
         if !self.is_constructor(parent) {
-            let t = self.brief(parent);
+            let bare = parent.as_object() == Some(self.realm.function_proto);
+            let t = if bare { "null".to_owned() } else { self.brief(parent) };
             return self.type_error(format!("Super constructor {t} of anonymous class is not a constructor"));
         }
         Ok(parent)

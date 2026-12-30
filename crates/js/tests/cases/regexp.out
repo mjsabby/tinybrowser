@@ -1,0 +1,32 @@
+{ all: [ 'ac', undefined ], index: 1, groups: undefined } {
+  all: [ '2024-05', '2024', '05' ],
+  index: 3,
+  groups: [Object: null prototype] { y: '2024', m: '05' }
+} { all: [ 'aaaaab', 'aaaaa' ], index: 0, groups: undefined } { all: [ 'abcd', '' ], index: 0, groups: undefined } { all: [ 'aba', 'a' ], index: 3, groups: undefined } {
+  all: [ 'baaabaac', 'ba', undefined, 'abaac' ],
+  index: 0,
+  groups: undefined
+}
+{ all: [ '10.50', '.50' ], index: 6, groups: undefined } { all: [ '20' ], index: 4, groups: undefined } {
+  all: [ 'zaacbbbcac', 'z', 'ac', 'a', undefined, 'c' ],
+  index: 0,
+  groups: undefined
+} { all: [ 'FOO' ], index: 2, groups: undefined } { all: [ 'b' ], index: 2, groups: undefined } { all: [ 'a\nc' ], index: 0, groups: undefined } null { all: [ '\n' ], index: 0, groups: undefined } null { all: [ '😀' ], index: 1, groups: undefined } { all: [ '😀' ], index: 0, groups: undefined } null
+aBBc a\.b\*c [ 'one', 'two' ] [ 'a', 'b', 'c' ] [ 'a', '1', 'b', '22', 'c' ] [ 'a', 'b', 'c' ] camel case string $1$ 2 12345.67 1,234,567.891
+true 1 true 2 false 0
+false true 2
+gimsuy true /a\/b/g a\/b (?:) i
+SyntaxError SyntaxError SyntaxError SyntaxError SyntaxError SyntaxError SyntaxError SyntaxError
+[ 'é', 'É' ] [ 'ſ', index: 0, input: 'ſ', groups: undefined ] [ 'K', index: 0, input: 'K', groups: undefined ] [ 'ß', index: 4, input: 'Straße', groups: undefined ] null [ '٣', index: 0, input: '٣', groups: undefined ] [ 'Ω', index: 0, input: 'Ω', groups: undefined ] [ 'a', 'B', '1', '_' ] [ 'aé', index: 0, input: 'aé', groups: undefined ] [ 'a', 'b', 'c' ] [ '日本語', index: 0, input: '日本語 text', groups: undefined ] [ '👍', index: 0, input: '👍🏽 ok', groups: undefined ] [ '👨', '👩' ]
+{ all: [ 'ab' ], index: 2, groups: undefined } { all: [ 'abc' ], index: 3, groups: undefined } { all: [ 'aaaaaa' ], index: 0, groups: undefined } { all: [ 'aaaa' ], index: 0, groups: undefined } { all: [ '', undefined ], index: 0, groups: undefined } { all: [ 'aab' ], index: 0, groups: undefined } { all: [ 'a', '', 'a' ], index: 0, groups: undefined } { all: [ 'a', 'a' ], index: 0, groups: undefined } { all: [ 'ab', undefined ], index: 0, groups: undefined } { all: [ 'xx' ], index: 1, groups: undefined } { all: [ '' ], index: 0, groups: undefined } { all: [ '\x00' ], index: 1, groups: undefined } { all: [ '\b' ], index: 0, groups: undefined } { all: [ '\n' ], index: 0, groups: undefined } { all: [ '-_1b' ], index: 0, groups: undefined } { all: [ 'AB' ], index: 0, groups: undefined } { all: [ '${name}', 'name' ], index: 1, groups: undefined }
+[ { k: 'k1', v: 'v1' }, { k: 'k2', v: 'v2' } ] aBC 02/01/2020 a{"x":"b"}ca{"x":"b"}c
+[
+  [ 2, 6 ],
+  [ 2, 4 ],
+  [ 4, 6 ],
+  groups: [Object: null prototype] { u: [ 4, 6 ] }
+] [Object: null prototype] { u: [ 4, 6 ] }
+true true null false
+B [ 'B', 'B' ] true
+150 2650 601 3992 null 350
+200000 true
