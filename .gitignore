@@ -1,0 +1,11 @@
+/target
+**/target
+*.pdb
+*.o
+*.obj
+.DS_Store
+/out
+examples/android/.gradle
+examples/android/build
+examples/android/app/build
+examples/android/app/src/main/jniLibs

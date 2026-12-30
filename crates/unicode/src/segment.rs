@@ -1,0 +1,217 @@
+//! Grapheme cluster and word segmentation (a practical subset of UAX #29).
+
+use crate::{Category, category, is_extended_pictographic, is_grapheme_extend, is_wide};
+
+const ZWJ: u32 = 0x200d;
+
+fn is_regional(cp: u32) -> bool {
+    (0x1f1e6..=0x1f1ff).contains(&cp)
+}
+
+fn is_control(cp: u32) -> bool {
+    matches!(category(cp), Category::Cc | Category::Zl | Category::Zp)
+        || (category(cp) == Category::Cf && cp != ZWJ && cp != 0x200c && !(0xe0020..=0xe007f).contains(&cp))
+}
+
+fn extends(cp: u32) -> bool {
+    cp == ZWJ
+        || is_grapheme_extend(cp)
+        || category(cp) == Category::Mc
+        || (0x1f3fb..=0x1f3ff).contains(&cp)
+        || (0xe0020..=0xe007f).contains(&cp)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Hangul {
+    None,
+    L,
+    V,
+    T,
+    Lv,
+    Lvt,
+}
+
+fn hangul(cp: u32) -> Hangul {
+    match cp {
+        0x1100..=0x115f | 0xa960..=0xa97c => Hangul::L,
+        0x1160..=0x11a7 | 0xd7b0..=0xd7c6 => Hangul::V,
+        0x11a8..=0x11ff | 0xd7cb..=0xd7fb => Hangul::T,
+        0xac00..=0xd7a3 if (cp - 0xac00) % 28 == 0 => Hangul::Lv,
+        0xac00..=0xd7a3 => Hangul::Lvt,
+        _ => Hangul::None,
+    }
+}
+
+/// State carried across one cluster while scanning forward.
+struct Cluster {
+    prev: u32,
+    regional_run: u32,
+    /// The cluster so far is `ExtPict Extend*`, so a ZWJ can glue another pictograph on.
+    pict: bool,
+}
+
+impl Cluster {
+    fn new(first: u32) -> Self {
+        Cluster { prev: first, regional_run: is_regional(first) as u32, pict: is_extended_pictographic(first) }
+    }
+
+    /// Whether `next` continues the cluster; updates state if so.
+    fn accept(&mut self, next: u32) -> bool {
+        let joined = if self.prev == 0x0d && next == 0x0a {
+            true
+        } else if self.prev < 0x300 && next < 0x300 && next != 0xad {
+            false
+        } else if is_control(self.prev) || is_control(next) {
+            false
+        } else if extends(next) {
+            true
+        } else if self.prev == ZWJ && self.pict && is_extended_pictographic(next) {
+            true
+        } else if is_regional(self.prev) && is_regional(next) {
+            self.regional_run % 2 == 1
+        } else {
+            matches!(
+                (hangul(self.prev), hangul(next)),
+                (Hangul::L, Hangul::L | Hangul::V | Hangul::Lv | Hangul::Lvt)
+                    | (Hangul::Lv | Hangul::V, Hangul::V | Hangul::T)
+                    | (Hangul::Lvt | Hangul::T, Hangul::T)
+            )
+        };
+        if joined {
+            if is_regional(next) {
+                self.regional_run += 1;
+            }
+            if is_extended_pictographic(next) {
+                self.pict = true;
+            } else if !extends(next) {
+                self.pict = false;
+            }
+            self.prev = next;
+        }
+        joined
+    }
+}
+
+/// Byte offset just past the grapheme cluster that starts at `at`.
+pub fn next_grapheme(s: &str, at: usize) -> usize {
+    let mut it = s[at..].char_indices();
+    let Some((_, first)) = it.next() else { return s.len() };
+    let mut state = Cluster::new(first as u32);
+    for (i, c) in it {
+        if !state.accept(c as u32) {
+            return at + i;
+        }
+    }
+    s.len()
+}
+
+/// Byte offset of the start of the grapheme cluster that ends at `at`.
+pub fn prev_grapheme(s: &str, at: usize) -> usize {
+    if at == 0 {
+        return 0;
+    }
+    // Clusters are short; rescan from a safe boundary a little way back.
+    let mut start = at;
+    for (i, c) in s[..at].char_indices().rev().take(64) {
+        start = i;
+        if c == '\n' && i + 1 < at {
+            start = i + 1;
+            break;
+        }
+        if c.is_ascii_alphanumeric() && i + 1 < at {
+            break;
+        }
+    }
+    let mut pos = start;
+    loop {
+        let next = next_grapheme(s, pos);
+        if next >= at {
+            return pos;
+        }
+        pos = next;
+    }
+}
+
+/// All cluster boundaries, including 0 and `s.len()`.
+pub fn grapheme_boundaries(s: &str) -> Vec<usize> {
+    let mut out = vec![0];
+    let mut pos = 0;
+    while pos < s.len() {
+        pos = next_grapheme(s, pos);
+        out.push(pos);
+    }
+    out
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum WordKind {
+    Word,
+    Space,
+    Punct,
+    Ideograph,
+}
+
+fn word_kind(c: char) -> WordKind {
+    let cp = c as u32;
+    if c.is_whitespace() {
+        WordKind::Space
+    } else if is_wide(cp) {
+        WordKind::Ideograph
+    } else if c.is_alphanumeric() || c == '_' || is_grapheme_extend(cp) {
+        WordKind::Word
+    } else {
+        WordKind::Punct
+    }
+}
+
+/// The byte range of the "word" containing `at`, as selected by double-click.
+pub fn word_at(s: &str, at: usize) -> (usize, usize) {
+    let at = at.min(s.len());
+    let Some(c) = s[at..].chars().next().or_else(|| s[..at].chars().next_back()) else { return (0, 0) };
+    let kind = word_kind(c);
+    let mut start = at;
+    for (i, c) in s[..at].char_indices().rev() {
+        let joins = word_kind(c) == kind || (kind == WordKind::Word && matches!(c, '\'' | '’'));
+        if !joins {
+            break;
+        }
+        start = i;
+    }
+    let mut end = at;
+    for (i, c) in s[at..].char_indices() {
+        let joins = word_kind(c) == kind || (kind == WordKind::Word && matches!(c, '\'' | '’'));
+        if !joins {
+            break;
+        }
+        end = at + i + c.len_utf8();
+    }
+    (start, end)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn clusters(s: &str) -> Vec<&str> {
+        grapheme_boundaries(s).windows(2).map(|w| &s[w[0]..w[1]]).collect()
+    }
+
+    #[test]
+    fn graphemes() {
+        assert_eq!(clusters("abc"), ["a", "b", "c"]);
+        assert_eq!(clusters("e\u{301}x"), ["e\u{301}", "x"]);
+        assert_eq!(clusters("👨‍👩‍👧👍🏽"), ["👨‍👩‍👧", "👍🏽"]);
+        assert_eq!(clusters("🇺🇸🇫🇷"), ["🇺🇸", "🇫🇷"]);
+        assert_eq!(clusters("\r\na"), ["\r\n", "a"]);
+        let s = "a👨‍👩‍👧b";
+        assert_eq!(prev_grapheme(s, s.len() - 1), 1);
+    }
+
+    #[test]
+    fn words() {
+        let s = "hello, big world";
+        assert_eq!(word_at(s, 1), (0, 5));
+        assert_eq!(word_at(s, 8), (7, 10));
+        assert_eq!(word_at(s, 5), (5, 6));
+    }
+}

@@ -1,0 +1,485 @@
+//! `Map`, `Set` and the weak collections.
+
+use super::*;
+use crate::names::sym;
+use crate::ordered::OrderedMap;
+
+pub(super) fn init(vm: &mut Vm) {
+    let p = vm.realm.map_proto;
+    let c = vm.constructor("Map", 0, |vm, a| construct(vm, a, "Map"), p);
+    vm.methods(c, &[("groupBy", 2, group_by)]);
+    vm.methods(
+        p,
+        &[
+            ("get", 1, |vm, a| {
+                let k = a.get(vm, 0);
+                let k = vm.map_key(k);
+                let v = map(vm, a, "Map")?.get(k);
+                Ok(v.unwrap_or(Value::UNDEFINED))
+            }),
+            ("set", 2, |vm, a| {
+                let (k, v) = (a.get(vm, 0), a.get(vm, 1));
+                let k = vm.map_key(k);
+                if map(vm, a, "Map")?.insert(k, v) {
+                    vm.heap.charge(32);
+                }
+                Ok(a.this(vm))
+            }),
+            ("has", 1, |vm, a| has(vm, a, "Map")),
+            ("delete", 1, |vm, a| remove(vm, a, "Map")),
+            ("clear", 0, |vm, a| {
+                map(vm, a, "Map")?.clear();
+                Ok(Value::UNDEFINED)
+            }),
+            ("forEach", 1, |vm, a| for_each(vm, a, "Map")),
+            ("entries", 0, |vm, a| iterate(vm, a, "Map", IterKind::Entries)),
+            ("keys", 0, |vm, a| iterate(vm, a, "Map", IterKind::Keys)),
+            ("values", 0, |vm, a| iterate(vm, a, "Map", IterKind::Values)),
+            ("getOrInsert", 2, |vm, a| {
+                let (k, v) = (a.get(vm, 0), a.get(vm, 1));
+                let k = vm.map_key(k);
+                let m = map(vm, a, "Map")?;
+                if let Some(v) = m.get(k) {
+                    return Ok(v);
+                }
+                m.insert(k, v);
+                Ok(v)
+            }),
+            ("getOrInsertComputed", 2, |vm, a| {
+                let (key, f) = (a.get(vm, 0), a.get(vm, 1));
+                let f = vm.expect_callable(f)?;
+                let k = vm.map_key(key);
+                if let Some(v) = map(vm, a, "Map")?.get(k) {
+                    return Ok(v);
+                }
+                let v = vm.call(f, Value::UNDEFINED, &[key])?;
+                map(vm, a, "Map")?.insert(k, v);
+                Ok(v)
+            }),
+        ],
+    );
+    vm.realm.map_entries = alias(vm, p, "entries", sym::ITERATOR.into());
+    vm.accessor(p, "size", |vm, a| Ok(Value::index(map(vm, a, "Map")?.len())), None, attr::C);
+    vm.tag(p, "Map");
+
+    let p = vm.realm.set_proto;
+    vm.constructor("Set", 0, |vm, a| construct(vm, a, "Set"), p);
+    vm.methods(
+        p,
+        &[
+            ("add", 1, |vm, a| {
+                let k = a.get(vm, 0);
+                let k = vm.map_key(k);
+                if map(vm, a, "Set")?.insert(k, k) {
+                    vm.heap.charge(24);
+                }
+                Ok(a.this(vm))
+            }),
+            ("has", 1, |vm, a| has(vm, a, "Set")),
+            ("delete", 1, |vm, a| remove(vm, a, "Set")),
+            ("clear", 0, |vm, a| {
+                map(vm, a, "Set")?.clear();
+                Ok(Value::UNDEFINED)
+            }),
+            ("forEach", 1, |vm, a| for_each(vm, a, "Set")),
+            ("entries", 0, |vm, a| iterate(vm, a, "Set", IterKind::Entries)),
+            ("values", 0, |vm, a| iterate(vm, a, "Set", IterKind::Values)),
+            ("union", 1, |vm, a| combine(vm, a, SetOp::Union)),
+            ("intersection", 1, |vm, a| combine(vm, a, SetOp::Intersection)),
+            ("difference", 1, |vm, a| combine(vm, a, SetOp::Difference)),
+            ("symmetricDifference", 1, |vm, a| combine(vm, a, SetOp::Symmetric)),
+            ("isSubsetOf", 1, |vm, a| {
+                let other = SetRecord::new(vm, a)?;
+                if map(vm, a, "Set")?.len() as f64 > other.size {
+                    return Ok(Value::FALSE);
+                }
+                all_in(vm, a, &other, true)
+            }),
+            ("isDisjointFrom", 1, |vm, a| {
+                let other = SetRecord::new(vm, a)?;
+                all_in(vm, a, &other, false)
+            }),
+            ("isSupersetOf", 1, |vm, a| {
+                let other = SetRecord::new(vm, a)?;
+                if (map(vm, a, "Set")?.len() as f64) < other.size {
+                    return Ok(Value::FALSE);
+                }
+                for k in other.keys(vm)? {
+                    let k = vm.map_key(k);
+                    if !map(vm, a, "Set")?.contains(k) {
+                        return Ok(Value::FALSE);
+                    }
+                }
+                Ok(Value::TRUE)
+            }),
+        ],
+    );
+    alias(vm, p, "values", names::KEYS.into());
+    vm.realm.set_values = alias(vm, p, "values", sym::ITERATOR.into());
+    vm.accessor(p, "size", |vm, a| Ok(Value::index(map(vm, a, "Set")?.len())), None, attr::C);
+    vm.tag(p, "Set");
+
+    let p = vm.realm.weak_map_proto;
+    vm.constructor("WeakMap", 0, |vm, a| construct(vm, a, "WeakMap"), p);
+    vm.methods(
+        p,
+        &[
+            ("get", 1, |vm, a| {
+                let k = a.get(vm, 0);
+                Ok(map(vm, a, "WeakMap")?.get(k).unwrap_or(Value::UNDEFINED))
+            }),
+            ("set", 2, |vm, a| {
+                let (k, v) = (weak_key(vm, a.get(vm, 0))?, a.get(vm, 1));
+                map(vm, a, "WeakMap")?.insert(k, v);
+                Ok(a.this(vm))
+            }),
+            ("has", 1, |vm, a| has(vm, a, "WeakMap")),
+            ("delete", 1, |vm, a| remove(vm, a, "WeakMap")),
+        ],
+    );
+    vm.tag(p, "WeakMap");
+    let p = vm.realm.weak_set_proto;
+    vm.constructor("WeakSet", 0, |vm, a| construct(vm, a, "WeakSet"), p);
+    vm.methods(
+        p,
+        &[
+            ("add", 1, |vm, a| {
+                let k = weak_key(vm, a.get(vm, 0))?;
+                map(vm, a, "WeakSet")?.insert(k, k);
+                Ok(a.this(vm))
+            }),
+            ("has", 1, |vm, a| has(vm, a, "WeakSet")),
+            ("delete", 1, |vm, a| remove(vm, a, "WeakSet")),
+        ],
+    );
+    vm.tag(p, "WeakSet");
+
+    let p = vm.realm.weak_ref_proto;
+    vm.constructor(
+        "WeakRef",
+        1,
+        |vm, a| {
+            let v = weak_key(vm, a.get(vm, 0))?;
+            let p = needs_new(vm, a, "WeakRef", vm.realm.weak_ref_proto)?;
+            Ok(Value::object(vm.heap.new_object(Some(p), Kind::WeakRef(v))))
+        },
+        p,
+    );
+    vm.methods(
+        p,
+        &[("deref", 0, |vm, a| match a.this(vm).as_object().map(|o| &vm.heap[o].kind) {
+            Some(Kind::WeakRef(v)) => Ok(*v),
+            _ => vm.type_error("not a WeakRef"),
+        })],
+    );
+    vm.tag(p, "WeakRef");
+    let p = vm.realm.finalization_proto;
+    vm.constructor(
+        "FinalizationRegistry",
+        1,
+        |vm, a| {
+            let f = a.get(vm, 0);
+            let f = vm.expect_callable(f)?;
+            let p = needs_new(vm, a, "FinalizationRegistry", vm.realm.finalization_proto)?;
+            Ok(Value::object(vm.heap.new_object(Some(p), Kind::FinalizationRegistry(Box::new((f, Vec::new()))))))
+        },
+        p,
+    );
+    vm.methods(
+        p,
+        &[
+            ("register", 2, |vm, a| {
+                let entry = WeakEntry { target: weak_key(vm, a.get(vm, 0))?, held: a.get(vm, 1), token: a.get(vm, 2) };
+                match a.this(vm).as_object().map(|o| &mut vm.heap[o].kind) {
+                    Some(Kind::FinalizationRegistry(r)) => r.1.push(entry),
+                    _ => return vm.type_error("not a FinalizationRegistry"),
+                }
+                Ok(Value::UNDEFINED)
+            }),
+            ("unregister", 1, |vm, a| {
+                let token = a.get(vm, 0);
+                match a.this(vm).as_object().map(|o| &mut vm.heap[o].kind) {
+                    Some(Kind::FinalizationRegistry(r)) => {
+                        let before = r.1.len();
+                        r.1.retain(|e| e.token != token);
+                        Ok(Value::bool(r.1.len() < before))
+                    }
+                    _ => vm.type_error("not a FinalizationRegistry"),
+                }
+            }),
+        ],
+    );
+    vm.tag(p, "FinalizationRegistry");
+}
+
+/// The prototype for a new instance; plain calls are an error.
+pub(super) fn needs_new(vm: &mut Vm, a: Args, class: &str, proto: ObjId) -> JsResult<ObjId> {
+    if !a.is_construct() {
+        return vm.type_error(format!("Constructor {class} requires 'new'"));
+    }
+    vm.proto_from(a.new_target(), proto)
+}
+
+fn weak_key(vm: &mut Vm, v: Value) -> JsResult<Value> {
+    let ok = v.is_object() || v.as_symbol().is_some_and(|s| !vm.heap[s].registered);
+    if ok {
+        return Ok(v);
+    }
+    let t = vm.brief(v);
+    vm.type_error(format!("Invalid value used as weak map key: {t}"))
+}
+
+fn table<'a>(vm: &'a mut Vm, v: Value, class: &str) -> Option<&'a mut OrderedMap> {
+    match (&mut vm.heap[v.as_object()?].kind, class) {
+        (Kind::Map(m), "Map") | (Kind::Set(m), "Set") | (Kind::WeakMap(m), "WeakMap") | (Kind::WeakSet(m), "WeakSet") => {
+            Some(m)
+        }
+        _ => None,
+    }
+}
+
+/// The table behind `this`.
+fn map<'a>(vm: &'a mut Vm, a: Args, class: &str) -> JsResult<&'a mut OrderedMap> {
+    let this = a.this(vm);
+    if table(vm, this, class).is_none() {
+        let t = vm.brief(this);
+        return vm.type_error(format!("Method {class}.prototype method called on incompatible receiver {t}"));
+    }
+    Ok(table(vm, this, class).expect("just checked"))
+}
+
+fn construct(vm: &mut Vm, a: Args, class: &'static str) -> JsResult<Value> {
+    let r = &vm.realm;
+    let (proto, keyed) = match class {
+        "Map" => (r.map_proto, true),
+        "Set" => (r.set_proto, false),
+        "WeakMap" => (r.weak_map_proto, true),
+        _ => (r.weak_set_proto, false),
+    };
+    let proto = needs_new(vm, a, class, proto)?;
+    let data = Box::new(OrderedMap::new(keyed));
+    let kind = match class {
+        "Map" => Kind::Map(data),
+        "Set" => Kind::Set(data),
+        "WeakMap" => Kind::WeakMap(data),
+        _ => Kind::WeakSet(data),
+    };
+    let me = Value::object(vm.heap.new_object(Some(proto), kind));
+    let src = a.get(vm, 0);
+    if src.is_nullish() {
+        return Ok(me);
+    }
+    vm.protect(me);
+    let weak = class.starts_with("Weak");
+    let at = vm.open_iter(src)?;
+    // Subclasses may override the method that adds entries.
+    let adder = if keyed { names::SET } else { names::ADD };
+    let own = vm.heap.proto_of(proto) != Some(vm.realm.object_proto);
+    let custom = if own { vm.get(me, adder.into())? } else { Value::UNDEFINED };
+    while let Some(e) = vm.iter_next(at)? {
+        let r = (|| {
+            let (k, v) = if keyed {
+                if !e.is_object() {
+                    let t = vm.brief(e);
+                    return vm.type_error(format!("Iterator value {t} is not an entry object"));
+                }
+                (vm.get(e, PropKey::Index(0))?, vm.get(e, PropKey::Index(1))?)
+            } else {
+                (e, e)
+            };
+            if !custom.is_undefined() {
+                vm.call(custom, me, &[k, v])?;
+                return Ok(());
+            }
+            let k = if weak { weak_key(vm, k)? } else { vm.map_key(k) };
+            if let Some(t) = table(vm, me, class) {
+                t.insert(k, v);
+                vm.heap.charge(32);
+            }
+            Ok(())
+        })();
+        if let Err(t) = r {
+            return Err(vm.iter_abort(at, t));
+        }
+    }
+    Ok(me)
+}
+
+fn has(vm: &mut Vm, a: Args, class: &str) -> JsResult<Value> {
+    let k = a.get(vm, 0);
+    let k = vm.map_key(k);
+    Ok(Value::bool(map(vm, a, class)?.contains(k)))
+}
+
+fn remove(vm: &mut Vm, a: Args, class: &str) -> JsResult<Value> {
+    let k = a.get(vm, 0);
+    let k = vm.map_key(k);
+    Ok(Value::bool(map(vm, a, class)?.remove(k)))
+}
+
+fn iterate(vm: &mut Vm, a: Args, class: &str, kind: IterKind) -> JsResult<Value> {
+    map(vm, a, class)?;
+    match a.this(vm).as_object() {
+        Some(o) => Ok(vm.map_iterator(o, kind)),
+        None => Ok(Value::UNDEFINED),
+    }
+}
+
+fn for_each(vm: &mut Vm, a: Args, class: &str) -> JsResult<Value> {
+    let me = a.this(vm);
+    let cursor = map(vm, a, class)?.cursor();
+    let cb = vm.callback(a.get(vm, 0), a.get(vm, 1))?;
+    while let Some((k, v)) = table(vm, me, class).and_then(|t| t.advance(&cursor)) {
+        let k = vm.unmap_key(k);
+        let v = if class == "Set" { k } else { v };
+        vm.run_callback(&cb, &[v, k, me])?;
+    }
+    Ok(Value::UNDEFINED)
+}
+
+fn group_by(vm: &mut Vm, a: Args) -> JsResult<Value> {
+    let (src, f) = (a.get(vm, 0), a.get(vm, 1));
+    let f = vm.callback(f, Value::UNDEFINED)?;
+    let p = vm.realm.map_proto;
+    let out = Value::object(vm.heap.new_object(Some(p), Kind::Map(Box::new(OrderedMap::new(true)))));
+    vm.protect(out);
+    let at = vm.open_iter(src)?;
+    let item = vm.protect(Value::UNDEFINED);
+    let mut i = 0;
+    while let Some(v) = vm.iter_next(at)? {
+        vm.set_protected(item, v);
+        let k = match vm.run_callback(&f, &[v, Value::index(i)]) {
+            Ok(k) => vm.map_key(k),
+            Err(t) => return Err(vm.iter_abort(at, t)),
+        };
+        match table(vm, out, "Map").and_then(|t| t.get(k)) {
+            Some(list) => vm.append(list, v),
+            None => {
+                let list = vm.new_array(vec![v]);
+                if let Some(t) = table(vm, out, "Map") {
+                    t.insert(k, list);
+                }
+            }
+        }
+        i += 1;
+    }
+    Ok(out)
+}
+
+// ---- set algebra -----------------------------------------------------------
+
+/// The argument of the set methods: anything with `size`, `has` and `keys`.
+struct SetRecord {
+    object: Value,
+    size: f64,
+    has: Value,
+    keys: Value,
+    /// A genuine set, whose contents can be read directly.
+    native: bool,
+}
+
+impl SetRecord {
+    fn new(vm: &mut Vm, a: Args) -> JsResult<SetRecord> {
+        map(vm, a, "Set")?;
+        let object = a.get(vm, 0);
+        if !object.is_object() {
+            let t = vm.brief(object);
+            return vm.type_error(format!("{t} is not an object"));
+        }
+        let size = vm.get(object, names::SIZE.into())?;
+        let size = vm.to_num(size)?;
+        if size.is_nan() {
+            return vm.type_error("The 'size' property must be a number");
+        }
+        if size < 0.0 {
+            return vm.range_error("'size' must not be negative");
+        }
+        let has = vm.get(object, names::HAS.into())?;
+        let has = vm.expect_callable(has)?;
+        let keys = vm.get(object, names::KEYS.into())?;
+        let keys = vm.expect_callable(keys)?;
+        let native = keys == Value::object(vm.realm.set_values) && table(vm, object, "Set").is_some();
+        Ok(SetRecord { object, size: size.trunc(), has, keys, native })
+    }
+    fn contains(&self, vm: &mut Vm, k: Value) -> JsResult<bool> {
+        if self.native {
+            return Ok(table(vm, self.object, "Set").is_some_and(|t| t.contains(k)));
+        }
+        let k = vm.unmap_key(k);
+        let r = vm.call(self.has, self.object, &[k])?;
+        Ok(vm.truthy(r))
+    }
+    fn keys(&self, vm: &mut Vm) -> JsResult<Vec<Value>> {
+        if self.native {
+            return Ok(table(vm, self.object, "Set").map(|t| t.iter().map(|e| e.0).collect()).unwrap_or_default());
+        }
+        let it = vm.call(self.keys, self.object, &[])?;
+        let next = vm.get(it, names::NEXT.into())?;
+        let mut out = Vec::new();
+        loop {
+            let r = vm.call(next, it, &[])?;
+            let done = vm.get(r, names::DONE.into())?;
+            if vm.truthy(done) {
+                return Ok(out);
+            }
+            out.push(vm.get(r, names::VALUE.into())?);
+        }
+    }
+}
+
+#[derive(PartialEq)]
+enum SetOp {
+    Union,
+    Intersection,
+    Difference,
+    Symmetric,
+}
+
+fn combine(vm: &mut Vm, a: Args, op: SetOp) -> JsResult<Value> {
+    let other = SetRecord::new(vm, a)?;
+    let mine: Vec<Value> = map(vm, a, "Set")?.iter().map(|e| e.0).collect();
+    let mut out = OrderedMap::new(false);
+    match op {
+        SetOp::Union | SetOp::Symmetric => {
+            for &k in &mine {
+                out.insert(k, k);
+            }
+            for k in other.keys(vm)? {
+                let k = vm.map_key(k);
+                if op == SetOp::Union || !map(vm, a, "Set")?.contains(k) {
+                    out.insert(k, k);
+                } else {
+                    out.remove(k);
+                }
+            }
+        }
+        SetOp::Intersection if mine.len() as f64 > other.size => {
+            for k in other.keys(vm)? {
+                let k = vm.map_key(k);
+                if map(vm, a, "Set")?.contains(k) {
+                    out.insert(k, k);
+                }
+            }
+        }
+        SetOp::Intersection | SetOp::Difference => {
+            for &k in &mine {
+                if other.contains(vm, k)? == (op == SetOp::Intersection) {
+                    out.insert(k, k);
+                }
+            }
+        }
+    }
+    let p = vm.realm.set_proto;
+    vm.heap.charge(out.byte_size());
+    Ok(Value::object(vm.heap.new_object(Some(p), Kind::Set(Box::new(out)))))
+}
+
+fn all_in(vm: &mut Vm, a: Args, other: &SetRecord, want: bool) -> JsResult<Value> {
+    let mine: Vec<Value> = map(vm, a, "Set")?.iter().map(|e| e.0).collect();
+    for k in mine {
+        if other.contains(vm, k)? != want {
+            return Ok(Value::FALSE);
+        }
+    }
+    Ok(Value::TRUE)
+}

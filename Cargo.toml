@@ -1,0 +1,61 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+# The engine is safe Rust. `unsafe` is forbidden for every crate that inherits
+# these lints; the handful of FFI boundary crates that need it opt out in their
+# own Cargo.toml and are listed in `tools/unsafe-allowlist.txt`, which
+# `cargo test -p tb-shell --test unsafe_policy` checks against the tree.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+# Style lints that fight the shape of interpreter / layout / parser code.
+too_many_arguments = "allow"
+type_complexity = "allow"
+collapsible_if = "allow"
+collapsible_else_if = "allow"
+collapsible_match = "allow"
+needless_range_loop = "allow"
+large_enum_variant = "allow"
+new_without_default = "allow"
+module_inception = "allow"
+should_implement_trait = "allow"
+wrong_self_convention = "allow"
+manual_range_contains = "allow"
+excessive_precision = "allow"
+comparison_chain = "allow"
+identity_op = "allow"
+erasing_op = "allow"
+upper_case_acronyms = "allow"
+enum_variant_names = "allow"
+match_like_matches_macro = "allow"
+
+[workspace.dependencies]
+tb-unicode = { path = "crates/unicode" }
+tb-js = { path = "crates/js" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind" # the C ABI catches panics at the boundary
+
+# Debug builds of an interpreter + rasteriser are painfully slow; a little
+# optimisation keeps the test suite quick while preserving debug assertions.
+[profile.dev]
+opt-level = 1
+
+# Release-like codegen without the LTO cost, for local iteration.
+[profile.fast]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true

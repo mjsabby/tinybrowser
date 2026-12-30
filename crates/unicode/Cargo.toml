@@ -1,0 +1,10 @@
+[package]
+name = "tb-unicode"
+description = "Unicode data and algorithms shared by the JS engine and the text stack"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
