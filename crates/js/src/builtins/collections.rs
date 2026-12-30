@@ -255,9 +255,10 @@ fn weak_key(vm: &mut Vm, v: Value) -> JsResult<Value> {
 
 fn table<'a>(vm: &'a mut Vm, v: Value, class: &str) -> Option<&'a mut OrderedMap> {
     match (&mut vm.heap[v.as_object()?].kind, class) {
-        (Kind::Map(m), "Map") | (Kind::Set(m), "Set") | (Kind::WeakMap(m), "WeakMap") | (Kind::WeakSet(m), "WeakSet") => {
-            Some(m)
-        }
+        (Kind::Map(m), "Map")
+        | (Kind::Set(m), "Set")
+        | (Kind::WeakMap(m), "WeakMap")
+        | (Kind::WeakSet(m), "WeakSet") => Some(m),
         _ => None,
     }
 }

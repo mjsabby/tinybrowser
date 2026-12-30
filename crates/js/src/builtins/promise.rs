@@ -111,11 +111,7 @@ fn after_finally(vm: &mut Vm, a: Args, rejected: bool) -> JsResult<Value> {
     let outcome = a.get(vm, 0);
     let r = vm.call_open(f, Value::UNDEFINED, &[])?;
     let p = vm.promise_resolve(r)?;
-    let pass: NativeFn = if rejected {
-        |vm, a| Err(Throw(vm.captured(a, 0)))
-    } else {
-        |vm, a| Ok(vm.captured(a, 0))
-    };
+    let pass: NativeFn = if rejected { |vm, a| Err(Throw(vm.captured(a, 0))) } else { |vm, a| Ok(vm.captured(a, 0)) };
     let pass = vm.native_closure("", 0, pass, vec![outcome]);
     Ok(Value::object(vm.promise_then(p, pass, Value::UNDEFINED)))
 }

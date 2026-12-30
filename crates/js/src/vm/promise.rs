@@ -58,10 +58,21 @@ impl PromiseData {
 /// An entry of the microtask queue.
 #[derive(Clone, Copy)]
 pub enum Job {
-    React { reaction: Reaction, rejected: bool, value: Value },
+    React {
+        reaction: Reaction,
+        rejected: bool,
+        value: Value,
+    },
     /// Lets a promise follow a foreign thenable.
-    Follow { promise: ObjId, thenable: Value, then: Value },
-    Call { func: Value, arg: Value },
+    Follow {
+        promise: ObjId,
+        thenable: Value,
+        then: Value,
+    },
+    Call {
+        func: Value,
+        arg: Value,
+    },
 }
 
 impl Job {
@@ -131,7 +142,7 @@ impl Vm {
         }
         for reaction in reactions {
             self.heap.charge(64);
-        self.jobs.push_back(Job::React { reaction, rejected, value });
+            self.jobs.push_back(Job::React { reaction, rejected, value });
         }
     }
     pub fn reject_promise(&mut self, p: ObjId, reason: Value) {

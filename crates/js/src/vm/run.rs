@@ -282,9 +282,7 @@ impl Vm {
                     };
                     let saved = self.sp;
                     let r = match native {
-                        Some(f) => {
-                            f(self, Args { base: at as u32 + 1, argc: n as u32, new_target: Value::UNDEFINED })
-                        }
+                        Some(f) => f(self, Args { base: at as u32 + 1, argc: n as u32, new_target: Value::UNDEFINED }),
                         None => self.call_at(at + 1, n),
                     };
                     self.sp = saved;
@@ -727,14 +725,16 @@ impl Vm {
                     }
                     Op::JSEqI(a, i, o) => {
                         let x = get!(a);
-                        let eq = if x.is_int() { x.as_int() == i as i32 } else { x.is_number() && x.as_num() == i as f64 };
+                        let eq =
+                            if x.is_int() { x.as_int() == i as i32 } else { x.is_number() && x.as_num() == i as f64 };
                         if eq {
                             jump16!(o);
                         }
                     }
                     Op::JSNeI(a, i, o) => {
                         let x = get!(a);
-                        let eq = if x.is_int() { x.as_int() == i as i32 } else { x.is_number() && x.as_num() == i as f64 };
+                        let eq =
+                            if x.is_int() { x.as_int() == i as i32 } else { x.is_number() && x.as_num() == i as f64 };
                         if !eq {
                             jump16!(o);
                         }
@@ -746,9 +746,9 @@ impl Vm {
                         let v = get!(r);
                         if !v.is_object() {
                             if !v.is_undefined() {
-                                slow!(self.type_error::<()>(
-                                    "Derived constructors may only return object or undefined"
-                                ));
+                                slow!(
+                                    self.type_error::<()>("Derived constructors may only return object or undefined")
+                                );
                             }
                             slow!(self.check_this(&closure, base));
                         }
@@ -763,7 +763,8 @@ impl Vm {
                     Op::ObjLit(d, b, i) => {
                         let lit = &func.literals[i as usize];
                         let from = base + b as usize;
-                        let slots = self.stack[from..from + lit.keys.len()].iter().map(|&v| Value::from_bits(v)).collect();
+                        let slots =
+                            self.stack[from..from + lit.keys.len()].iter().map(|&v| Value::from_bits(v)).collect();
                         let v = self.object_literal(lit, slots);
                         set!(d, v);
                     }

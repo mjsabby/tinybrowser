@@ -290,7 +290,14 @@ impl Compiler<'_> {
         }
     }
 
-    fn for_of(&mut self, labels: Vec<Name>, scope: &Scope, target: &ForTarget, object: &Expr, body: &Stmt) -> CResult<()> {
+    fn for_of(
+        &mut self,
+        labels: Vec<Name>,
+        scope: &Scope,
+        target: &ForTarget,
+        object: &Expr,
+        body: &Stmt,
+    ) -> CResult<()> {
         let base = self.tmp();
         self.tmp();
         let mark = self.mark();
@@ -387,7 +394,14 @@ impl Compiler<'_> {
         }
     }
 
-    fn for_await(&mut self, labels: Vec<Name>, scope: &Scope, target: &ForTarget, object: &Expr, body: &Stmt) -> CResult<()> {
+    fn for_await(
+        &mut self,
+        labels: Vec<Name>,
+        scope: &Scope,
+        target: &ForTarget,
+        object: &Expr,
+        body: &Stmt,
+    ) -> CResult<()> {
         let base = self.tmp();
         self.tmp();
         let mark = self.mark();
@@ -419,7 +433,14 @@ impl Compiler<'_> {
         Ok(())
     }
 
-    fn for_in(&mut self, labels: Vec<Name>, scope: &Scope, target: &ForTarget, object: &Expr, body: &Stmt) -> CResult<()> {
+    fn for_in(
+        &mut self,
+        labels: Vec<Name>,
+        scope: &Scope,
+        target: &ForTarget,
+        object: &Expr,
+        body: &Stmt,
+    ) -> CResult<()> {
         let base = self.tmp();
         self.tmp();
         self.tmp();
@@ -506,13 +527,7 @@ impl Compiler<'_> {
         let kind = self.tmp();
         let val = self.tmp();
         let start = self.pc();
-        self.f().ctl.push(Ctl::Finally {
-            region: Region::new(start),
-            kind,
-            val,
-            jumps: Vec::new(),
-            exits: Vec::new(),
-        });
+        self.f().ctl.push(Ctl::Finally { region: Region::new(start), kind, val, jumps: Vec::new(), exits: Vec::new() });
         match catch {
             Some(c) => self.try_catch(block, c)?,
             None => self.block(block)?,

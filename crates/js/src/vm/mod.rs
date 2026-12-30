@@ -32,10 +32,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(crate) use call::Callback;
 pub use error::ErrorType;
+pub(crate) use module::ModuleRecord;
+pub use module::{ImportRequest, ModuleId};
 pub use ops::Hint;
 pub(crate) use ops::js_pow;
-pub use module::{ImportRequest, ModuleId};
-pub(crate) use module::ModuleRecord;
 
 /// Register slots available to script. Untouched parts cost no memory.
 const STACK_SLOTS: usize = 1 << 20;

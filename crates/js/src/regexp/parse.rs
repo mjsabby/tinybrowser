@@ -12,16 +12,33 @@ pub(super) enum Node {
     Class(ClassSet),
     Seq(Vec<Node>),
     Alt(Vec<Node>),
-    Group { index: u32, node: Box<Node> },
-    Repeat { node: Box<Node>, min: u32, max: u32, greedy: bool, first_group: u32, last_group: u32 },
-    Look { node: Box<Node>, behind: bool, negate: bool },
+    Group {
+        index: u32,
+        node: Box<Node>,
+    },
+    Repeat {
+        node: Box<Node>,
+        min: u32,
+        max: u32,
+        greedy: bool,
+        first_group: u32,
+        last_group: u32,
+    },
+    Look {
+        node: Box<Node>,
+        behind: bool,
+        negate: bool,
+    },
     LineStart,
     LineEnd,
     Word(bool),
     BackRef(Vec<u32>),
     NamedRef(String),
     /// `(?i-m:…)`: new values for the `i`, `m` and `s` flags where given.
-    Modified { node: Box<Node>, flags: [Option<bool>; 3] },
+    Modified {
+        node: Box<Node>,
+        flags: [Option<bool>; 3],
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -94,8 +111,7 @@ type PResult<T> = Result<T, String>;
 
 pub(super) fn parse(pattern: StrView<'_>, flags: Flags) -> PResult<Tree> {
     let unicode = flags.full_unicode();
-    let p: Vec<u32> =
-        if unicode { pattern.code_points().collect() } else { pattern.units().map(u32::from).collect() };
+    let p: Vec<u32> = if unicode { pattern.code_points().collect() } else { pattern.units().map(u32::from).collect() };
     let has_names = p.windows(4).any(|w| w[..3] == [0x28, 0x3f, 0x3c] && w[3] != 0x3d && w[3] != 0x21);
     let mut ps = Parser {
         p,
@@ -333,7 +349,11 @@ impl Parser {
         loop {
             match self.peek() {
                 Some(m @ ('i' | 'm' | 's')) if !on.contains(m) && !off.contains(m) => {
-                    if minus { off.push(m) } else { on.push(m) }
+                    if minus {
+                        off.push(m)
+                    } else {
+                        on.push(m)
+                    }
                 }
                 Some('-') if !minus => minus = true,
                 Some(':') if !on.is_empty() || !off.is_empty() => break,
@@ -384,7 +404,8 @@ impl Parser {
         let name = String::from_utf16(&units).map_err(|_| "Invalid capture group name")?;
         let mut chars = name.chars();
         let start = |ch: char| ch == '$' || ch == '_' || tb_unicode::is_id_start(ch as u32);
-        let rest = |ch: char| ch == '$' || ch == '\u{200c}' || ch == '\u{200d}' || tb_unicode::is_id_continue(ch as u32);
+        let rest =
+            |ch: char| ch == '$' || ch == '\u{200c}' || ch == '\u{200d}' || tb_unicode::is_id_continue(ch as u32);
         if !chars.next().is_some_and(start) || !chars.all(rest) {
             return Err("Invalid capture group name".into());
         }
@@ -538,7 +559,11 @@ impl Parser {
                 None => u,
             },
             '^' | '$' | '\\' | '.' | '*' | '+' | '?' | '(' | ')' | '[' | ']' | '{' | '}' | '|' | '/' => u,
-            '&' | '!' | '#' | '%' | ',' | ':' | ';' | '<' | '=' | '>' | '@' | '`' | '~' | '-' if self.sets && in_class => u,
+            '&' | '!' | '#' | '%' | ',' | ':' | ';' | '<' | '=' | '>' | '@' | '`' | '~' | '-'
+                if self.sets && in_class =>
+            {
+                u
+            }
             _ if self.unicode => return Err("Invalid escape".into()),
             'k' if self.has_names => return Err("Invalid named reference".into()),
             _ => u,
@@ -616,8 +641,8 @@ impl Parser {
                 set.items.push(from);
                 continue;
             };
-            let is_range = self.at('-')
-                && self.p.get(self.pos + 1).is_some_and(|&n| n != c(']') && !(self.sets && n == c('-')));
+            let is_range =
+                self.at('-') && self.p.get(self.pos + 1).is_some_and(|&n| n != c(']') && !(self.sets && n == c('-')));
             if !is_range {
                 set.items.push(from);
                 continue;

@@ -21,7 +21,12 @@ pub(super) enum Inst {
     /// Backward variant for lookbehind.
     OneBack(One),
     /// Loop over a single-character matcher.
-    Run { m: One, min: u32, max: u32, greedy: bool },
+    Run {
+        m: One,
+        min: u32,
+        max: u32,
+        greedy: bool,
+    },
     /// Try the first target, then the second.
     Split(u32, u32),
     Jmp(u32),
@@ -31,15 +36,35 @@ pub(super) enum Inst {
     SetReg(u32),
     /// Decides whether to iterate again: `count` and the next register (start
     /// position of the iteration) belong to the loop; the body follows.
-    Loop { count: u32, min: u32, max: u32, greedy: bool, exit: u32 },
+    Loop {
+        count: u32,
+        min: u32,
+        max: u32,
+        greedy: bool,
+        exit: u32,
+    },
     /// Ends an iteration, rejecting empty ones beyond the minimum.
-    Next { count: u32, min: u32, top: u32 },
+    Next {
+        count: u32,
+        min: u32,
+        top: u32,
+    },
     LineStart(bool),
     LineEnd(bool),
-    Word { expect: bool, icase: bool },
+    Word {
+        expect: bool,
+        icase: bool,
+    },
     /// The body follows and ends with `Accept`; matching resumes at `end`.
-    Look { negate: bool, end: u32 },
-    BackRef { groups: Box<[u32]>, icase: bool, back: bool },
+    Look {
+        negate: bool,
+        end: u32,
+    },
+    BackRef {
+        groups: Box<[u32]>,
+        icase: bool,
+        back: bool,
+    },
     Accept,
 }
 

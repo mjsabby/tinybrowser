@@ -8,13 +8,30 @@ use super::{Program, TooComplex, UNSET};
 use crate::string::StrView;
 
 enum Entry {
-    Choice { pc: u32, pos: u32 },
-    Capture { slot: u32, old: u32 },
-    Reg { slot: u32, old: u32 },
+    Choice {
+        pc: u32,
+        pos: u32,
+    },
+    Capture {
+        slot: u32,
+        old: u32,
+    },
+    Reg {
+        slot: u32,
+        old: u32,
+    },
     /// A greedy single-character run that can still give characters back.
-    Run { pc: u32, pos: u32, min: u32 },
+    Run {
+        pc: u32,
+        pos: u32,
+        min: u32,
+    },
     /// A lazy run at instruction `pc` that can still take `left` more.
-    Lazy { pc: u32, pos: u32, left: u32 },
+    Lazy {
+        pc: u32,
+        pos: u32,
+        left: u32,
+    },
 }
 
 /// Buffers reused between matches.
@@ -153,8 +170,7 @@ impl<I: Input> Matcher<'_, I> {
     }
     fn is_word_at(&self, i: usize, icase: bool) -> bool {
         let c = self.s.unit(i);
-        (c < 0x80 && ((c as u8).is_ascii_alphanumeric() || c == '_' as u32))
-            || (icase && (c == 0x17f || c == 0x212a))
+        (c < 0x80 && ((c as u8).is_ascii_alphanumeric() || c == '_' as u32)) || (icase && (c == 0x17f || c == 0x212a))
     }
     fn is_newline(&self, i: usize) -> bool {
         matches!(self.s.unit(i), 10 | 13 | 0x2028 | 0x2029)

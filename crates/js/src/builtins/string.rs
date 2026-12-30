@@ -205,9 +205,7 @@ pub(super) fn init(vm: &mut Vm) {
                     "NFKC" => NormalizationForm::Nfkc,
                     "NFKD" => NormalizationForm::Nfkd,
                     _ => {
-                        return vm.range_error(
-                            "The normalization form should be one of NFC, NFD, NFKC, NFKD.",
-                        );
+                        return vm.range_error("The normalization form should be one of NFC, NFD, NFKC, NFKD.");
                     }
                 };
                 if vm.heap.view(s).is_ascii() {
@@ -322,8 +320,7 @@ pub(super) fn is_regexp(vm: &mut Vm, v: Value) -> JsResult<bool> {
 fn plain_arg(vm: &mut Vm, a: Args, method: &str) -> JsResult<StrId> {
     let v = a.get(vm, 0);
     if is_regexp(vm, v)? {
-        return vm
-            .type_error(format!("First argument to String.prototype.{method} must not be a regular expression"));
+        return vm.type_error(format!("First argument to String.prototype.{method} must not be a regular expression"));
     }
     vm.to_str(v)
 }

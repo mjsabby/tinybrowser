@@ -177,7 +177,9 @@ pub fn word_at(s: &str, at: usize) -> (usize, usize) {
         word_kind(c) == kind
             || (kind == WordKind::Word
                 && match c {
-                    '\'' | '’' => after().is_some_and(char::is_alphabetic) && before().is_some_and(char::is_alphabetic),
+                    '\'' | '’' => {
+                        after().is_some_and(char::is_alphabetic) && before().is_some_and(char::is_alphabetic)
+                    }
                     '.' | ',' => digit(before()) && digit(after()),
                     _ => false,
                 })

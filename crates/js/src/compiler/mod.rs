@@ -72,14 +72,35 @@ struct Region {
 
 enum Ctl {
     /// `iter`: the entry below is the iterator this loop consumes.
-    Loop { labels: Vec<Name>, breaks: Vec<usize>, continues: Vec<usize>, iter: bool },
+    Loop {
+        labels: Vec<Name>,
+        breaks: Vec<usize>,
+        continues: Vec<usize>,
+        iter: bool,
+    },
     /// `switch` accepts plain `break`; labelled blocks only labelled ones.
-    Block { labels: Vec<Name>, breaks: Vec<usize>, is_switch: bool },
+    Block {
+        labels: Vec<Name>,
+        breaks: Vec<usize>,
+        is_switch: bool,
+    },
     /// An iterator that must be closed when control leaves the loop.
-    Iter { base: R, is_async: bool, region: Region },
-    Catch { region: Region },
+    Iter {
+        base: R,
+        is_async: bool,
+        region: Region,
+    },
+    Catch {
+        region: Region,
+    },
     /// `jumps` lead to the `finally` block with the reason for coming in `kind`.
-    Finally { region: Region, kind: R, val: R, jumps: Vec<usize>, exits: Vec<Exit> },
+    Finally {
+        region: Region,
+        kind: R,
+        val: R,
+        jumps: Vec<usize>,
+        exits: Vec<Exit>,
+    },
 }
 
 /// State for one function under construction.
@@ -302,10 +323,29 @@ impl<'h> Compiler<'h> {
             JTrue(_, o) | JFalse(_, o) | JNullish(_, o) | JNotNullish(_, o) | JUndef(_, o) | JNotUndef(_, o) => {
                 *o = off as i32
             }
-            JLt(_, _, o) | JNLt(_, _, o) | JLe(_, _, o) | JNLe(_, _, o) | JGt(_, _, o) | JNGt(_, _, o)
-            | JGe(_, _, o) | JNGe(_, _, o) | JSEq(_, _, o) | JSNe(_, _, o) | JLtI(_, _, o) | JNLtI(_, _, o)
-            | JLeI(_, _, o) | JNLeI(_, _, o) | JGtI(_, _, o) | JNGtI(_, _, o) | JGeI(_, _, o) | JNGeI(_, _, o)
-            | JSEqI(_, _, o) | JSNeI(_, _, o) | IterNext(_, _, o) | ForInNext(_, _, o) | IterResult(_, _, o) => {
+            JLt(_, _, o)
+            | JNLt(_, _, o)
+            | JLe(_, _, o)
+            | JNLe(_, _, o)
+            | JGt(_, _, o)
+            | JNGt(_, _, o)
+            | JGe(_, _, o)
+            | JNGe(_, _, o)
+            | JSEq(_, _, o)
+            | JSNe(_, _, o)
+            | JLtI(_, _, o)
+            | JNLtI(_, _, o)
+            | JLeI(_, _, o)
+            | JNLeI(_, _, o)
+            | JGtI(_, _, o)
+            | JNGtI(_, _, o)
+            | JGeI(_, _, o)
+            | JNGeI(_, _, o)
+            | JSEqI(_, _, o)
+            | JSNeI(_, _, o)
+            | IterNext(_, _, o)
+            | ForInNext(_, _, o)
+            | IterResult(_, _, o) => {
                 if off > i16::MIN as i64 && off <= i16::MAX as i64 {
                     *o = off as i16;
                 } else {
@@ -729,7 +769,13 @@ impl<'h> Compiler<'h> {
     }
 
     /// Pops the function under construction and seals it.
-    fn finish_function(&mut self, name: Name, nparams: usize, length: usize, span: (u32, u32)) -> CResult<Rc<FuncProto>> {
+    fn finish_function(
+        &mut self,
+        name: Name,
+        nparams: usize,
+        length: usize,
+        span: (u32, u32),
+    ) -> CResult<Rc<FuncProto>> {
         let f = self.fns.pop().expect("a function is always being compiled");
         if f.max >= u16::MAX as u32 || f.caches.len() >= u16::MAX as usize || f.funcs.len() >= u16::MAX as usize {
             return self.fail("Function is too large", span.0);

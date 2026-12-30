@@ -38,9 +38,8 @@ impl Vm {
             (r.date_proto, sym::TO_PRIMITIVE.into(), r.date_to_primitive),
             (r.date_proto, names::VALUE_OF.into(), r.date_value_of),
         ];
-        let ok = checks
-            .iter()
-            .all(|&(o, k, want)| self.heap.get_own(o, k).is_some_and(|p| p.value == Value::object(want)));
+        let ok =
+            checks.iter().all(|&(o, k, want)| self.heap.get_own(o, k).is_some_and(|p| p.value == Value::object(want)));
         if ok {
             self.iter_epoch = self.heap.proto_epoch;
         }

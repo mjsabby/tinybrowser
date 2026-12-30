@@ -105,7 +105,8 @@ pub(crate) fn init(vm: &mut Vm) {
 
     let g = vm.realm.global;
     vm.set_global("globalThis", Value::object(g));
-    for (name, v) in [("undefined", Value::UNDEFINED), ("NaN", Value::NAN), ("Infinity", Value::double(f64::INFINITY))] {
+    for (name, v) in [("undefined", Value::UNDEFINED), ("NaN", Value::NAN), ("Infinity", Value::double(f64::INFINITY))]
+    {
         let key = vm.heap.key(name);
         vm.heap.define(g, key, v, 0);
     }

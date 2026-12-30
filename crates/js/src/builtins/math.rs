@@ -61,9 +61,7 @@ pub(super) fn init(vm: &mut Vm) {
                 if v.is_int() { Ok(v) } else { unary(vm, a, f64::floor) }
             }),
             ("fround", 1, |vm, a| unary(vm, a, |x| x as f32 as f64)),
-            ("f16round", 1, |vm, a| {
-                unary(vm, a, |x| crate::numconv::f16_to_f64(crate::numconv::f64_to_f16(x)))
-            }),
+            ("f16round", 1, |vm, a| unary(vm, a, |x| crate::numconv::f16_to_f64(crate::numconv::f64_to_f16(x)))),
             ("log", 1, |vm, a| unary(vm, a, f64::ln)),
             ("log10", 1, |vm, a| unary(vm, a, f64::log10)),
             ("log1p", 1, |vm, a| unary(vm, a, f64::ln_1p)),
@@ -116,8 +114,12 @@ pub(super) fn init(vm: &mut Vm) {
                 }
                 Ok(Value::num(max * exact_sum(list.iter().map(|x| (x / max) * (x / max))).sqrt()))
             }),
-            ("max", 2, |vm, a| extreme(vm, a, f64::NEG_INFINITY, |x, m| x > m || (x == 0.0 && m == 0.0 && m.is_sign_negative()))),
-            ("min", 2, |vm, a| extreme(vm, a, f64::INFINITY, |x, m| x < m || (x == 0.0 && m == 0.0 && x.is_sign_negative()))),
+            ("max", 2, |vm, a| {
+                extreme(vm, a, f64::NEG_INFINITY, |x, m| x > m || (x == 0.0 && m == 0.0 && m.is_sign_negative()))
+            }),
+            ("min", 2, |vm, a| {
+                extreme(vm, a, f64::INFINITY, |x, m| x < m || (x == 0.0 && m == 0.0 && x.is_sign_negative()))
+            }),
             ("random", 0, |vm, _| {
                 // xorshift128+
                 let [mut x, y] = vm.rng;

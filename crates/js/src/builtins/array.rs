@@ -298,7 +298,8 @@ fn checked_len(vm: &mut Vm, o: ObjId) -> JsResult<usize> {
 
 /// Whether element stores can bypass `set`.
 fn is_plain_array(vm: &Vm, o: ObjId) -> bool {
-    matches!(vm.heap[o].kind, Kind::Array(_)) && vm.heap[o].flags & (flag::FROZEN | flag::EXTENSIBLE | flag::SEALED) == flag::EXTENSIBLE
+    matches!(vm.heap[o].kind, Kind::Array(_))
+        && vm.heap[o].flags & (flag::FROZEN | flag::EXTENSIBLE | flag::SEALED) == flag::EXTENSIBLE
 }
 
 fn construct(vm: &mut Vm, a: Args) -> JsResult<Value> {
@@ -732,7 +733,7 @@ fn push(vm: &mut Vm, a: Args) -> JsResult<Value> {
         return Ok(Value::uint(vm.heap.array_len(o).unwrap_or(0)));
     }
     let len = vm.length_of(Value::object(o))?;
-    if !vm.heap[o].has(flag::EXTENSIBLE) && a.len() > 0 {
+    if !vm.heap[o].has(flag::EXTENSIBLE) && !a.is_empty() {
         return vm.type_error(format!("Cannot add property {len}, object is not extensible"));
     }
     let new = len + a.len() as f64;
@@ -1000,7 +1001,9 @@ fn native_order(vm: &mut Vm, f: &Callback, items: &[Value]) -> Option<Vec<Value>
         return None;
     }
     let (key, descending) = match func.code[..] {
-        [Op::Sub(d, a, b), Op::Return(r), ..] if d == r && a != b && a <= 2 && b <= 2 && a > 0 && b > 0 => (None, a == 2),
+        [Op::Sub(d, a, b), Op::Return(r), ..] if d == r && a != b && a <= 2 && b <= 2 && a > 0 && b > 0 => {
+            (None, a == 2)
+        }
         [Op::GetProp(x, a, c), Op::GetProp(y, b, e), Op::Sub(d, p, q), Op::Return(r), ..]
             if (p, q, r) == (x, y, d) && x != y && a != b && a <= 2 && b <= 2 && a > 0 && b > 0 =>
         {

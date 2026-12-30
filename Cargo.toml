@@ -12,6 +12,9 @@ publish = false
 # these lints; the handful of FFI boundary crates that need it opt out in their
 # own Cargo.toml and are listed in `tools/unsafe-allowlist.txt`, which
 # `cargo test -p tb-shell --test unsafe_policy` checks against the tree.
+[workspace.lints.cargo]
+unused_workspace_dependencies = "allow"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 unused_must_use = "deny"
@@ -37,10 +40,16 @@ erasing_op = "allow"
 upper_case_acronyms = "allow"
 enum_variant_names = "allow"
 match_like_matches_macro = "allow"
+precedence = "allow"
+manual_is_multiple_of = "allow"
+if_same_then_else = "allow"
+chunks_exact_to_as_chunks = "allow"
 
 [workspace.dependencies]
 tb-unicode = { path = "crates/unicode" }
 tb-js = { path = "crates/js" }
+tb-gfx = { path = "crates/gfx" }
+tb-image = { path = "crates/image" }
 
 [profile.release]
 opt-level = 3
@@ -59,3 +68,8 @@ inherits = "release"
 lto = "off"
 codegen-units = 16
 incremental = true
+
+# The same with symbols, for profilers.
+[profile.profiling]
+inherits = "fast"
+debug = "line-tables-only"

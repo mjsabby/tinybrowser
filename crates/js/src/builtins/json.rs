@@ -252,8 +252,7 @@ impl<T: Unit> Parser<'_, T> {
         }
         // Up to 15 digits and a small power of ten are exact in a double, so a
         // single division rounds correctly.
-        const POW10: [f64; 16] =
-            [1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
+        const POW10: [f64; 16] = [1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
         if !exp && len + frac <= 15 {
             let d = n as f64 / POW10[frac];
             return Ok(Value::num(if negative { -d } else { d }));

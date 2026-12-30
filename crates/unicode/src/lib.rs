@@ -5,6 +5,7 @@
 
 mod normalize;
 mod segment;
+#[rustfmt::skip]
 mod tables;
 
 pub use normalize::{NormalizationForm, base_letter, normalize};
@@ -14,15 +15,43 @@ pub use segment::{grapheme_boundaries, next_grapheme, prev_grapheme, word_at};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Category {
-    Lu, Ll, Lt, Lm, Lo, Mn, Mc, Me, Nd, Nl, No, Pc, Pd, Ps, Pe,
-    Pi, Pf, Po, Sm, Sc, Sk, So, Zs, Zl, Zp, Cc, Cf, Cs, Co, Cn,
+    Lu,
+    Ll,
+    Lt,
+    Lm,
+    Lo,
+    Mn,
+    Mc,
+    Me,
+    Nd,
+    Nl,
+    No,
+    Pc,
+    Pd,
+    Ps,
+    Pe,
+    Pi,
+    Pf,
+    Po,
+    Sm,
+    Sc,
+    Sk,
+    So,
+    Zs,
+    Zl,
+    Zp,
+    Cc,
+    Cf,
+    Cs,
+    Co,
+    Cn,
 }
 
 const CATEGORIES: [Category; 30] = {
     use Category::*;
     [
-        Lu, Ll, Lt, Lm, Lo, Mn, Mc, Me, Nd, Nl, No, Pc, Pd, Ps, Pe, Pi, Pf, Po, Sm, Sc, Sk, So, Zs, Zl, Zp, Cc, Cf,
-        Cs, Co, Cn,
+        Lu, Ll, Lt, Lm, Lo, Mn, Mc, Me, Nd, Nl, No, Pc, Pd, Ps, Pe, Pi, Pf, Po, Sm, Sc, Sk, So, Zs, Zl, Zp, Cc, Cf, Cs,
+        Co, Cn,
     ]
 };
 
@@ -80,7 +109,29 @@ scripts! {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum BidiClass {
-    L, R, AL, EN, ES, ET, AN, CS, NSM, BN, B, S, WS, ON, LRE, LRO, RLE, RLO, PDF, LRI, RLI, FSI, PDI,
+    L,
+    R,
+    AL,
+    EN,
+    ES,
+    ET,
+    AN,
+    CS,
+    NSM,
+    BN,
+    B,
+    S,
+    WS,
+    ON,
+    LRE,
+    LRO,
+    RLE,
+    RLO,
+    PDF,
+    LRI,
+    RLI,
+    FSI,
+    PDI,
 }
 
 const BIDI_CLASSES: [BidiClass; 23] = {
@@ -178,12 +229,12 @@ pub fn simple_fold(cp: u32) -> u32 {
     }
     match cp {
         // Characters whose case folding differs from plain lowercasing.
-        0x17f => return 0x73,    // long s
-        0x1e9e => return 0xdf,   // capital sharp s
-        0x2126 => return 0x3c9,  // ohm
-        0x212a => return 0x6b,   // kelvin
-        0x212b => return 0xe5,   // angstrom
-        0x3c2 => return 0x3c3,   // final sigma
+        0x17f => return 0x73,   // long s
+        0x1e9e => return 0xdf,  // capital sharp s
+        0x2126 => return 0x3c9, // ohm
+        0x212a => return 0x6b,  // kelvin
+        0x212b => return 0xe5,  // angstrom
+        0x3c2 => return 0x3c3,  // final sigma
         0x3d0 => return 0x3b2,
         0x3d1 => return 0x3b8,
         0x3d5 => return 0x3c6,
@@ -191,7 +242,7 @@ pub fn simple_fold(cp: u32) -> u32 {
         0x3f0 => return 0x3ba,
         0x3f1 => return 0x3c1,
         0x3f5 => return 0x3b5,
-        0xb5 => return 0x3bc,    // micro sign
+        0xb5 => return 0x3bc, // micro sign
         _ => {}
     }
     let Some(c) = char::from_u32(cp) else { return cp };

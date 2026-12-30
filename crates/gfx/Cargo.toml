@@ -1,0 +1,13 @@
+[package]
+name = "tb-gfx"
+description = "Software 2D graphics: paths, anti-aliased rasterisation, gradients, blending, layers and filters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+tb-image.workspace = true
+
+[lints]
+workspace = true

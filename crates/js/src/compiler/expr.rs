@@ -531,7 +531,7 @@ impl Compiler<'_> {
         let mut count = 0u16;
         let base = self.mark() as R;
         for (i, (cooked, _)) in t.quasis.iter().enumerate() {
-            if let Some(s) = cooked.filter(|s| self.heap[*s].len() > 0) {
+            if let Some(s) = cooked.filter(|s| !self.heap[*s].is_empty()) {
                 let r = self.tmp();
                 let s = self.heap.intern(s);
                 self.load_const(r, Value::string(s));
@@ -646,7 +646,11 @@ impl Compiler<'_> {
         let mut done = 0;
         for p in props.iter().take(64) {
             let name = match p {
-                Property::Value(PropName::Name(n), v) if *n != names::PROTO || matches!(v.kind, ExprKind::Ident(names::PROTO)) => *n,
+                Property::Value(PropName::Name(n), v)
+                    if *n != names::PROTO || matches!(v.kind, ExprKind::Ident(names::PROTO)) =>
+                {
+                    *n
+                }
                 Property::Method(PropName::Name(n), _) => *n,
                 _ => break,
             };
@@ -686,7 +690,9 @@ impl Compiler<'_> {
         for p in &props[done..] {
             let mark = self.mark();
             match p {
-                Property::Value(PropName::Name(names::PROTO), v) if !matches!(v.kind, ExprKind::Ident(names::PROTO)) => {
+                Property::Value(PropName::Name(names::PROTO), v)
+                    if !matches!(v.kind, ExprKind::Ident(names::PROTO)) =>
+                {
                     let r = self.expr(v, None)?;
                     self.emit(Op::SetLitProto(d, r));
                 }

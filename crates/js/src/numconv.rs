@@ -366,7 +366,11 @@ pub fn parse_int(v: StrView<'_>, radix: i32) -> f64 {
     if i == start {
         return f64::NAN;
     }
-    let n = if radix == 10 { digits.parse().unwrap_or(f64::NAN) } else { crate::syntax::lexer::parse_radix(&digits, radix) };
+    let n = if radix == 10 {
+        digits.parse().unwrap_or(f64::NAN)
+    } else {
+        crate::syntax::lexer::parse_radix(&digits, radix)
+    };
     if neg { -n } else { n }
 }
 
@@ -444,11 +448,22 @@ mod tests {
     #[test]
     fn to_string() {
         let cases: [(f64, &str); 16] = [
-            (0.0, "0"), (-0.0, "0"), (1.0, "1"), (-1.5, "-1.5"), (0.1 + 0.2, "0.30000000000000004"),
-            (1e21, "1e+21"), (1e20, "100000000000000000000"), (1.5e-7, "1.5e-7"), (0.000001, "0.000001"),
-            (123456789012345680000.0, "123456789012345680000"), (5e-324, "5e-324"),
-            (1.7976931348623157e308, "1.7976931348623157e+308"), (4294967296.5, "4294967296.5"),
-            (-1e-7, "-1e-7"), (1e15, "1000000000000000"), (1234.5678, "1234.5678"),
+            (0.0, "0"),
+            (-0.0, "0"),
+            (1.0, "1"),
+            (-1.5, "-1.5"),
+            (0.1 + 0.2, "0.30000000000000004"),
+            (1e21, "1e+21"),
+            (1e20, "100000000000000000000"),
+            (1.5e-7, "1.5e-7"),
+            (0.000001, "0.000001"),
+            (123456789012345680000.0, "123456789012345680000"),
+            (5e-324, "5e-324"),
+            (1.7976931348623157e308, "1.7976931348623157e+308"),
+            (4294967296.5, "4294967296.5"),
+            (-1e-7, "-1e-7"),
+            (1e15, "1000000000000000"),
+            (1234.5678, "1234.5678"),
         ];
         for (d, s) in cases {
             assert_eq!(number_to_string(d), s);
@@ -493,7 +508,7 @@ mod tests {
         assert_eq!(n("1e3"), 1000.0);
         assert!(n("inf").is_nan() && n("nan").is_nan() && n("1px").is_nan());
         let f = |s: &str| parse_float(StrView::Latin1(s.as_bytes()));
-        assert_eq!(f("3.14abc"), 3.14);
+        assert_eq!(f("2.75abc"), 2.75);
         assert_eq!(f("-.5e"), -0.5);
         assert!(f("abc").is_nan());
         let i = |s: &str, r| parse_int(StrView::Latin1(s.as_bytes()), r);

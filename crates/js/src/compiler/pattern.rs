@@ -133,9 +133,9 @@ impl Compiler<'_> {
         // For a rest element, keys must end up in consecutive registers.
         let base = self.tmp();
         self.emit(Op::CheckObj(src));
-        let clobbers = props.iter().any(|(k, e)| {
-            matches!(k, PropName::Computed(k) if assigns(k)) || e.default.as_ref().is_some_and(assigns)
-        });
+        let clobbers = props
+            .iter()
+            .any(|(k, e)| matches!(k, PropName::Computed(k) if assigns(k)) || e.default.as_ref().is_some_and(assigns));
         let src = if rest.is_some() || (self.is_var_reg(src) && (clobbers || !init)) {
             self.emit(Op::Move(base, src));
             base

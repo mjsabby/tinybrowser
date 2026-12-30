@@ -446,12 +446,7 @@ fn flag_text(vm: &mut Vm, r: Value) -> JsResult<String> {
 }
 
 /// Calls `f` for each match of a global expression, driving the matcher directly.
-fn each_match(
-    vm: &mut Vm,
-    o: ObjId,
-    s: StrId,
-    f: &mut dyn FnMut(&mut Vm, &[u32]) -> JsResult<()>,
-) -> JsResult<()> {
+fn each_match(vm: &mut Vm, o: ObjId, s: StrId, f: &mut dyn FnMut(&mut Vm, &[u32]) -> JsResult<()>) -> JsResult<()> {
     let Some(flags) = flags_of(vm, o) else { return Ok(()) };
     let mut at = 0;
     let len = vm.heap[s].len();
@@ -487,7 +482,7 @@ fn symbol_match(vm: &mut Vm, a: Args) -> JsResult<Value> {
             let t = vm.get(m, PropKey::Index(0))?;
             let t = vm.to_str(t)?;
             out.push(Value::string(t));
-            if vm.heap[t].len() == 0 {
+            if vm.heap[t].is_empty() {
                 bump_last_index(vm, r, s, unicode)?;
             }
         }
@@ -548,7 +543,7 @@ pub(super) fn next_match(vm: &mut Vm, it: ObjId) -> JsResult<Option<Value>> {
     if global {
         let t = vm.get(m, PropKey::Index(0))?;
         let t = vm.to_str(t)?;
-        if vm.heap[t].len() == 0 {
+        if vm.heap[t].is_empty() {
             bump_last_index(vm, r, s, unicode)?;
         }
     }
@@ -769,7 +764,7 @@ fn replace_generic(vm: &mut Vm, r: Value, s: StrId, with: Value, func: bool, tem
         }
         let t = vm.get(m, PropKey::Index(0))?;
         let t = vm.to_str(t)?;
-        if vm.heap[t].len() == 0 {
+        if vm.heap[t].is_empty() {
             bump_last_index(vm, r, s, flags.contains(['u', 'v']))?;
         }
     }

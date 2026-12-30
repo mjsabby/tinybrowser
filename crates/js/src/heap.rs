@@ -7,7 +7,9 @@
 use crate::bigint::BigInt;
 use crate::bytecode::FuncProto;
 use crate::names;
-use crate::object::{Closure, ElemType, Elements, HostRef, IterState, Kind, Object, OwnProp, SparseArray, TypedArray, flag};
+use crate::object::{
+    Closure, ElemType, Elements, HostRef, IterState, Kind, Object, OwnProp, SparseArray, TypedArray, flag,
+};
 use crate::shape::{AddResult, Prop, Shape, attr};
 use crate::string::{self, IndexCache, JsStr, StrBuf, StrData, StrView};
 use crate::value::*;
@@ -634,10 +636,7 @@ impl Heap {
 
     /// Kinds that store integer keys as elements rather than as named slots.
     fn has_elements(kind: &Kind) -> bool {
-        matches!(
-            kind,
-            Kind::Ordinary | Kind::Indexed(_) | Kind::Array(_) | Kind::SparseArray(_) | Kind::Arguments(_)
-        )
+        matches!(kind, Kind::Ordinary | Kind::Indexed(_) | Kind::Array(_) | Kind::SparseArray(_) | Kind::Arguments(_))
     }
 
     /// Combines an element's own attributes with what the object imposes on all.
@@ -732,9 +731,7 @@ impl Heap {
         if let Some((slot, attrs)) = self[o.shape].find(n) {
             return Some(OwnProp { value: o.slots[slot], attrs });
         }
-        if o.has(flag::LAZY_FN)
-            && [names::LENGTH, names::NAME, names::PROTOTYPE].contains(&StrId(n.0))
-        {
+        if o.has(flag::LAZY_FN) && [names::LENGTH, names::NAME, names::PROTOTYPE].contains(&StrId(n.0)) {
             self.materialize_fn(id);
             return self.get_own_name(id, n);
         }
@@ -745,9 +742,7 @@ impl Heap {
                     value: Value::uint(self.array_len(id).unwrap_or(0)),
                     attrs: if frozen { 0 } else { attr::W },
                 }),
-                Kind::Primitive(p) => {
-                    p.as_string().map(|s| OwnProp { value: Value::index(self[s].len()), attrs: 0 })
-                }
+                Kind::Primitive(p) => p.as_string().map(|s| OwnProp { value: Value::index(self[s].len()), attrs: 0 }),
                 _ => None,
             };
         }
@@ -779,7 +774,8 @@ impl Heap {
             PropKey::Name(n) => n,
         };
         self.materialize_fn(id);
-        if n == NameKey::from_interned(names::LENGTH) && matches!(self[id].kind, Kind::Array(_) | Kind::SparseArray(_)) {
+        if n == NameKey::from_interned(names::LENGTH) && matches!(self[id].kind, Kind::Array(_) | Kind::SparseArray(_))
+        {
             if let Some(len) = value.as_index() {
                 self.set_array_len(id, len);
             }
@@ -1437,12 +1433,7 @@ impl Marker<'_> {
         self.mark_shape(o.shape);
         self.mark_all(&o.slots);
         match &o.kind {
-            Kind::Free
-            | Kind::Ordinary
-            | Kind::Error
-            | Kind::Date(_)
-            | Kind::Intl(_)
-            | Kind::ArrayBuffer(_) => {}
+            Kind::Free | Kind::Ordinary | Kind::Error | Kind::Date(_) | Kind::Intl(_) | Kind::ArrayBuffer(_) => {}
             Kind::Native(n) => self.mark_str(n.name),
             Kind::NativeClosure(n) => {
                 self.mark_str(n.native.name);

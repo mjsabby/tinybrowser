@@ -13,8 +13,28 @@ pub struct Expr {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BinOp {
-    Add, Sub, Mul, Div, Mod, Exp, BitAnd, BitOr, BitXor, Shl, Shr, UShr,
-    Eq, Ne, SEq, SNe, Lt, Le, Gt, Ge, InstanceOf, In,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Mod,
+    Exp,
+    BitAnd,
+    BitOr,
+    BitXor,
+    Shl,
+    Shr,
+    UShr,
+    Eq,
+    Ne,
+    SEq,
+    SNe,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    InstanceOf,
+    In,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,19 +76,39 @@ pub enum ExprKind {
     Function(Box<Function>),
     Class(Box<Class>),
     Unary(UnaryOp, Box<Expr>),
-    Update { inc: bool, prefix: bool, target: Box<Expr> },
+    Update {
+        inc: bool,
+        prefix: bool,
+        target: Box<Expr>,
+    },
     Binary(BinOp, Box<Expr>, Box<Expr>),
     Logical(LogicalOp, Box<Expr>, Box<Expr>),
     Assign(Box<Pattern>, Box<Expr>),
     AssignOp(BinOp, Box<Expr>, Box<Expr>),
     AssignLogical(LogicalOp, Box<Expr>, Box<Expr>),
     Cond(Box<Expr>, Box<Expr>, Box<Expr>),
-    Call { callee: Box<Expr>, args: Vec<Expr>, optional: bool },
+    Call {
+        callee: Box<Expr>,
+        args: Vec<Expr>,
+        optional: bool,
+    },
     New(Box<Expr>, Vec<Expr>),
     SuperCall(Vec<Expr>),
-    Member { object: Box<Expr>, name: Name, optional: bool },
-    Index { object: Box<Expr>, index: Box<Expr>, optional: bool },
-    Private { object: Box<Expr>, name: Name, optional: bool },
+    Member {
+        object: Box<Expr>,
+        name: Name,
+        optional: bool,
+    },
+    Index {
+        object: Box<Expr>,
+        index: Box<Expr>,
+        optional: bool,
+    },
+    Private {
+        object: Box<Expr>,
+        name: Name,
+        optional: bool,
+    },
     SuperMember(Name),
     SuperIndex(Box<Expr>),
     /// Delimits how far a `?.` short-circuits.
@@ -114,8 +154,16 @@ pub enum Property {
 #[derive(Debug)]
 pub enum Pattern {
     Ident(Name, u32),
-    Object { props: Vec<(PropName, PatElem)>, rest: Option<Box<Pattern>>, pos: u32 },
-    Array { items: Vec<Option<PatElem>>, rest: Option<Box<Pattern>>, pos: u32 },
+    Object {
+        props: Vec<(PropName, PatElem)>,
+        rest: Option<Box<Pattern>>,
+        pos: u32,
+    },
+    Array {
+        items: Vec<Option<PatElem>>,
+        rest: Option<Box<Pattern>>,
+        pos: u32,
+    },
     /// An assignment target such as `a.b`.
     Expr(Expr),
 }
@@ -182,8 +230,15 @@ pub enum MemberKind {
     Setter(Box<Function>),
     /// Initialiser with its own function-level scope. `key_var` names the hidden
     /// class-scope variable holding a computed key.
-    Field { init: Option<Expr>, scope: Scope, key_var: Option<Name> },
-    StaticBlock { body: Vec<Stmt>, scope: Scope },
+    Field {
+        init: Option<Expr>,
+        scope: Scope,
+        key_var: Option<Name>,
+    },
+    StaticBlock {
+        body: Vec<Stmt>,
+        scope: Scope,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -264,16 +319,41 @@ pub enum StmtKind {
     Class(Box<Class>),
     Return(Option<Expr>),
     If(Expr, Box<Stmt>, Option<Box<Stmt>>),
-    For { scope: Scope, init: Option<ForInit>, test: Option<Expr>, update: Option<Expr>, body: Box<Stmt> },
-    ForIn { scope: Scope, target: ForTarget, object: Expr, body: Box<Stmt> },
-    ForOf { scope: Scope, target: ForTarget, object: Expr, body: Box<Stmt>, is_await: bool },
+    For {
+        scope: Scope,
+        init: Option<ForInit>,
+        test: Option<Expr>,
+        update: Option<Expr>,
+        body: Box<Stmt>,
+    },
+    ForIn {
+        scope: Scope,
+        target: ForTarget,
+        object: Expr,
+        body: Box<Stmt>,
+    },
+    ForOf {
+        scope: Scope,
+        target: ForTarget,
+        object: Expr,
+        body: Box<Stmt>,
+        is_await: bool,
+    },
     While(Expr, Box<Stmt>),
     DoWhile(Box<Stmt>, Expr),
     Break(Option<Name>),
     Continue(Option<Name>),
     Throw(Expr),
-    Try { block: Block, catch: Option<Catch>, finally: Option<Block> },
-    Switch { on: Expr, scope: Scope, cases: Vec<Case> },
+    Try {
+        block: Block,
+        catch: Option<Catch>,
+        finally: Option<Block>,
+    },
+    Switch {
+        on: Expr,
+        scope: Scope,
+        cases: Vec<Case>,
+    },
     Labeled(Name, Box<Stmt>),
     Block(Block),
     Import(Import),

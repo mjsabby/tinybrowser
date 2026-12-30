@@ -75,15 +75,7 @@ pub(crate) fn iso_string(t: f64) -> String {
     } else {
         format!("{}{:06}", if f.year < 0 { '-' } else { '+' }, f.year.abs())
     };
-    format!(
-        "{year}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
-        f.month + 1,
-        f.day,
-        f.hour,
-        f.minute,
-        f.second,
-        f.ms
-    )
+    format!("{year}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z", f.month + 1, f.day, f.hour, f.minute, f.second, f.ms)
 }
 
 // ---- time zones ------------------------------------------------------------
@@ -412,8 +404,7 @@ fn parse_posix(s: &str) -> Option<Posix> {
         return Some(Posix { std, dst: None });
     }
     let (dst_name, rest) = name(rest)?;
-    let (offset, rest) =
-        if rest.starts_with(',') { (std.0 + 3600, rest) } else { time(rest).map(|(w, r)| (-w, r))? };
+    let (offset, rest) = if rest.starts_with(',') { (std.0 + 3600, rest) } else { time(rest).map(|(w, r)| (-w, r))? };
     let (a, b) = rest.strip_prefix(',')?.split_once(',')?;
     Some(Posix { std, dst: Some((offset, dst_name, rule(a)?, rule(b)?)) })
 }
@@ -560,11 +551,20 @@ fn parse_iso(s: &str, tz: &TimeZone) -> Option<f64> {
 }
 
 pub(crate) const MONTHS: [&str; 12] = [
-    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
     "December",
 ];
-pub(crate) const WEEKDAYS: [&str; 7] =
-    ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+pub(crate) const WEEKDAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /// `Mar 1, 2022 10:00`, `1 March 2022`, `3/1/2022`, `Tue Mar 01 2022 10:00:00 GMT+0100 (CET)`…
 fn parse_loose(s: &str, tz: &TimeZone) -> Option<f64> {
@@ -599,10 +599,10 @@ fn parse_loose(s: &str, tz: &TimeZone) -> Option<f64> {
                     return None;
                 }
                 clock = Some((h % 12.0 + if w == "pm" { 12.0 } else { 0.0 }, m, sec));
-            } else if w == "t" && !numbers.is_empty() || (w.len() < 3 && matches!(w.as_str(), "st" | "nd" | "rd" | "th")) {
-            } else if let Some(m) =
-                MONTHS.iter().position(|m| w.len() >= 3 && m.to_ascii_lowercase().starts_with(&w))
+            } else if w == "t" && !numbers.is_empty()
+                || (w.len() < 3 && matches!(w.as_str(), "st" | "nd" | "rd" | "th"))
             {
+            } else if let Some(m) = MONTHS.iter().position(|m| w.len() >= 3 && m.to_ascii_lowercase().starts_with(&w)) {
                 month = Some(m as f64);
             } else if !WEEKDAYS.iter().any(|d| w.len() >= 3 && d.to_ascii_lowercase().starts_with(&w)) {
                 return None;
@@ -786,12 +786,7 @@ fn to_text(vm: &Vm, t: f64, date: bool, time: bool) -> String {
     let mut out = String::new();
     if date {
         let year = if f.year < 0 { format!("-{:04}", -f.year) } else { format!("{:04}", f.year) };
-        out = format!(
-            "{} {} {:02} {year}",
-            &WEEKDAYS[f.weekday as usize][..3],
-            &MONTHS[f.month as usize][..3],
-            f.day
-        );
+        out = format!("{} {} {:02} {year}", &WEEKDAYS[f.weekday as usize][..3], &MONTHS[f.month as usize][..3], f.day);
     }
     if time {
         if date {

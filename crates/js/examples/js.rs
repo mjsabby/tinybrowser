@@ -179,7 +179,12 @@ fn main() {
             _ => files.push(a),
         }
     }
-    let host = Shell { timers: BinaryHeap::new(), cancelled: Vec::new(), next: 0, out: std::io::BufWriter::new(std::io::stdout()) };
+    let host = Shell {
+        timers: BinaryHeap::new(),
+        cancelled: Vec::new(),
+        next: 0,
+        out: std::io::BufWriter::new(std::io::stdout()),
+    };
     let start = std::time::Instant::now();
     let mut vm = Vm::new(Box::new(host));
     if time {

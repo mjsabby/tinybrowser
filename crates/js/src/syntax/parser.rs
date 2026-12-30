@@ -79,11 +79,7 @@ impl ScopeB {
         }
     }
     fn find(&self, name: Name) -> Option<usize> {
-        if self.vars.len() > 8 {
-            self.index.get(&name).copied()
-        } else {
-            self.vars.iter().position(|v| v.name == name)
-        }
+        if self.vars.len() > 8 { self.index.get(&name).copied() } else { self.vars.iter().position(|v| v.name == name) }
     }
     fn add(&mut self, name: Name, kind: VarKind, init_pos: u32) -> usize {
         let i = self.vars.len();
@@ -469,12 +465,8 @@ impl Parser<'_, '_> {
     }
 
     fn save(&mut self, ctx: Ctx) -> Saved {
-        let s = Saved {
-            ctx: self.ctx,
-            no_in: self.no_in,
-            cover_error: self.cover_error,
-            suspends: self.suspends.take(),
-        };
+        let s =
+            Saved { ctx: self.ctx, no_in: self.no_in, cover_error: self.cover_error, suspends: self.suspends.take() };
         self.ctx = ctx;
         self.no_in = false;
         self.cover_error = None;
@@ -612,7 +604,9 @@ impl Parser<'_, '_> {
                     };
                     let at = self.tok.start;
                     let body = self.block()?;
-                    if let Some(v) = body.scope.vars.iter().find(|v| self.scopes.last().is_some_and(|s| s.find(v.name).is_some())) {
+                    if let Some(v) =
+                        body.scope.vars.iter().find(|v| self.scopes.last().is_some_and(|s| s.find(v.name).is_some()))
+                    {
                         return self.fail(format!("Identifier '{}' has already been declared", self.text(v.name)), at);
                     }
                     let scope = self.close_scope(None);
@@ -1031,9 +1025,7 @@ impl Parser<'_, '_> {
         if n == names::AWAIT {
             self.await_ident = Some(t.start);
         }
-        if RESERVED.contains(&n)
-            || (n == names::AWAIT && (self.module || self.ctx.is_async || self.ctx.static_block))
-        {
+        if RESERVED.contains(&n) || (n == names::AWAIT && (self.module || self.ctx.is_async || self.ctx.static_block)) {
             return self.fail(format!("Unexpected strict mode reserved word '{}'", self.text(n)), t.start);
         }
         Ok(())
@@ -1303,10 +1295,8 @@ impl Parser<'_, '_> {
             static_block: false,
         });
         let await_ident = self.await_ident;
-        self.scopes.push(ScopeB::new(
-            ScopeKind::Function { arrow: false, derived: kind == FnKind::DerivedCtor },
-            start,
-        ));
+        self.scopes
+            .push(ScopeB::new(ScopeKind::Function { arrow: false, derived: kind == FnKind::DerivedCtor }, start));
         self.expect(Tok::LParen)?;
         let mut params = Vec::new();
         let mut rest = None;
@@ -1335,8 +1325,8 @@ impl Parser<'_, '_> {
         if let Some(pos) = self.suspends {
             return self.fail("Yield and await expressions are not allowed in formal parameters", pos);
         }
-        let simple = rest.is_none()
-            && params.iter().all(|p| matches!(p.target, Pattern::Ident(..)) && p.default.is_none());
+        let simple =
+            rest.is_none() && params.iter().all(|p| matches!(p.target, Pattern::Ident(..)) && p.default.is_none());
         let body = self.function_body(simple)?;
         self.await_ident = await_ident;
         let end = self.prev_end;
@@ -1374,10 +1364,7 @@ impl Parser<'_, '_> {
                 break;
             }
             if !simple && t.name == names::USE_STRICT && t.end - t.start == 12 {
-                return self.fail(
-                    "Illegal 'use strict' directive in function with non-simple parameter list",
-                    t.start,
-                );
+                return self.fail("Illegal 'use strict' directive in function with non-simple parameter list", t.start);
             }
         }
         while !self.at(Tok::RBrace) {
@@ -1539,12 +1526,7 @@ impl Parser<'_, '_> {
         }
     }
 
-    fn class_member(
-        &mut self,
-        derived: bool,
-        ctor: &mut Option<Box<Function>>,
-        out: &mut Vec<Member>,
-    ) -> PResult<()> {
+    fn class_member(&mut self, derived: bool, ctor: &mut Option<Box<Function>>, out: &mut Vec<Member>) -> PResult<()> {
         let mut pos = self.tok.start;
         // `static`, `async`, `get`, `set` are modifiers only if a name follows.
         let is_modifier = |k: Tok| !matches!(k, Tok::LParen | Tok::Assign | Tok::Semi | Tok::RBrace);
@@ -1988,10 +1970,8 @@ impl Parser<'_, '_> {
                         Tok::Ident | Tok::Num | Tok::Str | Tok::New | Tok::This | Tok::LBracket | Tok::Function
                     );
                     if self.module || self.ctx.static_block || (operand && !next.nl) {
-                        return self.fail(
-                            "await is only valid in async functions and the top level bodies of modules",
-                            pos,
-                        );
+                        return self
+                            .fail("await is only valid in async functions and the top level bodies of modules", pos);
                     }
                     return self.postfix();
                 }
@@ -2384,7 +2364,8 @@ impl Parser<'_, '_> {
 
     fn check_arguments(&self, t: &Token) -> PResult<()> {
         if self.ctx.class_init && t.name == names::ARGUMENTS {
-            return self.fail("'arguments' is not allowed in class field initializer or static initialization block", t.start);
+            return self
+                .fail("'arguments' is not allowed in class field initializer or static initialization block", t.start);
         }
         Ok(())
     }
@@ -2521,8 +2502,7 @@ impl Parser<'_, '_> {
         }
         let first = self.tok;
         let pos = first.start;
-        let is_modifier =
-            |k: Tok| !matches!(k, Tok::LParen | Tok::Comma | Tok::Colon | Tok::RBrace | Tok::Assign);
+        let is_modifier = |k: Tok| !matches!(k, Tok::LParen | Tok::Comma | Tok::Colon | Tok::RBrace | Tok::Assign);
         let (mut is_async, mut is_gen) = (false, false);
         if self.at_word(names::ASYNC) {
             let next = self.peek()?;

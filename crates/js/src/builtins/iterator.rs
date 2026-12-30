@@ -204,11 +204,7 @@ fn reject(vm: &mut Vm, it: Value, t: Throw) -> Throw {
 }
 
 /// Runs the callback over the rest of an iterator until `decide` has an answer.
-fn consume(
-    vm: &mut Vm,
-    a: Args,
-    decide: fn(&mut Vm, Value, Value) -> Option<Value>,
-) -> JsResult<Option<Value>> {
+fn consume(vm: &mut Vm, a: Args, decide: fn(&mut Vm, Value, Value) -> Option<Value>) -> JsResult<Option<Value>> {
     let it = a.this(vm);
     let cb = helper_callback(vm, a)?;
     let at = open_direct(vm, it)?;

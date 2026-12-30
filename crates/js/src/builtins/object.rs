@@ -288,7 +288,8 @@ fn test_restricted(vm: &mut Vm, a: Args, frozen: bool) -> JsResult<Value> {
     for k in vm.own_keys(o)? {
         if let Some(p) = vm.get_own(o, k)? {
             let writable = p.attrs & (attr::W | attr::ACCESSOR) == attr::W;
-            if p.attrs & attr::C != 0 && !matches!(k, PropKey::Name(n) if vm.heap.array_len(o).is_some() && n == NameKey::from_interned(names::LENGTH))
+            if p.attrs & attr::C != 0
+                && !matches!(k, PropKey::Name(n) if vm.heap.array_len(o).is_some() && n == NameKey::from_interned(names::LENGTH))
                 || (frozen && writable)
             {
                 return Ok(Value::FALSE);

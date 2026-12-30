@@ -50,6 +50,9 @@ impl JsStr {
             StrData::Rope { len, .. } => *len as usize,
         }
     }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
     pub(crate) fn atom(&self) -> Option<StrId> {
         if self.atom == NONE { None } else { Some(StrId(self.atom)) }
     }
@@ -167,16 +170,11 @@ impl<'a> StrView<'a> {
                 let last = n - m;
                 let mut i = from;
                 while i <= last {
-                    match h[i..=last].iter().position(|&c| c == first) {
-                        None => return None,
-                        Some(k) => {
-                            i += k;
-                            if &h[i..i + m] == nd {
-                                return Some(i);
-                            }
-                            i += 1;
-                        }
+                    i += h[i..=last].iter().position(|&c| c == first)?;
+                    if &h[i..i + m] == nd {
+                        return Some(i);
                     }
+                    i += 1;
                 }
                 None
             }

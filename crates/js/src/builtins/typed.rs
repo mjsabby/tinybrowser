@@ -21,10 +21,16 @@ pub(super) fn init(vm: &mut Vm) {
     );
     vm.heap.define(base, names::PROTOTYPE.into(), Value::object(p), 0);
     vm.heap.define(p, names::CONSTRUCTOR.into(), Value::object(base), attr::HIDDEN);
-    vm.methods(base, &[("from", 1, from), ("of", 0, |vm, a| {
-        let items = a.collect(vm, 0);
-        build(vm, a, items)
-    })]);
+    vm.methods(
+        base,
+        &[
+            ("from", 1, from),
+            ("of", 0, |vm, a| {
+                let items = a.collect(vm, 0);
+                build(vm, a, items)
+            }),
+        ],
+    );
     let shared = super::array::shared_methods();
     vm.methods(p, &shared);
     vm.methods(
@@ -34,11 +40,8 @@ pub(super) fn init(vm: &mut Vm) {
             ("subarray", 2, |vm, a| {
                 let t = this_typed(vm, a)?;
                 let (from, to) = range(vm, a, 0, vm.heap.typed_len(&t))?;
-                let view = TypedArray {
-                    offset: t.offset + from * t.ty.size() as u32,
-                    length: to.saturating_sub(from),
-                    ..t
-                };
+                let view =
+                    TypedArray { offset: t.offset + from * t.ty.size() as u32, length: to.saturating_sub(from), ..t };
                 Ok(new_view(vm, view))
             }),
             ("slice", 2, |vm, a| {

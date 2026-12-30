@@ -1,0 +1,63 @@
+<!doctype html>
+<title>The same shapes as in scene.rs</title>
+<canvas id="canvas" width="620" height="460"></canvas>
+<script>
+const c = canvas.getContext('2d');
+const fill = (color, f) => { c.fillStyle = color; f(); };
+fill('#ffffff', () => c.fillRect(0, 0, 620, 460));
+fill('#3366cc', () => c.fillRect(10, 10, 80, 50));
+fill('rgb(220 57 18 / 0.5)', () => c.fillRect(20.5, 20.25, 80, 50.5));
+fill('#ff9900', () => { c.beginPath(); c.roundRect(120, 10, 90, 60, 12); c.fill(); });
+fill('#109618', () => { c.beginPath(); c.ellipse(275, 40, 45, 30, 0, 0, Math.PI * 2); c.fill(); });
+const star = new Path2D('M380 10L398 65L351 31L409 31L362 65Z');
+fill('#990099', () => c.fill(star));
+const star2 = new Path2D(); star2.addPath(star, new DOMMatrix().translate(70, 0));
+fill('#990099', () => c.fill(star2, 'evenodd'));
+const stroke = (color, width, path, rest = {}) => {
+  c.save(); Object.assign(c, { strokeStyle: color, lineWidth: width }, rest); c.stroke(path); c.restore();
+};
+const zig = new Path2D('M20 100L50 140L80 100L90 140');
+[['miter', 'butt'], ['round', 'round'], ['bevel', 'square']].forEach(([lineJoin, lineCap], i) => {
+  c.save(); c.translate(i * 100, 0);
+  stroke('#0099c6', 12, zig, { lineJoin, lineCap }); stroke('#000000', 1, zig);
+  c.restore();
+});
+stroke('#dd4477', 5, new Path2D('M320 140C340 60 380 180 400 100S460 140 480 100'));
+c.setLineDash([10, 4, 2, 4]); stroke('#000000', 2, new Path2D('M320 160H480')); c.setLineDash([]);
+for (let i = 0; i < 24; i++) {
+  const a = i * Math.PI / 12, p = new Path2D();
+  p.moveTo(540 + 10 * Math.cos(a), 80 + 10 * Math.sin(a)); p.lineTo(540 + 60 * Math.cos(a), 80 + 60 * Math.sin(a));
+  stroke('#222222', 0.5 + i / 12, p);
+}
+const rainbow = g => { g.addColorStop(0, '#ff0000'); g.addColorStop(0.3, '#ffff00'); g.addColorStop(0.6, '#00ffff'); g.addColorStop(1, '#0000ff'); return g; };
+fill(rainbow(c.createLinearGradient(10, 180, 110, 240)), () => c.fillRect(10, 180, 100, 60));
+fill(rainbow(c.createRadialGradient(180, 210, 0, 180, 210, 45)), () => c.fillRect(130, 180, 100, 60));
+fill(rainbow(c.createRadialGradient(290, 200, 5, 305, 210, 40)), () => c.fillRect(250, 180, 100, 60));
+fill(rainbow(c.createConicGradient(0.5, 420, 210)), () => c.fillRect(370, 180, 100, 60));
+c.save(); c.translate(60, 300); c.rotate(0.4);
+fill('#66aa00', () => c.fillRect(-40, -20, 80, 40));
+c.scale(2, 0.5); c.strokeStyle = '#b82e2e'; c.lineWidth = 4; c.strokeRect(-15, -30, 30, 60); c.restore();
+c.save(); c.beginPath(); c.ellipse(180, 300, 50, 40, 0, 0, Math.PI * 2); c.clip();
+for (let i = 0; i < 12; i++) fill('#316395', () => c.fillRect(130 + i * 10, 260, 5, 80));
+c.restore();
+['multiply', 'screen', 'overlay', 'hue'].forEach((mode, i) => {
+  const x = 250 + i * 60;
+  fill('#e08030', () => c.fillRect(x, 260, 40, 40));
+  c.globalCompositeOperation = mode; fill('#4080c0', () => c.fillRect(x + 10, 280, 40, 40)); c.globalCompositeOperation = 'source-over';
+});
+const image = new OffscreenCanvas(16, 16), ic = image.getContext('2d'), id = ic.createImageData(16, 16);
+for (let i = 0; i < 256; i++) {
+  const x = i % 16, y = i >> 4;
+  id.data.set(((x >> 2) + (y >> 2)) % 2 ? [0, 192, 255, 255] : [x * 16, y * 16, 0, 255], i * 4);
+}
+ic.putImageData(id, 0, 0);
+c.drawImage(image, 10, 360, 80, 80);
+c.imageSmoothingEnabled = false; c.drawImage(image, 100, 360, 80, 80); c.imageSmoothingEnabled = true;
+c.imageSmoothingQuality = 'medium';
+c.drawImage(image, 190, 360, 11, 11);
+c.save(); c.translate(260, 400); c.rotate(0.5); c.drawImage(image, -30, -30, 60, 60); c.restore();
+const pattern = c.createPattern(image, 'repeat'); pattern.setTransform(new DOMMatrix().translate(320, 360));
+fill(pattern, () => c.fillRect(320, 360, 90, 80));
+c.save(); c.shadowColor = 'rgb(0 0 0 / 0.5)'; c.shadowBlur = 16; c.shadowOffsetX = 4; c.shadowOffsetY = 6;
+fill('#ffffff', () => { c.beginPath(); c.roundRect(440, 370, 120, 60, 10); c.fill(); }); c.restore();
+</script>

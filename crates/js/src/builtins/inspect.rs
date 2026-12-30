@@ -23,7 +23,9 @@ pub fn inspect(vm: &mut Vm, v: Value) -> String {
 }
 
 pub fn inspect_depth(vm: &mut Vm, v: Value, max_depth: usize) -> String {
-    vm.without_gc(|vm| Printer { vm, depth: 0, max_depth, open: Vec::new(), circular: Vec::new(), last_depth: 0 }.value(v))
+    vm.without_gc(|vm| {
+        Printer { vm, depth: 0, max_depth, open: Vec::new(), circular: Vec::new(), last_depth: 0 }.value(v)
+    })
 }
 
 /// Text of a value as a top-level `console.log` argument: strings are bare.
@@ -385,7 +387,7 @@ impl Printer<'_> {
             }
             i += 1;
             if holes > 1_000_000 {
-                holes = n - i + holes;
+                holes += n - i;
                 i = n;
             }
         }

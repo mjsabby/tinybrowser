@@ -36,9 +36,7 @@ pub(super) fn init(vm: &mut Vm) {
     let r = &vm.realm;
     let kinds: [(ObjId, Option<ObjId>, &str, NativeFn); 3] = [
         (r.async_function_proto, None, "AsyncFunction", |vm, a| dynamic(vm, a, "async function")),
-        (r.generator_function_proto, Some(r.generator_proto), "GeneratorFunction", |vm, a| {
-            dynamic(vm, a, "function*")
-        }),
+        (r.generator_function_proto, Some(r.generator_proto), "GeneratorFunction", |vm, a| dynamic(vm, a, "function*")),
         (r.async_generator_function_proto, Some(r.async_generator_proto), "AsyncGeneratorFunction", |vm, a| {
             dynamic(vm, a, "async function*")
         }),

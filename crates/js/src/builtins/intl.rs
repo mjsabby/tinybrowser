@@ -28,18 +28,15 @@ struct Locale {
     weekdays_short: &'static str,
 }
 
-const EN_MONTHS: &str =
-    "January|February|March|April|May|June|July|August|September|October|November|December";
+const EN_MONTHS: &str = "January|February|March|April|May|June|July|August|September|October|November|December";
 const EN_SHORT: &str = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
 const EN_DAYS: &str = "Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday";
 const EN_DAYS_SHORT: &str = "Sun|Mon|Tue|Wed|Thu|Fri|Sat";
-const DE_MONTHS: &str =
-    "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember";
+const DE_MONTHS: &str = "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember";
 const DE_SHORT: &str = "Jan.|Feb.|März|Apr.|Mai|Juni|Juli|Aug.|Sept.|Okt.|Nov.|Dez.";
 const DE_DAYS: &str = "Sonntag|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag";
 const DE_DAYS_SHORT: &str = "So|Mo|Di|Mi|Do|Fr|Sa";
-const ES_MONTHS: &str =
-    "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre";
+const ES_MONTHS: &str = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre";
 const ES_SHORT: &str = "ene|feb|mar|abr|may|jun|jul|ago|sept|oct|nov|dic";
 const ES_DAYS: &str = "domingo|lunes|martes|miércoles|jueves|viernes|sábado";
 const ES_DAYS_SHORT: &str = "dom|lun|mar|mié|jue|vie|sáb";
@@ -268,25 +265,91 @@ fn currency_symbol(code: &str, locale: &str, narrow: bool) -> String {
     };
     let narrow = narrow || own == code;
     let s = match code {
-        "USD" => if locale == "en-US" || narrow || locale == "de-DE" || locale == "it-IT" { "$" } else { "US$" },
+        "USD" => {
+            if locale == "en-US" || narrow || locale == "de-DE" || locale == "it-IT" {
+                "$"
+            } else {
+                "US$"
+            }
+        }
         "EUR" => "€",
         "GBP" => "£",
-        "JPY" => if locale == "ja-JP" { "￥" } else { "¥" },
+        "JPY" => {
+            if locale == "ja-JP" {
+                "￥"
+            } else {
+                "¥"
+            }
+        }
         "INR" => "₹",
-        "CNY" => if narrow { "¥" } else { "CN¥" },
+        "CNY" => {
+            if narrow {
+                "¥"
+            } else {
+                "CN¥"
+            }
+        }
         "KRW" => "₩",
         "BRL" => "R$",
-        "CAD" => if narrow { "$" } else { "CA$" },
-        "AUD" => if narrow { "$" } else { "A$" },
-        "NZD" => if narrow { "$" } else { "NZ$" },
-        "HKD" => if narrow { "$" } else { "HK$" },
-        "MXN" => if narrow { "$" } else { "MX$" },
+        "CAD" => {
+            if narrow {
+                "$"
+            } else {
+                "CA$"
+            }
+        }
+        "AUD" => {
+            if narrow {
+                "$"
+            } else {
+                "A$"
+            }
+        }
+        "NZD" => {
+            if narrow {
+                "$"
+            } else {
+                "NZ$"
+            }
+        }
+        "HKD" => {
+            if narrow {
+                "$"
+            } else {
+                "HK$"
+            }
+        }
+        "MXN" => {
+            if narrow {
+                "$"
+            } else {
+                "MX$"
+            }
+        }
         "ILS" => "₪",
         "VND" => "₫",
         "PHP" => "₱",
-        "RUB" => if narrow { "₽" } else { "RUB" },
-        "PLN" => if narrow { "zł" } else { "PLN" },
-        "SEK" => if narrow { "kr" } else { "SEK" },
+        "RUB" => {
+            if narrow {
+                "₽"
+            } else {
+                "RUB"
+            }
+        }
+        "PLN" => {
+            if narrow {
+                "zł"
+            } else {
+                "PLN"
+            }
+        }
+        "SEK" => {
+            if narrow {
+                "kr"
+            } else {
+                "SEK"
+            }
+        }
         _ => code,
     };
     s.to_owned()
@@ -381,8 +444,20 @@ impl Decimal {
             "floor" => any && negative,
             "expand" => any,
             "trunc" => false,
-            "halfCeil" => if tie { !negative } else { half_up },
-            "halfFloor" => if tie { negative } else { half_up },
+            "halfCeil" => {
+                if tie {
+                    !negative
+                } else {
+                    half_up
+                }
+            }
+            "halfFloor" => {
+                if tie {
+                    negative
+                } else {
+                    half_up
+                }
+            }
             "halfTrunc" => half_up && !tie,
             "halfEven" => half_up && !(tie && even),
             _ => half_up,
@@ -661,9 +736,10 @@ impl NumberFormat {
                     core.push(("exponentInteger", e.abs().to_string()));
                 }
             }
-            zero = core.iter().filter(|p| p.0 != "exponentInteger").all(|p| {
-                !p.1.bytes().any(|b| (b'1'..=b'9').contains(&b))
-            });
+            zero = core
+                .iter()
+                .filter(|p| p.0 != "exponentInteger")
+                .all(|p| !p.1.bytes().any(|b| (b'1'..=b'9').contains(&b)));
         }
         if !suffix.is_empty() {
             if let Some(s) = suffix.strip_prefix(' ') {
@@ -675,10 +751,36 @@ impl NumberFormat {
         }
         let sign = match self.sign.as_str() {
             "never" => "",
-            "always" => if negative { "-" } else { "+" },
-            "exceptZero" => if zero || n.is_nan() { "" } else if negative { "-" } else { "+" },
-            "negative" => if negative && !zero { "-" } else { "" },
-            _ => if negative { "-" } else { "" },
+            "always" => {
+                if negative {
+                    "-"
+                } else {
+                    "+"
+                }
+            }
+            "exceptZero" => {
+                if zero || n.is_nan() {
+                    ""
+                } else if negative {
+                    "-"
+                } else {
+                    "+"
+                }
+            }
+            "negative" => {
+                if negative && !zero {
+                    "-"
+                } else {
+                    ""
+                }
+            }
+            _ => {
+                if negative {
+                    "-"
+                } else {
+                    ""
+                }
+            }
         };
         let mut out: Vec<Part> = Vec::new();
         let sign_part = (if sign == "+" { "plusSign" } else { "minusSign" }, sign.to_owned());
@@ -805,7 +907,13 @@ fn unit_text(unit: &str, display: &str, one: bool) -> String {
             (_, "kilometer-per-hour") => "km/h".into(),
             (_, "mile-per-hour") => "mph".into(),
             _ => {
-                let p = if p == "second" { "s".into() } else if p == "hour" { "h".into() } else { name(p, true) };
+                let p = if p == "second" {
+                    "s".into()
+                } else if p == "hour" {
+                    "h".into()
+                } else {
+                    name(p, true)
+                };
                 format!("{out}/{p}")
             }
         };
@@ -857,7 +965,14 @@ pub struct DateFormat {
 impl DateFormat {
     /// `date` / `time`: which fields to default to when none are requested.
     /// Unless `any`, fields of only that kind count as a request.
-    pub(crate) fn new(vm: &mut Vm, locales: Value, o: Value, date: bool, time: bool, any: bool) -> JsResult<DateFormat> {
+    pub(crate) fn new(
+        vm: &mut Vm,
+        locales: Value,
+        o: Value,
+        date: bool,
+        time: bool,
+        any: bool,
+    ) -> JsResult<DateFormat> {
         let (tag, locale) = resolve_locale(vm, locales)?;
         if o.is_null() {
             return vm.type_error("Cannot convert undefined or null to object");
@@ -1032,19 +1147,25 @@ impl DateFormat {
             }
             let field: Option<Part> = match c {
                 'y' => Some(("year", year.clone().unwrap_or_default())),
-                'm' => Some(("month", match self.month.as_deref() {
-                    None => String::new(),
-                    Some(m) if !numeric_only => month_name(m),
-                    Some("2-digit") => two(f.month + 1),
-                    Some(_) if doubled('m') && self.day.is_some() => two(f.month + 1),
-                    Some(_) => (f.month + 1).to_string(),
-                })),
-                'd' => Some(("day", match self.day.as_deref() {
-                    None => String::new(),
-                    Some("2-digit") => two(f.day),
-                    Some(_) if numeric_only && doubled('d') && self.month.is_some() => two(f.day),
-                    Some(_) => f.day.to_string(),
-                })),
+                'm' => Some((
+                    "month",
+                    match self.month.as_deref() {
+                        None => String::new(),
+                        Some(m) if !numeric_only => month_name(m),
+                        Some("2-digit") => two(f.month + 1),
+                        Some(_) if doubled('m') && self.day.is_some() => two(f.month + 1),
+                        Some(_) => (f.month + 1).to_string(),
+                    },
+                )),
+                'd' => Some((
+                    "day",
+                    match self.day.as_deref() {
+                        None => String::new(),
+                        Some("2-digit") => two(f.day),
+                        Some(_) if numeric_only && doubled('d') && self.month.is_some() => two(f.day),
+                        Some(_) => f.day.to_string(),
+                    },
+                )),
                 'w' => Some(("weekday", weekday.clone().unwrap_or_default())),
                 _ => None,
             };
@@ -1314,8 +1435,20 @@ fn plural(lang: &str, n: f64, int: &str, frac: &str, ordinal: bool) -> &'static 
     }
     match lang {
         "ja" | "zh" | "ko" => "other",
-        "fr" | "pt" => if i < 2 { "one" } else { "other" },
-        "es" => if n == 1.0 { "one" } else { "other" },
+        "fr" | "pt" => {
+            if i < 2 {
+                "one"
+            } else {
+                "other"
+            }
+        }
+        "es" => {
+            if n == 1.0 {
+                "one"
+            } else {
+                "other"
+            }
+        }
         "ru" => match (i % 10, i % 100) {
             _ if !whole => "other",
             (1, x) if x != 11 => "one",
@@ -1328,7 +1461,13 @@ fn plural(lang: &str, n: f64, int: &str, frac: &str, ordinal: bool) -> &'static 
             (2..=4, x) if !(12..=14).contains(&x) => "few",
             _ => "many",
         },
-        _ => if i == 1 && whole { "one" } else { "other" },
+        _ => {
+            if i == 1 && whole {
+                "one"
+            } else {
+                "other"
+            }
+        }
     }
 }
 
@@ -1345,13 +1484,7 @@ pub enum Service {
     Segmenter { tag: String, granularity: String },
 }
 
-fn install(
-    vm: &mut Vm,
-    intl: ObjId,
-    name: &str,
-    make: NativeFn,
-    methods: &[(&str, u8, NativeFn)],
-) -> ObjId {
+fn install(vm: &mut Vm, intl: ObjId, name: &str, make: NativeFn, methods: &[(&str, u8, NativeFn)]) -> ObjId {
     let p = vm.new_object();
     let c = vm.native_fn(name, 0, make, true);
     vm.heap.define(c, names::PROTOTYPE.into(), Value::object(p), 0);
@@ -1503,10 +1636,13 @@ pub(super) fn init(vm: &mut Vm) {
                     ("locale", Some(vm.str(&f.tag))),
                     ("numberingSystem", Some(vm.str("latn"))),
                     ("style", Some(vm.str(style))),
-                    ("currency", match &f.style {
-                        Style::Currency { code, .. } => Some(vm.str(code)),
-                        _ => None,
-                    }),
+                    (
+                        "currency",
+                        match &f.style {
+                            Style::Currency { code, .. } => Some(vm.str(code)),
+                            _ => None,
+                        },
+                    ),
                     ("minimumIntegerDigits", Some(Value::index(f.min_int))),
                     ("minimumFractionDigits", Some(Value::index(f.fraction.0))),
                     ("maximumFractionDigits", Some(Value::index(f.fraction.1))),
@@ -1642,20 +1778,23 @@ pub(super) fn init(vm: &mut Vm) {
             let f = NumberFormat::new(vm, a.get(vm, 0), a.get(vm, 1))?;
             new_service(vm, a, Service::Plural(f, ordinal.as_deref() == Some("ordinal")))
         },
-        &[("select", 1, |vm, a| {
-            let s = service(vm, a)?;
-            let v = a.get(vm, 0);
-            let n = vm.to_num(v)?;
-            let Service::Plural(f, ordinal) = &*s else { return Ok(Value::UNDEFINED) };
-            if !n.is_finite() {
-                return Ok(vm.str("other"));
-            }
-            let mut d = Decimal::new(n.abs());
-            f.round(&mut d, n < 0.0);
-            let (int, frac) = f.digits(&d);
-            let lang = LOCALES[f.locale].tag.split('-').next().unwrap_or("en");
-            Ok(vm.str(plural(lang, n.abs(), &int, &frac, *ordinal)))
-        }), ("resolvedOptions", 0, plain_options)],
+        &[
+            ("select", 1, |vm, a| {
+                let s = service(vm, a)?;
+                let v = a.get(vm, 0);
+                let n = vm.to_num(v)?;
+                let Service::Plural(f, ordinal) = &*s else { return Ok(Value::UNDEFINED) };
+                if !n.is_finite() {
+                    return Ok(vm.str("other"));
+                }
+                let mut d = Decimal::new(n.abs());
+                f.round(&mut d, n < 0.0);
+                let (int, frac) = f.digits(&d);
+                let lang = LOCALES[f.locale].tag.split('-').next().unwrap_or("en");
+                Ok(vm.str(plural(lang, n.abs(), &int, &frac, *ordinal)))
+            }),
+            ("resolvedOptions", 0, plain_options),
+        ],
     );
 
     install(
@@ -1766,10 +1905,22 @@ fn relative_format(vm: &mut Vm, a: Args) -> JsResult<Value> {
             "second" => "sec.",
             "minute" => "min.",
             "hour" => "hr.",
-            "day" => if one { "day" } else { "days" },
+            "day" => {
+                if one {
+                    "day"
+                } else {
+                    "days"
+                }
+            }
             "week" => "wk.",
             "month" => "mo.",
-            "quarter" => if one { "qtr." } else { "qtrs." },
+            "quarter" => {
+                if one {
+                    "qtr."
+                } else {
+                    "qtrs."
+                }
+            }
             _ => "yr.",
         };
         short.to_owned()

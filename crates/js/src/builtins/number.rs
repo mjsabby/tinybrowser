@@ -222,11 +222,19 @@ fn unwrap(vm: &Vm, v: Value) -> Value {
 
 fn this_number(vm: &mut Vm, a: Args) -> JsResult<f64> {
     let v = unwrap(vm, a.this(vm));
-    if v.is_number() { Ok(v.as_num()) } else { vm.type_error("Number.prototype method requires that 'this' be a Number") }
+    if v.is_number() {
+        Ok(v.as_num())
+    } else {
+        vm.type_error("Number.prototype method requires that 'this' be a Number")
+    }
 }
 fn this_bool(vm: &mut Vm, a: Args) -> JsResult<bool> {
     let v = unwrap(vm, a.this(vm));
-    if v.is_bool() { Ok(v.is_true()) } else { vm.type_error("Boolean.prototype method requires that 'this' be a Boolean") }
+    if v.is_bool() {
+        Ok(v.is_true())
+    } else {
+        vm.type_error("Boolean.prototype method requires that 'this' be a Boolean")
+    }
 }
 fn this_bigint(vm: &mut Vm, a: Args) -> JsResult<BigId> {
     match unwrap(vm, a.this(vm)).as_bigint() {

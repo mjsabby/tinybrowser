@@ -161,9 +161,7 @@ fn shr_mag(a: &[u32], n: usize) -> Vec<u32> {
     }
     let a = &a[limbs..];
     let mut out: Vec<u32> = (0..a.len())
-        .map(|i| {
-            if bits == 0 { a[i] } else { a[i] >> bits | a.get(i + 1).map_or(0, |&h| h << (32 - bits)) }
-        })
+        .map(|i| if bits == 0 { a[i] } else { a[i] >> bits | a.get(i + 1).map_or(0, |&h| h << (32 - bits)) })
         .collect();
     trim(&mut out);
     out

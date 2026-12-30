@@ -3,6 +3,17 @@
 version = 4
 
 [[package]]
+name = "tb-gfx"
+version = "0.1.0"
+dependencies = [
+ "tb-image",
+]
+
+[[package]]
+name = "tb-image"
+version = "0.1.0"
+
+[[package]]
 name = "tb-js"
 version = "0.1.0"
 dependencies = [

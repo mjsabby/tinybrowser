@@ -180,8 +180,18 @@ pub enum ElemType {
 
 impl ElemType {
     pub const ALL: [ElemType; 12] = [
-        ElemType::I8, ElemType::U8, ElemType::U8Clamped, ElemType::I16, ElemType::U16, ElemType::I32,
-        ElemType::U32, ElemType::F16, ElemType::F32, ElemType::F64, ElemType::I64, ElemType::U64,
+        ElemType::I8,
+        ElemType::U8,
+        ElemType::U8Clamped,
+        ElemType::I16,
+        ElemType::U16,
+        ElemType::I32,
+        ElemType::U32,
+        ElemType::F16,
+        ElemType::F32,
+        ElemType::F64,
+        ElemType::I64,
+        ElemType::U64,
     ];
     #[inline]
     pub fn size(self) -> usize {
@@ -237,15 +247,41 @@ pub enum IterKind {
 
 /// State of the built-in iterator objects.
 pub enum IterState {
-    Array { target: Value, index: u32, kind: IterKind },
-    Map { target: ObjId, cursor: Cursor, kind: IterKind, done: bool },
-    Set { target: ObjId, cursor: Cursor, kind: IterKind, done: bool },
-    String { string: StrId, pos: u32 },
-    RegExpMatches { regexp: Value, string: StrId, global: bool, unicode: bool, done: bool },
+    Array {
+        target: Value,
+        index: u32,
+        kind: IterKind,
+    },
+    Map {
+        target: ObjId,
+        cursor: Cursor,
+        kind: IterKind,
+        done: bool,
+    },
+    Set {
+        target: ObjId,
+        cursor: Cursor,
+        kind: IterKind,
+        done: bool,
+    },
+    String {
+        string: StrId,
+        pos: u32,
+    },
+    RegExpMatches {
+        regexp: Value,
+        string: StrId,
+        global: bool,
+        unicode: bool,
+        done: bool,
+    },
     /// `Iterator.prototype.map` and friends.
     Helper(Helper),
     /// `Iterator.from` around a foreign iterator.
-    Wrap { iter: Value, next: Value },
+    Wrap {
+        iter: Value,
+        next: Value,
+    },
     Exhausted,
 }
 
@@ -326,7 +362,10 @@ pub enum Kind {
     Iter(Box<IterState>),
     Namespace(Box<Namespace>),
     /// Getter/setter pair stored in the slot of an accessor property. Internal.
-    Accessor { get: Value, set: Value },
+    Accessor {
+        get: Value,
+        set: Value,
+    },
     Host(HostRef),
     /// `Intl.NumberFormat` and the like.
     Intl(Rc<crate::builtins::IntlService>),

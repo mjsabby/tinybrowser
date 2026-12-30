@@ -153,7 +153,13 @@ impl Compiler<'_> {
         Ok(())
     }
 
-    fn default_ctor(&mut self, name: Name, derived: bool, has_fields: bool, span: (u32, u32)) -> CResult<Rc<FuncProto>> {
+    fn default_ctor(
+        &mut self,
+        name: Name,
+        derived: bool,
+        has_fields: bool,
+        span: (u32, u32),
+    ) -> CResult<Rc<FuncProto>> {
         let mut st = FnState::new(if derived { FuncKind::Derived } else { FuncKind::Base });
         st.pos = span.0;
         self.fns.push(st);

@@ -231,11 +231,8 @@ fn table(vm: &mut Vm, a: Args) -> JsResult<Value> {
     };
     let mut out = vec![rule("┌", "┬", "┐")];
     for (i, l) in lines.iter().enumerate() {
-        let cells: Vec<String> = l
-            .iter()
-            .zip(&widths)
-            .map(|(c, w)| format!(" {c}{}", " ".repeat(w - 1 - c.chars().count())))
-            .collect();
+        let cells: Vec<String> =
+            l.iter().zip(&widths).map(|(c, w)| format!(" {c}{}", " ".repeat(w - 1 - c.chars().count()))).collect();
         out.push(format!("│{}│", cells.join("│")));
         if i == 0 {
             out.push(rule("├", "┼", "┤"));

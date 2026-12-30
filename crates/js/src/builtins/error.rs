@@ -80,7 +80,7 @@ fn construct(vm: &mut Vm, a: Args, ty: ErrorType) -> JsResult<Value> {
     // Subclasses are usually known by their class name in traces.
     let name = match a.new_target().as_object() {
         Some(nt) => match vm.heap.get_own(nt, names::NAME.into()).and_then(|p| p.value.as_string()) {
-            Some(n) if vm.heap[n].len() > 0 => vm.heap.str_to_rust(n),
+            Some(n) if !vm.heap[n].is_empty() => vm.heap.str_to_rust(n),
             _ => ty.name().to_owned(),
         },
         None => ty.name().to_owned(),
