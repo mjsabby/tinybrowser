@@ -20,22 +20,23 @@ fn other(s: &str) -> io::Error {
     io::Error::other(s.to_string())
 }
 
-/// Loads something and reports it.
-pub fn run(open: &mut Connections, mut request: Request, mut reply: Reply) {
+/// Loads something and reports it. Returns what has to be loaded in another way.
+pub fn run(open: &mut Connections, mut request: Request, mut reply: Reply) -> Option<(Request, Reply)> {
     for _ in 0..=MAX_REDIRECTS {
         match exchange(open, &request, &mut reply) {
-            Err(e) => return reply.fail(e.to_string()),
-            Ok(None) => return reply.end(),
+            Err(e) => {
+                reply.fail(e.to_string());
+                return None;
+            }
+            Ok(None) => {
+                reply.end();
+                return None;
+            }
             Ok(Some((status, to))) => {
-                let Some(mut url) = request.url.join(&to) else { return reply.fail("The new URL is not valid") };
-                if url.fragment().is_none()
-                    && let Some(f) = request.url.fragment()
-                {
-                    url.set("hash", f);
-                }
-                if url.scheme() != "http" {
-                    return reply.fail(format!("The server refers to {url}, which cannot be loaded"));
-                }
+                let Some(url) = redirect(&request.url, &to) else {
+                    reply.fail("The new URL is not valid");
+                    return None;
+                };
                 if status == 303 && request.method != "HEAD" || matches!(status, 301 | 302) && request.method == "POST"
                 {
                     request.method = "GET".into();
@@ -43,10 +44,31 @@ pub fn run(open: &mut Connections, mut request: Request, mut reply: Reply) {
                     request.headers.retain(|h| !h.0.to_ascii_lowercase().starts_with("content-"));
                 }
                 request.url = url;
+                match request.url.scheme() {
+                    "http" => {}
+                    "https" => return Some((request, reply)),
+                    // Nothing else, or a server could make a page read files.
+                    _ => {
+                        reply.fail(format!("The server refers to {}, which is not allowed", request.url));
+                        return None;
+                    }
+                }
             }
         }
     }
     reply.fail("There are too many redirections");
+    None
+}
+
+/// Where an answer refers to. The part after `#` stays.
+pub fn redirect(from: &Url, to: &str) -> Option<Url> {
+    let mut url = from.join(to)?;
+    if url.fragment().is_none()
+        && let Some(f) = from.fragment()
+    {
+        url.set("hash", f);
+    }
+    Some(url)
 }
 
 fn connect(url: &Url) -> io::Result<TcpStream> {
@@ -106,12 +128,12 @@ fn read_line(s: &mut impl BufRead, left: &mut usize) -> io::Result<String> {
 }
 
 /// Reads the start of an answer: the status with its reason, and the headers.
-fn read_head(s: &mut impl BufRead) -> io::Result<(u16, String, Vec<(String, String)>)> {
+pub fn read_head(s: &mut impl BufRead) -> io::Result<(u16, String, Vec<(String, String)>)> {
     let mut left = MAX_HEADERS;
     loop {
         let line = read_line(s, &mut left)?;
         let mut parts = line.splitn(3, ' ');
-        let ok = parts.next().is_some_and(|v| v.starts_with("HTTP/1."));
+        let ok = parts.next().is_some_and(|v| v.starts_with("HTTP/"));
         let status: Option<u16> = parts.next().and_then(|s| s.parse().ok());
         let Some(status) = status.filter(|_| ok) else { return Err(other("The answer is not HTTP")) };
         let reason = parts.next().unwrap_or("").to_string();

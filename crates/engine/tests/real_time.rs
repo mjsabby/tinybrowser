@@ -2,7 +2,7 @@
 //! pass by hand.
 
 use std::time::{Duration, Instant};
-use tinybrowser::{Button, Config, Modifiers, PointerEvent, PointerKind, PointerPhase, View, Wait};
+use tinybrowser::{Button, Config, Event, Modifiers, PointerEvent, PointerKind, PointerPhase, View, Wait};
 
 fn show(body: &str) -> View {
     let mut view = View::new(Config { width: 300, height: 300, scrollbars: false, ..Config::default() });
@@ -61,6 +61,33 @@ fn caret() {
     // It blinks once or twice, and nothing else is drawn.
     let pictures = run(&mut view, 1100);
     assert!((1..=4).contains(&pictures), "{pictures}");
+}
+
+#[test]
+fn promises() {
+    let mut view = show("<p id=p>a</p>");
+    let mut wait = |code: &str| view.eval_wait(code, Duration::from_millis(300)).map(|v| v.to_json());
+    assert_eq!(wait("1 + 1"), Ok("2".into()));
+    assert_eq!(wait("new Promise((r) => setTimeout(r, 20, [1, 'a']))"), Ok("[1,\"a\"]".into()));
+    assert_eq!(wait("new Promise((r) => requestAnimationFrame(() => r(3)))"), Ok("3".into()));
+    assert_eq!(
+        wait("(async () => { await null; throw new RangeError('no') })()").unwrap_err().lines().next(),
+        Some("RangeError: no")
+    );
+    assert!(wait("new Promise(() => {})").unwrap_err().contains("outcome"));
+    assert!(wait("missing()").unwrap_err().contains("missing is not defined"));
+    // Only failures that nobody has asked for are told as such.
+    assert_eq!(view.take_events().iter().filter(|e| matches!(e, Event::Console { .. })).count(), 0);
+}
+
+#[test]
+fn settling_with_endless_movement() {
+    let mut view = show(
+        "<style>@keyframes a { to { transform: rotate(360deg) } } p { animation: a 1s linear infinite }</style><p>a</p>",
+    );
+    let start = Instant::now();
+    assert!(view.settle(Duration::from_secs(20)));
+    assert!(start.elapsed() < Duration::from_secs(5));
 }
 
 #[test]

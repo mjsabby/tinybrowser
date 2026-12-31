@@ -10,6 +10,7 @@ use std::ffi::{c_char, c_void};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 type Function = unsafe extern "C" fn(*mut c_void, *const tb_value, *mut *const c_char) -> *mut tb_value;
 type Later = unsafe extern "C" fn(*mut c_void, *const tb_value, *mut tb_answer);
@@ -41,10 +42,30 @@ pub unsafe extern "C" fn tb_view_eval(
     error: *mut *mut c_char,
 ) -> *mut tb_value {
     // SAFETY: As described in the header.
-    let r = unsafe {
+    unsafe {
         let source = sized(source, length);
-        with(view, Err("The view is not available".into()), |v| v.eval(&source))
-    };
+        give_result(with(view, Err("The view is not available".into()), |v| v.eval(&source)), error)
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tb_view_eval_wait(
+    view: *mut tb_view,
+    source: *const c_char,
+    length: usize,
+    milliseconds: f64,
+    error: *mut *mut c_char,
+) -> *mut tb_value {
+    let limit = Duration::try_from_secs_f64(milliseconds / 1000.0).unwrap_or_default();
+    // SAFETY: As described in the header.
+    unsafe {
+        let source = sized(source, length);
+        give_result(with(view, Err("The view is not available".into()), |v| v.eval_wait(&source, limit)), error)
+    }
+}
+
+/// Hands over the result of a script. The place for the error has to be valid or null.
+unsafe fn give_result(r: Result<Value, String>, error: *mut *mut c_char) -> *mut tb_value {
     let (value, why) = match r {
         Ok(v) => (give_value(v), null_mut()),
         Err(e) => (null_mut(), if error.is_null() { null_mut() } else { give(e) }),

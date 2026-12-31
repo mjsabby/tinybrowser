@@ -1,7 +1,7 @@
 //! Views, what the user does with them, and what they tell.
 
 use crate::guard;
-use crate::loader::{Load, Own, User};
+use crate::loader::{Load, Own, User, secure};
 use crate::text::{give, items, sized, terminated, text};
 use crate::value::tb_value;
 use engine::{Button, Color, Config, Event, File, IRect, Key, Modifiers, Network, PointerEvent, PointerKind};
@@ -162,7 +162,7 @@ pub unsafe extern "C" fn tb_config_init(config: *mut tb_config) {
 /// The pointers in the settings are valid.
 unsafe fn settings(c: &tb_config) -> Config {
     let d = Config::default();
-    let rest = if c.read_files { Network::with_files() } else { Network::default() };
+    let rest = secure(if c.read_files { Network::with_files() } else { Network::default() });
     let user = User(c.user);
     let wake = c.wake.map(|f| -> Arc<dyn Fn() + Send + Sync> {
         Arc::new(move || {

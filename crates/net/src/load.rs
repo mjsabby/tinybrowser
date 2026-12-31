@@ -148,7 +148,7 @@ pub struct Network {
 }
 
 #[derive(Default)]
-struct Queue {
+pub(crate) struct Queue {
     waiting: VecDeque<(Request, Reply)>,
     threads: usize,
 }
@@ -160,6 +160,16 @@ impl Network {
     /// Loads files from anywhere.
     pub fn with_files() -> Network {
         Network { files: Some(Vec::new()), ..Network::default() }
+    }
+
+    /// Sets [`Network::provider`].
+    pub fn provide(self, f: impl Fn(&Url) -> Option<Content> + Send + Sync + 'static) -> Network {
+        Network { provider: Some(Arc::new(f)), ..self }
+    }
+
+    /// Sets [`Network::fallback`].
+    pub fn or(self, loader: impl Loader + 'static) -> Network {
+        Network { fallback: Some(Arc::new(loader)), ..self }
     }
 
     fn read_file(&self, url: &Url) -> Result<Content, String> {
@@ -233,13 +243,18 @@ impl Loader for Network {
                 Err(e) => reply.fail(e),
             },
             "http" => {
-                let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
-                q.waiting.push_back((request, reply));
-                if q.threads < MAX_THREADS {
-                    q.threads += 1;
-                    let queue = self.queue.clone();
-                    std::thread::spawn(move || work(&queue));
-                }
+                let fallback = self.fallback.clone();
+                add(&self.queue, MAX_THREADS, request, reply, move || {
+                    let (mut open, fallback) = (http::Connections::default(), fallback.clone());
+                    move |request, reply| {
+                        // The server can refer to something that has to be loaded in another way.
+                        let Some((request, reply)) = http::run(&mut open, request, reply) else { return };
+                        match &fallback {
+                            Some(f) => f.load(request, reply),
+                            None => reply.fail(format!("The server refers to {}, which cannot be loaded", request.url)),
+                        }
+                    }
+                });
             }
             s => match &self.fallback {
                 Some(f) => f.load(request, reply),
@@ -252,9 +267,25 @@ impl Loader for Network {
     }
 }
 
+/// Lets a thread load something. `start` makes what each new one works with.
+pub(crate) fn add<W: FnMut(Request, Reply)>(
+    queue: &Arc<Mutex<Queue>>,
+    max_threads: usize,
+    request: Request,
+    reply: Reply,
+    start: impl Fn() -> W + Send + 'static,
+) {
+    let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
+    q.waiting.push_back((request, reply));
+    if q.threads < max_threads {
+        q.threads += 1;
+        let queue = queue.clone();
+        std::thread::spawn(move || work(&queue, start()));
+    }
+}
+
 /// Loads one resource after another until there are no more.
-fn work(queue: &Mutex<Queue>) {
-    let mut open = http::Connections::default();
+fn work(queue: &Mutex<Queue>, mut load: impl FnMut(Request, Reply)) {
     loop {
         let next = {
             let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
@@ -266,7 +297,7 @@ fn work(queue: &Mutex<Queue>) {
         };
         let Some((request, reply)) = next else { return };
         if !reply.is_cancelled() {
-            http::run(&mut open, request, reply);
+            load(request, reply);
         }
     }
 }

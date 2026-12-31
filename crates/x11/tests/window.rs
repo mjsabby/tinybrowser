@@ -116,7 +116,8 @@ fn mouse_and_keys() {
     tool(&mut w, "mousemove 50 75 click 1");
     // Without a window manager, somebody has to give the focus.
     tool(&mut w, &format!("windowfocus {id}"));
-    tool(&mut w, "type aB1ä€");
+    // Some of these are not on the keyboard, so that it is changed for a moment.
+    tool(&mut w, "type --delay 100 aB1ä€");
     assert_eq!(text(&mut w, "i.value"), "aB1ä€");
     tool(&mut w, "key Left BackSpace Home shift+End");
     assert_eq!(text(&mut w, "i.value + i.selectionStart + i.selectionEnd"), "aB1€04");

@@ -158,6 +158,7 @@ public class EngineTest {
         }).start();
         check(true, failure(e, "for (;;);").contains("interrupted"));
         check(3.0, e.eval("1 + 2"));
+        check(7.0, e.eval("new Promise((r) => setTimeout(r, 5, 7))", 1000));
 
         boolean[] refused = {false};
         Thread other = new Thread(() -> {

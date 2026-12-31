@@ -31,7 +31,7 @@ pub use heap::{Heap, Marker};
 pub use object::{Args, ElemType, HostRef, Kind, NativeFn};
 pub use shape::attr;
 pub use value::{JsResult, NameKey, ObjId, PropKey, StrId, SymId, Throw, Value};
-pub use vm::{ErrorType, Hint, Host, HostClass, ImportRequest, LogLevel, ModuleId, NoHost, Root, Vm};
+pub use vm::{ErrorType, Hint, Host, HostClass, ImportRequest, LogLevel, ModuleId, NoHost, PromiseState, Root, Vm};
 
 /// Whether a regular expression is found in a text, or `None` if it is not valid.
 pub fn regex_test(pattern: &str, flags: &str, text: &str) -> Option<bool> {

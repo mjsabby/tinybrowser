@@ -1,5 +1,6 @@
 //! A window with a view in it.
 
+use crate::files;
 use crate::keys::{self, Keyboard};
 use crate::wire::{Connection, Message, Visual, i16_at, u16_at, u32_at, words};
 use std::collections::HashMap;
@@ -7,7 +8,7 @@ use std::io::{Error, ErrorKind, Result};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tinybrowser::{
-    Button, Config, Event, IRect, Key, Modifiers, PointerEvent, PointerKind, PointerPhase, View, Wait,
+    Button, Config, Event, IRect, Key, Modifiers, PointerEvent, PointerKind, PointerPhase, Shortcut, View, Wait,
     swap_red_and_blue,
 };
 
@@ -29,6 +30,8 @@ pub struct Options {
     pub parent: Option<u32>,
     /// The display such as `:0`. Without one, it is that of the environment.
     pub display: Option<String>,
+    /// Whether keys do what they do in browsers, such as F5 for loading the page again.
+    pub shortcuts: bool,
     /// Everything else. The size, the scale and the function that wakes the view are set by the
     /// window.
     pub config: Config,
@@ -43,6 +46,7 @@ impl Default for Options {
             scale: None,
             parent: None,
             display: None,
+            shortcuts: false,
             config: Config::default(),
         }
     }
@@ -94,7 +98,12 @@ pub struct Window {
     keyboard: Keyboard,
     /// The kind of the event that tells of another keyboard.
     keyboard_event: u8,
+    /// Pixels of the screen for each CSS pixel, without and with what the user has made larger.
+    base_scale: f32,
     scale: f32,
+    zoom: f32,
+    shortcuts: bool,
+    is_fullscreen: bool,
     /// The size in pixels of the screen, and the picture with that size.
     size: (u32, u32),
     pixels: Vec<u32>,
@@ -190,7 +199,11 @@ impl Window {
             is_swapped: visual.red == 0xff_0000,
             keyboard,
             keyboard_event,
+            base_scale: scale,
             scale,
+            zoom: 1.0,
+            shortcuts: options.shortcuts,
+            is_fullscreen: false,
             size,
             pixels: vec![0; (size.0 * size.1) as usize],
             down: Vec::new(),
@@ -226,6 +239,7 @@ impl Window {
 
     /// Asks the window manager to use the whole screen, or not any more.
     pub fn set_fullscreen(&mut self, on: bool) {
+        self.is_fullscreen = on;
         let mut event = vec![33, 32, 0, 0];
         let what = self.atoms._NET_WM_STATE_FULLSCREEN;
         event.extend(words(&[self.id, self.atoms._NET_WM_STATE, on as u32, what, 0, 1, 0]));
@@ -365,8 +379,13 @@ impl Window {
             },
             Event::Fullscreen(on) => self.set_fullscreen(on),
             Event::Close => self.close(),
-            // Nothing has been chosen, so that the page can go on.
-            Event::ChooseFiles { .. } => self.view.choose_files(Vec::new()),
+            Event::ChooseFiles { multiple, accept } => {
+                let sender = self.c.sender();
+                std::thread::spawn(move || {
+                    // Without a program that asks, nothing has been chosen, so that the page can go on.
+                    drop(sender.send(Message::Chosen(files::ask(multiple, &accept).unwrap_or_default())));
+                });
+            }
             _ => {}
         }
     }
@@ -443,6 +462,7 @@ impl Window {
                 Message::Event(e) if is_move => moved = Some(e),
                 Message::Event(e) => self.event(&e),
                 Message::Closed => self.is_open = false,
+                Message::Chosen(paths) => self.view.choose_files(files::read(&paths)),
                 Message::Wake | Message::Reply(_) | Message::Error(_) => {}
             }
             match self.c.next(Duration::ZERO) {
@@ -554,9 +574,30 @@ impl Window {
             "Meta" => modifiers.meta = down,
             _ => {}
         }
-        self.view.key(&Key { key: m.key, code: keys::code(code).into(), down, repeat, modifiers });
+        let key = Key { key: m.key, code: keys::code(code).into(), down, repeat, modifiers };
+        let is_used = self.view.key(&key);
+        if !is_used
+            && self.shortcuts
+            && let Some(s) = Shortcut::of(&key)
+        {
+            return self.shortcut(s);
+        }
         if down && !m.text.is_empty() {
             self.view.text(&m.text);
+        }
+    }
+
+    fn shortcut(&mut self, s: Shortcut) {
+        match s {
+            Shortcut::Back => drop(self.view.go(-1)),
+            Shortcut::Forward => drop(self.view.go(1)),
+            Shortcut::Reload => self.view.reload(),
+            Shortcut::Fullscreen => self.set_fullscreen(!self.is_fullscreen),
+            Shortcut::ZoomIn | Shortcut::ZoomOut | Shortcut::ZoomReset => {
+                self.zoom = s.zoom(self.zoom);
+                self.scale = self.base_scale * self.zoom;
+                self.view.resize(self.size.0, self.size.1, self.scale);
+            }
         }
     }
 

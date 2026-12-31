@@ -23,6 +23,7 @@ use crate::shape::attr;
 use crate::syntax::SyntaxError;
 use crate::value::*;
 use promise::Job;
+pub use promise::PromiseState;
 use std::any::Any;
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};

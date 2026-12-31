@@ -1,0 +1,5 @@
+# The only places where `unsafe` may be written: boundaries to other languages and systems.
+# Checked by `cargo test -p tb-shell --test unsafe_policy`.
+crates/ffi/src/
+crates/jni/src/java.rs
+crates/jni/src/lib.rs

@@ -385,7 +385,15 @@ public final class Engine implements AutoCloseable {
 
     /** Runs a script and returns the value of its last expression. */
     public Object eval(String source) throws ScriptException {
-        List<?> r = (List<?>) ask("eval", source);
+        return eval(source, 0);
+    }
+
+    /**
+     * The same, but if the value is a promise, the page goes on until that has an outcome or time
+     * is up. Not for a thread that also has to draw.
+     */
+    public Object eval(String source, double milliseconds) throws ScriptException {
+        List<?> r = (List<?>) ask("eval", source, milliseconds);
         if (!(Boolean) r.get(0)) throw new ScriptException((String) r.get(1));
         return r.get(1);
     }

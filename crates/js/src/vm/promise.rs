@@ -149,6 +149,7 @@ impl Vm {
     pub fn ignore_rejection(&mut self, p: ObjId) {
         if let Some(d) = self.promise_data(p) {
             d.handled = true;
+            self.rejections.retain(|r| *r != p);
         }
     }
     pub fn reject_promise(&mut self, p: ObjId, reason: Value) {

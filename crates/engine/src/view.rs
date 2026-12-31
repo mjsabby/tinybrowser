@@ -11,9 +11,9 @@ use crate::value::Value;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tb_gfx::IRect;
-use tb_js::Vm;
+use tb_js::{JsResult, PromiseState, Throw, Vm};
 use tb_net::{Request, Url, mime};
 
 pub use crate::js::hosting::Answer;
@@ -44,6 +44,10 @@ pub struct View {
     at: usize,
     events: VecDeque<Event>,
     bound: hosting::Bound,
+    /// How many pages there have been.
+    opened: u64,
+    /// The latest picture that nobody has asked for.
+    last_frame: Option<Instant>,
 }
 
 impl View {
@@ -72,7 +76,8 @@ impl View {
         let bound = hosting::Bound::default();
         let url = Url::parse("about:blank").expect("is a valid address");
         let vm = make_vm(&shared, url, &bound);
-        let mut view = View { vm, shared, visits: Vec::new(), at: 0, events: VecDeque::new(), bound };
+        let mut view =
+            View { vm, shared, visits: Vec::new(), at: 0, events: VecDeque::new(), bound, opened: 0, last_frame: None };
         load::open(&mut view.vm, "");
         view
     }
@@ -120,6 +125,7 @@ impl View {
             (d.viewport, d.scale, d.dark, d.reduced_motion, d.safe_area, d.screen, d.mouse) = size;
         });
         let old = std::mem::replace(&mut self.vm, fresh);
+        self.opened += 1;
         drop(old);
         self.events.push_back(Event::Started { url: url.to_string() });
         let visit = Visit { url: url.to_string(), scroll: (0.0, 0.0) };
@@ -232,43 +238,59 @@ impl View {
     }
 
     /// Runs until the page has been loaded, everything that it has asked for has arrived, and
-    /// nothing is left to be done, or time is up. Timers that are far away do not count.
-    /// Returns whether it is complete.
+    /// nothing is left to be done, or time is up. Timers that are far away do not count, and
+    /// movements only for two seconds. Returns whether it is complete.
     pub fn settle(&mut self, limit: Duration) -> bool {
-        let start = std::time::Instant::now();
+        const MOVING: Duration = Duration::from_secs(2);
+        let start = Instant::now();
+        let mut complete = None;
         loop {
             let wait = self.run();
             let p = self.page();
             let is_waiting = p.res.decoding > 0 || !p.res.jobs.is_empty() || p.js.calls.is_open();
             let done = p.load.is_complete() && !is_waiting;
-            let left = limit.saturating_sub(start.elapsed());
-            match wait {
-                Wait::Idle if done => return true,
-                _ if left.is_zero() => return done,
-                Wait::Frame => {
-                    self.frame();
-                }
-                Wait::Until(d) if done && d > Duration::from_millis(50) => return true,
-                Wait::Until(d) => self.wait(d.min(left)),
-                Wait::Idle => self.wait(left),
+            if !done {
+                complete = None;
             }
+            let left = limit.saturating_sub(start.elapsed());
+            let is_quiet = match wait {
+                Wait::Idle => true,
+                Wait::Until(d) => d > Duration::from_millis(50),
+                Wait::Frame => false,
+            };
+            if left.is_zero() || done && (is_quiet || complete.get_or_insert_with(Instant::now).elapsed() > MOVING) {
+                return done;
+            }
+            self.step(wait, left);
         }
     }
 
     /// Runs the page for a while, with what moves on it.
     pub fn run_for(&mut self, time: Duration) {
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         loop {
             let left = time.saturating_sub(start.elapsed());
             if left.is_zero() {
                 return;
             }
-            match self.run() {
-                Wait::Idle => self.wait(left),
-                Wait::Until(d) => self.wait(d.min(left)),
-                Wait::Frame => {
-                    self.frame();
+            let wait = self.run();
+            self.step(wait, left);
+        }
+    }
+
+    /// Does what [`View::run`] has told to do next.
+    fn step(&mut self, wait: Wait, limit: Duration) {
+        match wait {
+            Wait::Idle => self.wait(limit),
+            Wait::Until(d) => self.wait(d.min(limit)),
+            Wait::Frame => {
+                // Nobody looks at the pictures, but more of them would only cost time.
+                const PAUSE: Duration = Duration::from_millis(4);
+                if let Some(t) = self.last_frame {
+                    std::thread::sleep(PAUSE.saturating_sub(t.elapsed()).min(limit));
                 }
+                self.last_frame = Some(Instant::now());
+                self.frame();
             }
         }
     }
@@ -416,6 +438,10 @@ impl View {
     /// for.
     pub fn eval(&mut self, source: &str) -> Result<Value, String> {
         let r = self.vm.eval("eval", source);
+        self.outcome(r)
+    }
+
+    fn outcome(&mut self, r: JsResult<tb_js::Value>) -> Result<Value, String> {
         let out = match r {
             Ok(v) => {
                 let slot = self.vm.protect(v);
@@ -427,6 +453,41 @@ impl View {
         };
         checkpoint(&mut self.vm);
         out
+    }
+
+    /// Runs a script like [`View::eval`]. If its value is a promise, the page goes on until that
+    /// has an outcome, which is what is returned, or time is up. For applications without a loop
+    /// of their own.
+    pub fn eval_wait(&mut self, source: &str, limit: Duration) -> Result<Value, String> {
+        let start = Instant::now();
+        let promise = match self.vm.eval("eval", source) {
+            Ok(v) if self.vm.promise_state(v).is_some() => self.vm.root(v),
+            r => return self.outcome(r),
+        };
+        let opened = self.opened;
+        if let Some(p) = promise.get().as_object() {
+            // The caller gets to know it.
+            self.vm.ignore_rejection(p);
+        }
+        checkpoint(&mut self.vm);
+        loop {
+            match self.vm.promise_state(promise.get()) {
+                Some((PromiseState::Fulfilled, v)) => return self.outcome(Ok(v)),
+                Some((PromiseState::Rejected, v)) => return self.outcome(Err(Throw(v))),
+                _ => {}
+            }
+            let left = limit.saturating_sub(start.elapsed());
+            if left.is_zero() {
+                return Err("The promise does not have an outcome yet".into());
+            }
+            let wait = self.run();
+            if self.opened != opened {
+                return Err("The page has been replaced by another one".into());
+            }
+            if self.vm.promise_state(promise.get()).is_some_and(|s| s.0 == PromiseState::Pending) {
+                self.step(wait, left);
+            }
+        }
     }
 
     /// Gives pages a function `host.name(…)`.

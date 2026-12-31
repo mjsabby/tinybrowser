@@ -17,6 +17,8 @@ pub enum Message {
     Error(Vec<u8>),
     /// A view wants to be run.
     Wake,
+    /// The user has chosen files.
+    Chosen(Vec<std::path::PathBuf>),
     /// The server has gone.
     Closed,
 }

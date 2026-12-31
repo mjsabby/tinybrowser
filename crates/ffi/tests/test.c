@@ -220,6 +220,9 @@ int main(void) {
     tb_value_free(v);
     CHECK(gives(view, "try { host.sum(1) } catch (e) { e.message }", "This needs a Float64Array"));
     CHECK(gives(view, "throw new TypeError('no')", "TypeError: no\n    at eval:1:7"));
+    v = tb_view_eval_wait(view, "new Promise((r) => setTimeout(r, 5, 7))", TB_TERMINATED, 1000, NULL);
+    CHECK(tb_value_as_number(v) == 7);
+    tb_value_free(v);
     char *error = NULL;
     CHECK(tb_view_eval(view, "null.x", TB_TERMINATED, &error) == NULL && error != NULL);
     tb_text_free(error);

@@ -161,6 +161,52 @@ impl Key {
     }
 }
 
+/// What browsers do with some keys. Views do not do this themselves, but a window can, with
+/// keys that the page has not used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shortcut {
+    Back,
+    Forward,
+    Reload,
+    Fullscreen,
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
+}
+
+impl Shortcut {
+    pub fn of(k: &Key) -> Option<Shortcut> {
+        let m = k.modifiers;
+        let only = |control: bool, alt: bool| m.control == control && m.alt == alt && !m.meta;
+        Some(match &k.key[..] {
+            _ if !k.down => return None,
+            "BrowserBack" => Shortcut::Back,
+            "BrowserForward" => Shortcut::Forward,
+            "BrowserRefresh" => Shortcut::Reload,
+            "ArrowLeft" if only(false, true) => Shortcut::Back,
+            "ArrowRight" if only(false, true) => Shortcut::Forward,
+            "F5" if !m.alt && !m.meta => Shortcut::Reload,
+            "r" | "R" if only(true, false) => Shortcut::Reload,
+            "F11" if only(false, false) => Shortcut::Fullscreen,
+            "+" | "=" if only(true, false) => Shortcut::ZoomIn,
+            "-" if only(true, false) => Shortcut::ZoomOut,
+            "0" if only(true, false) => Shortcut::ZoomReset,
+            _ => return None,
+        })
+    }
+
+    /// The next size of a page that is shown with `zoom` now.
+    pub fn zoom(self, zoom: f32) -> f32 {
+        const STEPS: [f32; 15] = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 3.0, 4.0];
+        match self {
+            Shortcut::ZoomIn => STEPS.into_iter().find(|s| *s > zoom + 0.01).unwrap_or(zoom),
+            Shortcut::ZoomOut => STEPS.into_iter().rfind(|s| *s < zoom - 0.01).unwrap_or(zoom),
+            Shortcut::ZoomReset => 1.0,
+            _ => zoom,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Input {
     pub autofocus: Option<NodeId>,

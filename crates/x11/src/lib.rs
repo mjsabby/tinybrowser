@@ -11,6 +11,7 @@
 //! # Ok::<(), std::io::Error>(())
 //! ```
 
+mod files;
 mod keys;
 mod keysyms;
 mod window;

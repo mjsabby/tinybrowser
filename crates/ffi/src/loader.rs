@@ -67,6 +67,13 @@ impl Loader for Own {
     }
 }
 
+/// Adds what loads `https:` where the system has something for that.
+pub fn secure(n: Network) -> Network {
+    #[cfg(all(unix, not(any(target_os = "android", target_os = "ios"))))]
+    let n = n.or(engine::Curl::default());
+    n
+}
+
 fn head(r: &mut tb_reply, status: u16, headers: &str, url: Option<&str>) {
     let split = |l: &str| l.split_once(':').map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string()));
     let headers = headers.lines().filter_map(split).collect();

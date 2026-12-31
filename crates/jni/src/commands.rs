@@ -164,7 +164,9 @@ pub fn run(view: &mut View, request: &[Value], functions: impl Functions + 'stat
             return Value::List(view.take_events().into_iter().map(one).collect());
         }
         "eval" => {
-            return match view.eval(r.text(1)) {
+            let limit = Duration::try_from_secs_f64(r.number(2) / 1000.0).unwrap_or_default();
+            let result = if limit.is_zero() { view.eval(r.text(1)) } else { view.eval_wait(r.text(1), limit) };
+            return match result {
                 Ok(v) => Value::List(vec![true.into(), v]),
                 Err(e) => Value::List(vec![false.into(), e.into()]),
             };

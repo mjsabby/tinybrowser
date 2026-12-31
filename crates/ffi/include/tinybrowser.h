@@ -149,7 +149,9 @@ typedef struct tb_config {
     void (*wake)(void *user);
     /* Loads something for the page, on the thread of the view. Answers with tb_reply_...()
      * now or later, on any thread. Returns false to leave it to the engine, which knows
-     * http:, data: and, if allowed, file: addresses. The request is valid during the call. */
+     * http:, data: and, if allowed, file: addresses. For https: it uses WinHTTP on Windows and the
+     * program curl on Linux and macOS, if that is installed; elsewhere, this function has to load
+     * it. The request is valid during the call. */
     bool (*load)(void *user, const tb_request *request, tb_reply *reply);
 } tb_config;
 
@@ -305,6 +307,10 @@ bool tb_view_next_event(tb_view *view, tb_event *event);
 
 /* Runs a script and returns its result, or NULL if it has failed. `error` can be NULL. */
 tb_value *tb_view_eval(tb_view *view, const char *source, size_t length, char **error);
+
+/* The same, but if the result is a promise, the page goes on until that has an outcome or time is
+ * up. For programs without a loop of their own. */
+tb_value *tb_view_eval_wait(tb_view *view, const char *source, size_t length, double milliseconds, char **error);
 
 /* A function for scripts: host.name(...). `arguments` is a list and valid during the call. The
  * result, which can be NULL, is taken. If `error` is set, the script gets an exception. */

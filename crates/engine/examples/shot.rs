@@ -1,7 +1,7 @@
 //! Makes a picture of a page: `shot page.html out.png [--size WxH] [--scale S] [--eval code] [--wait ms]`.
 
 use std::time::{Duration, Instant};
-use tinybrowser::{Config, Event, Network, Url, View};
+use tinybrowser::{Config, Curl, Event, Network, Url, View};
 
 fn main() {
     let mut files = Vec::new();
@@ -28,7 +28,7 @@ fn main() {
         height: (size.1 as f32 * scale) as u32,
         scale,
         scrollbars: false,
-        loader: std::sync::Arc::new(Network::with_files()),
+        loader: std::sync::Arc::new(Network::with_files().or(Curl::default())),
         ..Config::default()
     };
     let start = Instant::now();
