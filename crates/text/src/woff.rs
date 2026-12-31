@@ -239,7 +239,9 @@ fn glyphs(t: &[u8]) -> Option<Glyphs> {
             if total > 0xffff {
                 return None;
             }
-            [&mut kinds, &mut xs, &mut ys].map(Vec::clear);
+            for list in [&mut kinds, &mut xs, &mut ys] {
+                list.clear();
+            }
             let (mut x, mut y) = (0i32, 0i32);
             let mut area = [i32::MAX, i32::MAX, i32::MIN, i32::MIN];
             for &flag in flags.take(total)? {
