@@ -1,4 +1,4 @@
-#import "TinyBrowser.h"
+#import "TBView.h"
 
 #import <tinybrowser.h>
 

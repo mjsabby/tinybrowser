@@ -1,7 +1,8 @@
 //! Compiles a C program against the header and the library and runs it.
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
+#[cfg(unix)]
+use std::{path::PathBuf, process::Command};
 
 fn here() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))

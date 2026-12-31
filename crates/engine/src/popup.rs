@@ -665,7 +665,7 @@ pub(crate) fn wheel(vm: &mut Vm, at: (f32, f32), by: f32) -> bool {
 
 fn row_at(l: &List, area: Rect, y: f32) -> Option<usize> {
     let y = y - area.y - PAD + l.scroll;
-    (y >= 0.0).then(|| (y / l.row) as usize).filter(|i| *i < l.rows.len())
+    (y >= 0.0).then_some((y / l.row) as usize).filter(|i| *i < l.rows.len())
 }
 
 /// The track and the handle for scrolling, if there is more than fits.

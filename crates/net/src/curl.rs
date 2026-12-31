@@ -3,7 +3,7 @@
 //! The engine does not encrypt connections itself: that is best left to something which gets
 //! fixes together with the system. Where there is no better way, this one works.
 
-use crate::http::read_head;
+use crate::http::{ENCODINGS, Unpacker, read_head};
 use crate::load::{Loader, Pool, Reply, Request, Response, is_redirect, redirect};
 use std::io::{BufReader, Error, Read, Result, Write};
 use std::path::PathBuf;
@@ -97,7 +97,7 @@ impl Drop for Secret {
 /// What `curl` should do. This goes through a pipe, so that other users of the computer do not
 /// see headers and content in the list of programs.
 fn settings(r: &Request) -> Result<(Vec<u8>, Option<Secret>)> {
-    let mut out = b"silent\nshow-error\ninclude\ncompressed\nno-buffer\ngloboff\nsuppress-connect-headers\n".to_vec();
+    let mut out = b"silent\nshow-error\ninclude\nno-buffer\ngloboff\nsuppress-connect-headers\n".to_vec();
     out.extend(b"connect-timeout = 20\nspeed-time = 120\nspeed-limit = 1\nmax-redirs = 20\n");
     out.extend(b"proto = \"=http,https\"\nproto-redir = \"=http,https\"\n");
     if r.follow {
@@ -108,13 +108,14 @@ fn settings(r: &Request) -> Result<(Vec<u8>, Option<Secret>)> {
     set(&mut out, "url", url.to_string().as_bytes());
     let has = |name: &str| r.headers.iter().any(|h| h.0.eq_ignore_ascii_case(name));
     for (name, value) in &r.headers {
-        // It says itself which kinds of compression it knows.
         let is_valid = !name.contains(['\r', '\n', ':', ' ']) && !value.contains(['\r', '\n']);
         if is_valid && !name.eq_ignore_ascii_case("accept-encoding") {
             let line = if value.is_empty() { format!("{name};") } else { format!("{name}: {value}") };
             set(&mut out, "header", line.as_bytes());
         }
     }
+    // Not every `curl` can unpack all of these, so it does not try.
+    set(&mut out, "header", format!("accept-encoding: {ENCODINGS}").as_bytes());
     if !has("user-agent") {
         set(&mut out, "user-agent", b"tinybrowser");
     }
@@ -167,7 +168,7 @@ fn run(program: &PathBuf, request: Request, reply: &mut Reply) -> Result<()> {
     let Some(out) = child.0.stdout.take() else { return Err(Error::other("There is no answer")) };
     let mut out = BufReader::with_capacity(1 << 16, out);
     let mut url = request.url.clone();
-    loop {
+    let mut unpacker = loop {
         let Ok((status, reason, mut headers)) = read_head(&mut out) else { return finish(child) };
         let to = headers.iter().find(|h| h.0 == "location").map(|h| h.1.clone());
         if request.follow
@@ -178,21 +179,21 @@ fn run(program: &PathBuf, request: Request, reply: &mut Reply) -> Result<()> {
             url = redirect(&url, &to).ok_or_else(|| Error::other("The new URL is not valid"))?;
             continue;
         }
-        if headers.iter().any(|h| h.0 == "content-encoding") {
-            // It has been unpacked.
-            headers.retain(|h| h.0 != "content-encoding" && h.0 != "content-length");
-        }
+        let unpacker = Unpacker::new(&mut headers);
         reply.head(Response { status, reason, headers, url: url.to_string() });
-        break;
-    }
+        break unpacker;
+    };
     let mut buffer = vec![0; 1 << 16];
     loop {
         if reply.is_cancelled() {
             return Err(Error::other("The request was cancelled"));
         }
         match out.read(&mut buffer)? {
-            0 => return finish(child),
-            n => reply.data(buffer[..n].to_vec()),
+            0 => {
+                finish(child)?;
+                return unpacker.end(reply);
+            }
+            n => unpacker.data(buffer[..n].to_vec(), reply),
         }
     }
 }

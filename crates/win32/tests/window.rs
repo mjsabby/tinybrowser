@@ -123,7 +123,8 @@ fn everything_in_a_window() {
         post(&mut w, message, keys, l);
     }
     assert_eq!(
-        text(&w, "log.splice(0).join(' ')"),
+        // The mouse of the computer is somewhere else, which can be told in between.
+        text(&w, "log.splice(0).filter((l) => !l.includes('@-1')).join(' ')"),
         "mousedown0@20,30 click0@20,30 mousedown2@25,30 contextmenu2@25,30 mouseleave0@250,30"
     );
     post(&mut w, 0x201, 1, at(50, 75));
