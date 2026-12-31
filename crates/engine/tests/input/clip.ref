@@ -1,0 +1,174 @@
+> triple #p
+> key Control+c
+copy p "" 
+> click #ta
+> key Control+v
+paste ta "Some text to copy\n\n" text/plain,text/html
+beforeinput ta insertFromPaste "Some text to copy\n\n"
+input ta insertFromPaste "Some text to copy\n\n"
+> eval v(ta)
+"Some text to copy\n\n" 19 19
+> triple #i
+change ta 
+select i 
+select i 
+> key Control+x
+cut i "" 
+beforeinput i deleteByCut null
+input i deleteByCut null
+> eval v(i)
+"" 0 0
+> key Control+v
+paste i "field value" text/plain
+beforeinput i insertFromPaste "field value"
+input i insertFromPaste "field value"
+> key Control+v
+paste i "field value" text/plain
+beforeinput i insertFromPaste "field value"
+input i insertFromPaste "field value"
+> eval v(i)
+"field valuefield value" 22 22
+> key Control+z
+beforeinput i historyUndo null
+input i historyUndo null
+> eval v(i)
+"field value" 11 11
+> key Control+z
+beforeinput i historyUndo null
+input i historyUndo null
+> key Control+z
+beforeinput i historyUndo null
+input i historyUndo null
+> eval v(i)
+"field value" 0 11
+> key Control+Shift+Z
+beforeinput i historyRedo null
+input i historyRedo null
+> eval v(i)
+"" 0 0
+> triple #pw
+change i 
+select pw 
+select pw 
+> key Control+c
+> click #ml
+> key Control+v
+paste ml "field value" text/plain
+beforeinput ml insertFromPaste "field value"
+input ml insertFromPaste "field"
+> eval v(ml)
+"field" 5 5
+> type abcdefg
+beforeinput ml insertText "a"
+beforeinput ml insertText "b"
+beforeinput ml insertText "c"
+beforeinput ml insertText "d"
+beforeinput ml insertText "e"
+beforeinput ml insertText "f"
+beforeinput ml insertText "g"
+> eval v(ml)
+"field" 5 5
+> key Control+a
+select ml 
+> type xy
+beforeinput ml insertText "x"
+input ml insertText "x"
+beforeinput ml insertText "y"
+input ml insertText "y"
+> eval v(ml)
+"xy" 2 2
+> click #nu
+change ml 
+> key Control+v
+paste nu "field value" text/plain
+beforeinput nu insertFromPaste "field value"
+input nu insertFromPaste "e"
+> eval log(nu.value)
+
+> eval document.addEventListener('copy', (e) => { e.clipboardData.setData('text/plain', '12 34'); e.preventDefault(); }, { once: true })
+> key Control+c
+copy nu "" 
+> key Control+v
+paste nu "12 34" text/plain
+beforeinput nu insertFromPaste "12 34"
+input nu insertFromPaste "1234"
+> eval log(nu.value)
+
+> triple #ro
+select ro 
+select ro 
+> key Control+c
+copy ro "" 
+> key Backspace
+> type x
+beforeinput ro insertText "x"
+> key Control+x
+cut ro "" 
+> eval v(ro)
+"only" 0 4
+> click #ta
+> key Control+a
+select ta 
+> key Control+v
+paste ta "only" text/plain
+beforeinput ta insertFromPaste "only"
+input ta insertFromPaste "only"
+> eval v(ta)
+"only" 4 4
+> type  one two  three
+beforeinput ta insertText " "
+input ta insertText " "
+beforeinput ta insertText "o"
+input ta insertText "o"
+beforeinput ta insertText "n"
+input ta insertText "n"
+beforeinput ta insertText "e"
+input ta insertText "e"
+beforeinput ta insertText " "
+input ta insertText " "
+beforeinput ta insertText "t"
+input ta insertText "t"
+beforeinput ta insertText "w"
+input ta insertText "w"
+beforeinput ta insertText "o"
+input ta insertText "o"
+beforeinput ta insertText " "
+input ta insertText " "
+beforeinput ta insertText " "
+input ta insertText " "
+beforeinput ta insertText "t"
+input ta insertText "t"
+beforeinput ta insertText "h"
+input ta insertText "h"
+beforeinput ta insertText "r"
+input ta insertText "r"
+beforeinput ta insertText "e"
+input ta insertText "e"
+beforeinput ta insertText "e"
+input ta insertText "e"
+> key Control+Backspace
+beforeinput ta deleteWordBackward null
+input ta deleteWordBackward null
+> eval v(ta)
+"only one two  " 14 14
+> key Control+Backspace
+beforeinput ta deleteWordBackward null
+input ta deleteWordBackward null
+> eval v(ta)
+"only one " 9 9
+> key Control+ArrowLeft
+> key Control+Delete
+beforeinput ta deleteWordForward null
+input ta deleteWordForward null
+> eval v(ta)
+"only  " 5 5
+> key Control+z
+beforeinput ta historyUndo null
+input ta historyUndo null
+> eval v(ta)
+"only one " 5 5
+> key Control+z
+beforeinput ta historyUndo null
+input ta historyUndo null
+> eval v(ta)
+"only one two  " 14 14

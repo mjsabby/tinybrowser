@@ -48,6 +48,8 @@ pub(crate) mod class {
     /// Things whose properties are found by a function.
     pub const LIST: u16 = 6;
     pub const STORAGE: u16 = 7;
+    /// Elements with an id that scripts can use like variables.
+    pub const NAMED: u16 = 8;
 }
 
 /// An object of a script whose data is kept here.
@@ -90,6 +92,8 @@ pub(crate) struct Js {
     /// Attributes that properties stand for.
     pub reflected: Vec<(Atom, html::Reflect)>,
     /// Which element had the focus when a popover or a dialog was opened.
+    /// Elements that a script is clicking at the moment.
+    pub clicking: Vec<NodeId>,
     pub popover_focus: Vec<(NodeId, Option<NodeId>)>,
     /// What dialogs were closed with.
     pub return_values: HashMap<NodeId, String>,
@@ -326,7 +330,7 @@ impl Page {
                         }
                     }
                 }
-                class::STORAGE => {}
+                class::STORAGE | class::NAMED => {}
                 class::STYLE if r.tag == style::RULE => {
                     if let Some(Some(s)) = self.js.things.get(r.id as usize) {
                         s.thing.trace(m);
@@ -690,6 +694,13 @@ pub(crate) fn fire_later(vm: &mut Vm, event: Later) {
     page(vm).js.later.push(event);
 }
 
+/// Sends an event later, but not twice.
+pub(crate) fn fire_later_once(p: &mut Page, n: NodeId, kind: &'static str) {
+    if !p.js.later.iter().any(|l| matches!(l, Later::Simple(o, k) if *o == n && *k == kind)) {
+        p.js.later.push(Later::Simple(n, kind));
+    }
+}
+
 /// Tells images whether they have been loaded.
 pub(crate) fn flush_image_events(vm: &mut Vm) {
     for n in std::mem::take(&mut page(vm).js.loaded_images) {
@@ -794,6 +805,7 @@ pub(crate) fn install(vm: &mut Vm) {
         (class::ATTRIBUTES, element::ATTRIBUTES),
         (class::LIST, lists::CLASS),
         (class::STORAGE, window::STORAGE),
+        (class::NAMED, window::NAMED),
     ];
     for (n, c) in classes {
         let got = vm.register_class(c);
@@ -818,9 +830,4 @@ pub(crate) fn install(vm: &mut Vm) {
     hosting::install(vm);
     fetch::install(vm);
     window::run_prelude(vm);
-}
-
-/// The element or the document that a node of a tree without a document belongs to.
-pub(crate) fn is_html(doc: &Document, n: NodeId, name: Atom) -> bool {
-    doc.element(n).is_some_and(|e| e.is_html(name))
 }

@@ -28,7 +28,6 @@ pub(crate) enum Reflect {
     Unless(&'static str),
     Int(i32),
     Uint(u32),
-    Num(f64),
     /// A complete address.
     Url,
     TabIndex,
@@ -57,7 +56,7 @@ fn reflected(vm: &mut Vm, args: Args) -> JsResult<(NodeId, Atom, Reflect)> {
 }
 
 /// The number at the start of a text, as HTML reads it.
-fn leading_int(s: &str) -> Option<i64> {
+pub(crate) fn leading_int(s: &str) -> Option<i64> {
     let t = s.trim_ascii_start();
     let sign = usize::from(t.starts_with(['-', '+']));
     let end = t[sign..].bytes().position(|b| !b.is_ascii_digit()).map_or(t.len(), |i| i + sign);
@@ -77,6 +76,7 @@ pub(crate) fn is_focusable(doc: &Document, n: NodeId) -> bool {
         names::A | names::AREA => e.has_attribute(names::HREF),
         names::BUTTON | names::SELECT | names::TEXTAREA => !tb_css::selector::is_disabled(doc, n),
         names::INPUT => Kind::of_element(e) != Some(Kind::Hidden) && !tb_css::selector::is_disabled(doc, n),
+        names::DIALOG => e.has_attribute(names::OPEN),
         names::SUMMARY => doc.parent(n).is_some_and(|p| {
             doc.is_element(p, names::DETAILS)
                 && doc.element_children(p).find(|c| doc.is_element(*c, names::SUMMARY)) == Some(n)
@@ -99,7 +99,6 @@ fn get_reflected(vm: &mut Vm, args: Args) -> R {
             let v = v.and_then(|v| leading_int(&v)).filter(|v| (0..1 << 31).contains(v));
             Value::uint(v.map_or(d, |v| v as u32))
         }
-        Num(d) => Value::num(v.and_then(|v| forms::number(v.trim())).unwrap_or(d)),
         Url => match v {
             Some(v) => {
                 let url = p.base.join(&v).map_or_else(|| v.to_string(), |u| u.to_string());
@@ -140,7 +139,6 @@ fn set_reflected(vm: &mut Vm, args: Args) -> R {
         Unless(word) => if vm.truthy(v) { "true" } else { word }.to_string(),
         Int(_) | TabIndex => vm.to_int32(v)?.to_string(),
         Uint(_) => (vm.to_uint32(v)? & 0x7fff_ffff).to_string(),
-        Num(_) => forms::write_number(vm.to_num(v)?),
         _ => vm.to_text(v)?,
     };
     set_attribute(vm, n, name, &text);
@@ -160,6 +158,7 @@ const TYPES_OF_BUTTONS: &[&str] = &["submit", "submit", "reset", "button"];
 const METHODS: &[&str] = &["get", "get", "post", "dialog"];
 const ENCODINGS: &[&str] =
     &["application/x-www-form-urlencoded", "application/x-www-form-urlencoded", "multipart/form-data", "text/plain"];
+const ACTIONS: &[&str] = &["toggle", "toggle", "show", "hide"];
 const OWN_METHODS: &[&str] = &["", "get", "post", "dialog"];
 const OWN_ENCODINGS: &[&str] = &["", "application/x-www-form-urlencoded", "multipart/form-data", "text/plain"];
 const DIRECTIONS: &[&str] = &["", "", "ltr", "rtl", "auto"];
@@ -248,6 +247,7 @@ const INTERFACES: &[(&str, &str, &[Reflected])] = &[
         ("readOnly", "readonly", Flag), ("required", "required", Flag), ("size", "size", Uint(20)),
         ("src", "src", Url), ("step", "step", Text), ("capture", "capture", Text),
         ("formAction", "formaction", Url), ("formMethod", "formmethod", Choice(OWN_METHODS)),
+        ("popoverTargetAction", "popovertargetaction", Choice(ACTIONS)),
         ("formEnctype", "formenctype", Choice(OWN_ENCODINGS)), ("formNoValidate", "formnovalidate", Flag),
         ("formTarget", "formtarget", Text), ("width", "width", Uint(0)), ("height", "height", Uint(0)),
     ]),
@@ -268,7 +268,7 @@ const INTERFACES: &[(&str, &str, &[Reflected])] = &[
         ("disabled", "disabled", Flag), ("name", "name", Text), ("type", "type", Choice(TYPES_OF_BUTTONS)),
         ("value", "value", Text), ("formAction", "formaction", Url), ("formMethod", "formmethod", Choice(OWN_METHODS)),
         ("formEnctype", "formenctype", Choice(OWN_ENCODINGS)), ("formNoValidate", "formnovalidate", Flag),
-        ("formTarget", "formtarget", Text), ("command", "command", Text),
+        ("formTarget", "formtarget", Text), ("popoverTargetAction", "popovertargetaction", Choice(ACTIONS)),
     ]),
     ("HTMLLabelElement", "label", &[("htmlFor", "for", Text)]),
     ("HTMLFieldSetElement", "fieldset", &[("disabled", "disabled", Flag), ("name", "name", Text)]),
@@ -390,11 +390,15 @@ pub(crate) fn visible_text(p: &mut Page, n: NodeId, parts: Option<&HashMap<NodeI
             Step::Enter(c) => match &d.node(c).data {
                 Data::Text(t) => {
                     let mut t = &t[..];
+                    // Spaces at the ends of what is selected are in the middle of a line.
+                    let (mut opens, mut ends) = (false, false);
                     if let Some(all) = parts {
-                        match all.get(&c) {
-                            Some((a, b)) => t = t.get(*a..*b).unwrap_or(""),
-                            None => continue,
-                        }
+                        let Some((a, b)) = all.get(&c) else { continue };
+                        let is_space = |c: char| c.is_ascii_whitespace();
+                        opens = t.get(..*a).is_some_and(|t| t.ends_with(|c| !is_space(c)));
+                        ends = t.get(*b..).is_some_and(|t| t.contains(|c| !is_space(c)));
+                        t = t.get(*a..*b).unwrap_or("");
+                        opens &= t.starts_with(is_space);
                     }
                     let Some(s) = d.parent(c).and_then(|q| p.styler.style(q)) else { continue };
                     if s.ink.visibility != Visibility::Visible {
@@ -408,6 +412,10 @@ pub(crate) fn visible_text(p: &mut Page, n: NodeId, parts: Option<&HashMap<NodeI
                         out.put(t);
                         continue;
                     }
+                    if opens && out.breaks == 0 {
+                        out.space = false;
+                        out.put(" ");
+                    }
                     for (i, word) in t.split([' ', '\n', '\t', '\r', '\u{c}']).enumerate() {
                         if i > 0 {
                             let at_start =
@@ -420,6 +428,9 @@ pub(crate) fn visible_text(p: &mut Page, n: NodeId, parts: Option<&HashMap<NodeI
                             }
                             out.put(word);
                         }
+                    }
+                    if ends && std::mem::take(&mut out.space) {
+                        out.put(" ");
                     }
                 }
                 Data::Element(e) => {
@@ -596,19 +607,45 @@ fn toggle_event(vm: &mut Vm, n: NodeId, kind: &'static str, open: bool) -> bool 
     events::fire(vm, Owner::Node(n), init)
 }
 
-/// Shows or hides a popover. Returns whether anything has happened.
-pub(crate) fn show_popover(vm: &mut Vm, n: NodeId, open: bool, tell: bool) -> bool {
+/// The open popover around an element that goes away by itself.
+fn popover_around(p: &Page, n: NodeId) -> Option<NodeId> {
+    let mut up = [n].into_iter().chain(p.doc.ancestors(n));
+    up.find(|a| p.doc.has_state(*a, state::POPOVER_OPEN) && is_auto_popover(&p.doc, *a))
+}
+
+/// Which of two popovers was opened later.
+fn upper(p: &Page, a: Option<NodeId>, b: Option<NodeId>) -> Option<NodeId> {
+    let place = |n: Option<NodeId>| n.and_then(|n| p.top.iter().position(|t| *t == n));
+    if place(a) >= place(b) { a } else { b }
+}
+
+/// The popover in which another one or a dialog is opened: it stays open.
+fn popover_below(p: &Page, n: NodeId, source: Option<NodeId>) -> Option<NodeId> {
+    let around = p.doc.parent(n).and_then(|q| popover_around(p, q));
+    upper(p, around, source.and_then(|s| popover_around(p, s)))
+}
+
+/// Shows or hides a popover, for example since a button (`source`) was pressed. Returns whether
+/// anything has happened.
+pub(crate) fn show_popover(vm: &mut Vm, n: NodeId, open: bool, source: Option<NodeId>) -> bool {
     let p = page(vm);
     if p.doc.has_state(n, state::POPOVER_OPEN) == open || open && !p.doc.node(n).connected {
         return false;
     }
-    if tell && !toggle_event(vm, n, "beforetoggle", open) {
+    let is_auto = is_auto_popover(&p.doc, n);
+    if !open && is_auto {
+        // Those that were opened from inside go with it.
+        hide_popovers_above(vm, Some(n));
+    }
+    let is_told = toggle_event(vm, n, "beforetoggle", open);
+    let p = page(vm);
+    if !is_told && open || p.doc.has_state(n, state::POPOVER_OPEN) == open {
         return false;
     }
-    let p = page(vm);
     if open {
-        if is_auto_popover(&p.doc, n) {
-            hide_popovers_until(vm, Some(n));
+        if is_auto {
+            let below = popover_below(p, n, source);
+            hide_popovers_above(vm, below);
         }
         let p = page(vm);
         p.doc.set_state(n, state::POPOVER_OPEN, true);
@@ -617,21 +654,6 @@ pub(crate) fn show_popover(vm: &mut Vm, n: NodeId, open: bool, tell: bool) -> bo
         p.js.popover_focus.push((n, p.input.focus));
         focus_inside(vm, n, false);
     } else {
-        // Those that were opened from inside go with it.
-        let inner: Vec<NodeId> = {
-            let i = p.top.iter().position(|t| *t == n).map_or(p.top.len(), |i| i + 1);
-            let inside = |t: &&NodeId| {
-                is_auto_popover(&p.doc, **t)
-                    && p.js.popover_focus.iter().any(|f| {
-                        f.0 == **t && f.1.is_some_and(|o| p.doc.contains(n, o)) || p.doc.contains(n, **t) && f.0 == **t
-                    })
-            };
-            p.top[i..].iter().filter(inside).copied().collect()
-        };
-        for t in inner {
-            show_popover(vm, t, false, true);
-        }
-        let p = page(vm);
         p.doc.set_state(n, state::POPOVER_OPEN, false);
         p.top.retain(|t| *t != n);
         let before = p.js.popover_focus.iter().position(|f| f.0 == n).map(|i| p.js.popover_focus.remove(i).1);
@@ -642,39 +664,55 @@ pub(crate) fn show_popover(vm: &mut Vm, n: NodeId, open: bool, tell: bool) -> bo
             crate::input::focus(vm, Some(before), false);
         }
     }
-    if tell {
-        fire_later(vm, super::Later::Toggle(n, open));
-    }
+    fire_later(vm, super::Later::Toggle(n, open));
     true
 }
 
-/// Hides all popovers that do not contain an element.
-pub(crate) fn hide_popovers_until(vm: &mut Vm, inside: Option<NodeId>) {
+/// Hides all popovers that were opened later than another one, or all.
+fn hide_popovers_above(vm: &mut Vm, keep: Option<NodeId>) {
     loop {
         let p = page(vm);
-        // The button that opens a popover belongs to it.
-        let opens = |t: NodeId| {
-            let id = p.doc.element(t).and_then(|e| e.id())?;
-            let n = inside?;
-            [n].into_iter().chain(p.doc.ancestors(n)).find(|a| p.doc.attribute(*a, names::POPOVERTARGET) == Some(id))
-        };
-        let belongs = |t: NodeId| {
-            inside.is_some_and(|n| {
-                p.doc.contains(t, n)
-                    || opens(t).is_some()
-                    || p.js.popover_focus.iter().any(|f| f.0 == n && f.1.is_some_and(|o| p.doc.contains(t, o)))
-            })
-        };
-        let last =
-            p.top.iter().rev().find(|t| p.doc.has_state(**t, state::POPOVER_OPEN) && is_auto_popover(&p.doc, **t));
-        match last.copied() {
-            Some(t) if !belongs(t) => {
-                if !show_popover(vm, t, false, true) {
+        let is_auto = |t: &&NodeId| p.doc.has_state(**t, state::POPOVER_OPEN) && is_auto_popover(&p.doc, **t);
+        let last = p.top.iter().rev().find(is_auto).copied();
+        match last {
+            Some(t) if last != keep => {
+                if !show_popover(vm, t, false, None) {
                     return;
                 }
             }
             _ => return,
         }
+    }
+}
+
+/// The popover and the dialog at which something is pressed.
+pub(crate) type Pressed = (Option<NodeId>, Option<NodeId>);
+
+pub(crate) fn pressed_at(p: &Page, target: NodeId, at: (f32, f32)) -> Pressed {
+    let d = &p.doc;
+    let up = || [target].into_iter().chain(d.ancestors(target));
+    // The button that opens a popover belongs to it.
+    let opened = up().find_map(|a| d.by_id(d.attribute(a, names::POPOVERTARGET)?));
+    let opened = opened.filter(|n| d.has_state(*n, state::POPOVER_OPEN) && is_auto_popover(d, *n));
+    let popover = upper(p, popover_around(p, target), opened);
+    let dialog = up().find(|a| d.is_element(*a, names::DIALOG) && d.has_attribute(*a, names::OPEN));
+    // The area around it is not inside.
+    let is_beside = |n: NodeId| n == target && !p.bounds(n).contains(tb_gfx::pt(at.0, at.1));
+    (popover, dialog.filter(|n| !is_beside(*n)))
+}
+
+/// Closes the popovers and the dialog that want it when something next to them was pressed.
+pub(crate) fn dismiss(vm: &mut Vm, down: Pressed, up: Pressed) {
+    if down.0 == up.0 {
+        hide_popovers_above(vm, up.0);
+    }
+    let p = page(vm);
+    let d = &p.doc;
+    let all = d.descendants(Document::ROOT).filter(|n| d.is_element(*n, names::DIALOG));
+    let open = p.top.iter().rev().copied().find(|t| d.is_element(*t, names::DIALOG));
+    let open = open.or_else(|| all.filter(|n| d.has_attribute(*n, names::OPEN)).last());
+    if let Some(n) = open.filter(|n| down.1 == up.1 && up.1 != Some(*n) && closed_by(d, *n) == "any") {
+        cancel_dialog(vm, n, None);
     }
 }
 
@@ -687,13 +725,20 @@ fn check_popover(vm: &mut Vm, args: Args) -> JsResult<NodeId> {
     Ok(n)
 }
 
+/// The button that is given to a function that opens a popover.
+fn source_of(vm: &mut Vm, options: Value) -> JsResult<Option<NodeId>> {
+    let v = if options.is_object() { super::option(vm, options, "source")? } else { Value::UNDEFINED };
+    Ok(super::as_node(vm, v))
+}
+
 fn toggle_popover(vm: &mut Vm, args: Args) -> R {
     let n = check_popover(vm, args)?;
     let v = args.get(vm, 0);
     let force = if v.is_object() { super::option(vm, v, "force")? } else { v };
     let open = page(vm).doc.has_state(n, state::POPOVER_OPEN);
     let want = if force.is_undefined() { !open } else { vm.truthy(force) };
-    show_popover(vm, n, want, true);
+    let source = source_of(vm, v)?;
+    show_popover(vm, n, want, source);
     Ok(Value::bool(page(vm).doc.has_state(n, state::POPOVER_OPEN)))
 }
 
@@ -705,17 +750,23 @@ fn focus_inside(vm: &mut Vm, top: NodeId, any: bool) {
     let all: Vec<NodeId> = [top].into_iter().chain(p.doc.descendants(top)).collect();
     let wants = all.iter().find(|n| p.doc.has_attribute(**n, names::AUTOFOCUS) && usable(n));
     let found = wants.or_else(|| if any { all[1..].iter().find(|n| usable(n)) } else { None }).copied();
-    if found.is_some() || any {
+    let found = found.or(any.then_some(top));
+    if found.is_some() {
         crate::input::focus(vm, found, false);
     }
 }
 
 fn show_dialog(vm: &mut Vm, args: Args, modal: bool) -> R {
     let n = this_node(vm, args)?;
+    open_dialog(vm, n, modal)?;
+    Ok(Value::UNDEFINED)
+}
+
+fn open_dialog(vm: &mut Vm, n: NodeId, modal: bool) -> JsResult<()> {
     let p = page(vm);
     if p.doc.has_attribute(n, names::OPEN) {
         if p.doc.has_state(n, state::MODAL) == modal {
-            return Ok(Value::UNDEFINED);
+            return Ok(());
         }
         return Err(dom_error(vm, "InvalidStateError", "The dialog is already open."));
     }
@@ -723,7 +774,7 @@ fn show_dialog(vm: &mut Vm, args: Args, modal: bool) -> R {
         return Err(dom_error(vm, "InvalidStateError", "The element is not in a Document."));
     }
     if !toggle_event(vm, n, "beforetoggle", true) {
-        return Ok(Value::UNDEFINED);
+        return Ok(());
     }
     let p = page(vm);
     p.doc.set_attribute(n, names::OPEN, "");
@@ -732,12 +783,95 @@ fn show_dialog(vm: &mut Vm, args: Args, modal: bool) -> R {
         p.doc.set_state(n, state::MODAL, true);
         p.top.retain(|t| *t != n);
         p.top.push(n);
-        hide_popovers_until(vm, Some(n));
+        let below = popover_below(p, n, None);
+        hide_popovers_above(vm, below);
     }
     fire_later(vm, super::Later::Toggle(n, true));
     focus_inside(vm, n, true);
+    Ok(())
+}
+
+/// What a dialog can be closed with by the user: `any`, `closerequest` or `none`.
+pub(crate) fn closed_by(doc: &Document, n: NodeId) -> &'static str {
+    let own = doc.attribute(n, Atom::new("closedby")).map(|v| v.to_ascii_lowercase());
+    match own.as_deref() {
+        Some("any") => "any",
+        Some("closerequest") => "closerequest",
+        Some("none") => "none",
+        _ if doc.has_state(n, state::MODAL) => "closerequest",
+        _ => "none",
+    }
+}
+
+/// Does what a button asks another element for.
+pub(crate) fn invoke_command(vm: &mut Vm, to: NodeId, by: NodeId, name: &str) {
+    let d = &page(vm).doc;
+    let is_own = name.starts_with("--");
+    let name = if is_own { name.to_string() } else { name.to_ascii_lowercase() };
+    let is_dialog = d.is_element(to, names::DIALOG);
+    let known = match &name[..] {
+        "show-modal" | "close" | "request-close" => is_dialog,
+        "toggle-popover" | "show-popover" | "hide-popover" => d.has_attribute(to, names::POPOVER),
+        _ => false,
+    };
+    if !known && !is_own {
+        return;
+    }
+    let (source, command) = (super::wrap(vm, by), vm.str(&name));
+    let init = Init::new(&events::COMMAND, "command").cancelable().with("source", source).with("command", command);
+    if !events::fire(vm, Owner::Node(to), init) || is_own {
+        return;
+    }
+    let value = page(vm).doc.attribute(by, names::VALUE).map(|v| v.to_string());
+    match &name[..] {
+        "show-modal" => {
+            let _ = open_dialog(vm, to, true);
+        }
+        "close" => close_dialog(vm, to, value),
+        "request-close" => cancel_dialog(vm, to, value),
+        "show-popover" => {
+            show_popover(vm, to, true, Some(by));
+        }
+        "hide-popover" => {
+            show_popover(vm, to, false, Some(by));
+        }
+        _ => {
+            let open = page(vm).doc.has_state(to, state::POPOVER_OPEN);
+            show_popover(vm, to, !open, Some(by));
+        }
+    }
+}
+
+/// The element that an attribute with an id stands for.
+fn referred<const I: usize>(vm: &mut Vm, args: Args) -> R {
+    let n = this_node(vm, args)?;
+    let d = &page(vm).doc;
+    let to = d.attribute(n, Atom::new(REFERS[I])).and_then(|i| d.by_id(i));
+    Ok(wrap_opt(vm, to))
+}
+
+fn set_referred<const I: usize>(vm: &mut Vm, args: Args) -> R {
+    let n = this_node(vm, args)?;
+    let to = super::opt_node_arg(vm, args, 0)?;
+    let d = &mut page(vm).doc;
+    let name = Atom::new(REFERS[I]);
+    match to {
+        None => d.remove_attribute(n, name),
+        Some(t) => {
+            // Something has to stand there. An element without an id gets one.
+            let id = d.element(t).and_then(|e| e.id()).map(|i| i.to_string());
+            let id = id.unwrap_or_else(|| {
+                let id = format!("element-{}", t.index());
+                d.set_attribute(t, names::ID, id.clone());
+                id
+            });
+            d.set_attribute(n, name, id);
+        }
+    }
     Ok(Value::UNDEFINED)
 }
+
+const REFERS: [&str; 2] = ["popovertarget", "commandfor"];
 
 pub(crate) fn close_dialog(vm: &mut Vm, n: NodeId, value: Option<String>) {
     let p = page(vm);
@@ -757,8 +891,8 @@ pub(crate) fn close_dialog(vm: &mut Vm, n: NodeId, value: Option<String>) {
         let b = b.filter(|b| page(vm).doc.node(*b).connected);
         crate::input::focus(vm, b, false);
     }
-    fire_later(vm, super::Later::Toggle(n, false));
     fire_later(vm, super::Later::Simple(n, "close"));
+    fire_later(vm, super::Later::Toggle(n, false));
 }
 
 /// Asks a dialog to close; the page can object.
@@ -1339,11 +1473,27 @@ fn selection_direction(vm: &mut Vm, args: Args) -> R {
         return Ok(Value::NULL);
     }
     let name = match p.forms.get(n).map(|c| (c.edit.anchor, c.edit.focus)) {
-        Some((a, f)) if a < f => "forward",
         Some((a, f)) if a > f => "backward",
-        _ => "none",
+        _ => "forward",
     };
     Ok(name_value(vm, name))
+}
+
+fn set_selection_direction(vm: &mut Vm, args: Args) -> R {
+    let n = this_node(vm, args)?;
+    let backward = text_arg(vm, args, 0)? == "backward";
+    let p = page(vm);
+    if !has_selection(p, n) {
+        return Err(dom_error(vm, "InvalidStateError", "The input element's type does not support selection."));
+    }
+    let edit = &mut p.forms.control(n).edit;
+    let (a, b) = edit.range();
+    if backward {
+        edit.select(b, a)
+    } else {
+        edit.select(a, b)
+    }
+    Ok(Value::UNDEFINED)
 }
 
 fn select_range(vm: &mut Vm, n: NodeId, start: usize, end: usize, backward: bool) {
@@ -2095,12 +2245,14 @@ pub(crate) fn install(vm: &mut Vm) {
             ("click", 0, click),
             ("showPopover", 0, |vm, args| {
                 let n = check_popover(vm, args)?;
-                show_popover(vm, n, true, true);
+                let v = args.get(vm, 0);
+                let source = source_of(vm, v)?;
+                show_popover(vm, n, true, source);
                 Ok(Value::UNDEFINED)
             }),
             ("hidePopover", 0, |vm, args| {
                 let n = check_popover(vm, args)?;
-                show_popover(vm, n, false, true);
+                show_popover(vm, n, false, None);
                 Ok(Value::UNDEFINED)
             }),
             ("togglePopover", 0, toggle_popover),
@@ -2283,7 +2435,7 @@ pub(crate) fn install(vm: &mut Vm) {
                         |vm, args| selection_side(vm, args, true),
                         Some(|vm, args| set_selection_side(vm, args, true)),
                     ),
-                    ("selectionDirection", selection_direction, None),
+                    ("selectionDirection", selection_direction, Some(set_selection_direction)),
                 ],
             );
             vm.methods(
@@ -2423,21 +2575,14 @@ pub(crate) fn install(vm: &mut Vm) {
             ),
         ],
     );
-    let p = proto(vm, "HTMLButtonElement");
-    properties(
-        vm,
-        p,
-        &[(
-            "popoverTargetElement",
-            |vm, args| {
-                let n = this_node(vm, args)?;
-                let d = &page(vm).doc;
-                let to = d.attribute(n, names::POPOVERTARGET).and_then(|i| d.by_id(i));
-                Ok(wrap_opt(vm, to))
-            },
-            None,
-        )],
-    );
+    for name in ["HTMLButtonElement", "HTMLInputElement"] {
+        let p = proto(vm, name);
+        let list: [super::Property; 2] = [
+            ("popoverTargetElement", referred::<0>, Some(set_referred::<0>)),
+            ("commandForElement", referred::<1>, Some(set_referred::<1>)),
+        ];
+        properties(vm, p, if name == "HTMLButtonElement" { &list } else { &list[..1] });
+    }
     let p = proto(vm, "HTMLLabelElement");
     properties(
         vm,

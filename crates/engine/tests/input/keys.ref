@@ -1,0 +1,321 @@
+pointerover f -1 0 0   mouse true 0
+pointerenter html -1 0 0   mouse true 0
+pointerenter body -1 0 0   mouse true 0
+pointerenter f -1 0 0   mouse true 0
+mouseover f 0 0 0  
+mouseenter html 0 0 0  
+mouseenter body 0 0 0  
+mouseenter f 0 0 0  
+> key Tab
+keydown body Tab Tab 9 0 9 0 false 
+focus first from -
+focusin first from -
+keyup first Tab Tab 9 0 9 0 false 
+> key Tab
+keydown first Tab Tab 9 0 9 0 false 
+blur first from i
+focusout first from i
+focus i from first
+focusin i from first
+select i 
+keyup i Tab Tab 9 0 9 0 false 
+> eval st(i)
+i "start" 0 5 forward false
+> type ab
+keydown i a KeyA 65 0 65 0 false 
+keypress i a KeyA 97 97 97 0 false 
+beforeinput i insertText "a"
+input i insertText "a"
+keyup i a KeyA 65 0 65 0 false 
+keydown i b KeyB 66 0 66 0 false 
+keypress i b KeyB 98 98 98 0 false 
+beforeinput i insertText "b"
+input i insertText "b"
+keyup i b KeyB 66 0 66 0 false 
+> eval st(i)
+i "ab" 2 2 forward false
+> key ArrowLeft
+keydown i ArrowLeft ArrowLeft 37 0 37 0 false 
+keyup i ArrowLeft ArrowLeft 37 0 37 0 false 
+> key Backspace
+keydown i Backspace Backspace 8 0 8 0 false 
+beforeinput i deleteContentBackward null
+input i deleteContentBackward null
+keyup i Backspace Backspace 8 0 8 0 false 
+> eval st(i)
+i "b" 0 0 forward false
+> key Home
+keydown i Home Home 36 0 36 0 false 
+keyup i Home Home 36 0 36 0 false 
+> hold Shift
+keydown i Shift ShiftLeft 16 0 16 1 false shift
+> key ArrowRight
+keydown i ArrowRight ArrowRight 39 0 39 0 false shift
+select i 
+keyup i ArrowRight ArrowRight 39 0 39 0 false shift
+> key ArrowRight
+keydown i ArrowRight ArrowRight 39 0 39 0 false shift
+keyup i ArrowRight ArrowRight 39 0 39 0 false shift
+> release Shift
+keyup i Shift ShiftLeft 16 0 16 1 false 
+> eval st(i)
+i "b" 0 1 forward false
+> key Delete
+keydown i Delete Delete 46 0 46 0 false 
+beforeinput i deleteContentForward null
+input i deleteContentForward null
+keyup i Delete Delete 46 0 46 0 false 
+> eval st(i)
+i "" 0 0 forward false
+> key Control+a
+keydown i Control ControlLeft 17 0 17 1 false ctrl
+keydown i a KeyA 65 0 65 0 false ctrl
+keyup i a KeyA 65 0 65 0 false ctrl
+keyup i Control ControlLeft 17 0 17 1 false 
+> eval st(i)
+i "" 0 0 forward false
+> key ArrowUp
+keydown i ArrowUp ArrowUp 38 0 38 0 false 
+keyup i ArrowUp ArrowUp 38 0 38 0 false 
+> eval st(i)
+i "" 0 0 forward false
+> key ArrowDown
+keydown i ArrowDown ArrowDown 40 0 40 0 false 
+keyup i ArrowDown ArrowDown 40 0 40 0 false 
+> eval st(i)
+i "" 0 0 forward false
+> key Control+z
+keydown i Control ControlLeft 17 0 17 1 false ctrl
+keydown i z KeyZ 90 0 90 0 false ctrl
+beforeinput i historyUndo null
+input i historyUndo null
+keyup i z KeyZ 90 0 90 0 false ctrl
+keyup i Control ControlLeft 17 0 17 1 false 
+> eval st(i)
+i "b" 0 1 forward false
+> key Enter
+keydown i Enter Enter 13 0 13 0 false 
+keypress i Enter Enter 13 13 13 0 false 
+beforeinput i insertLineBreak null
+change i 
+click b1 0 0 0  
+submit f b1
+keyup i Enter Enter 13 0 13 0 false 
+> key Tab
+keydown i Tab Tab 9 0 9 0 false 
+blur i from n
+focusout i from n
+focus n from i
+focusin n from i
+select n 
+keyup n Tab Tab 9 0 9 0 false 
+> eval st(n)
+n "3"    false
+> type 4x5
+keydown n 4 Digit4 52 0 52 0 false 
+keypress n 4 Digit4 52 52 52 0 false 
+beforeinput n insertText "4"
+input n insertText "4"
+keyup n 4 Digit4 52 0 52 0 false 
+keydown n x KeyX 88 0 88 0 false 
+keypress n x KeyX 120 120 120 0 false 
+beforeinput n insertText "x"
+keyup n x KeyX 88 0 88 0 false 
+keydown n 5 Digit5 53 0 53 0 false 
+keypress n 5 Digit5 53 53 53 0 false 
+beforeinput n insertText "5"
+input n insertText "5"
+keyup n 5 Digit5 53 0 53 0 false 
+> eval st(n)
+n "45"    false
+> key ArrowUp
+keydown n ArrowUp ArrowUp 38 0 38 0 false 
+beforeinput n insertText "46"
+input n  
+change n 
+keyup n ArrowUp ArrowUp 38 0 38 0 false 
+> eval st(n)
+n "46"    false
+> key Tab
+keydown n Tab Tab 9 0 9 0 false 
+blur n from ta
+focusout n from ta
+focus ta from n
+focusin ta from n
+keyup ta Tab Tab 9 0 9 0 false 
+> eval st(ta)
+ta "one\ntwo" 0 0 forward 
+> key End
+keydown ta End End 35 0 35 0 false 
+keyup ta End End 35 0 35 0 false 
+> key Enter
+keydown ta Enter Enter 13 0 13 0 false 
+keypress ta Enter Enter 13 13 13 0 false 
+beforeinput ta insertLineBreak null
+input ta insertLineBreak null
+keyup ta Enter Enter 13 0 13 0 false 
+> type x
+keydown ta x KeyX 88 0 88 0 false 
+keypress ta x KeyX 120 120 120 0 false 
+beforeinput ta insertText "x"
+input ta insertText "x"
+keyup ta x KeyX 88 0 88 0 false 
+> eval st(ta)
+ta "one\nx\ntwo" 5 5 forward 
+> key ArrowUp
+keydown ta ArrowUp ArrowUp 38 0 38 0 false 
+keyup ta ArrowUp ArrowUp 38 0 38 0 false 
+> key ArrowUp
+keydown ta ArrowUp ArrowUp 38 0 38 0 false 
+keyup ta ArrowUp ArrowUp 38 0 38 0 false 
+> eval st(ta)
+ta "one\nx\ntwo" 0 0 forward 
+> key Tab
+keydown ta Tab Tab 9 0 9 0 false 
+change ta 
+blur ta from ch
+focusout ta from ch
+focus ch from ta
+focusin ch from ta
+keyup ch Tab Tab 9 0 9 0 false 
+> key Space
+keydown ch   Space 32 0 32 0 false 
+keypress ch   Space 32 32 32 0 false 
+keyup ch   Space 32 0 32 0 false 
+click ch 0 0 0  
+input ch  
+change ch 
+> key Tab
+keydown ch Tab Tab 9 0 9 0 false 
+blur ch from r2
+focusout ch from r2
+focus r2 from ch
+focusin r2 from ch
+keyup r2 Tab Tab 9 0 9 0 false 
+> key ArrowDown
+keydown r2 ArrowDown ArrowDown 40 0 40 0 false 
+blur r2 from r3
+focusout r2 from r3
+focus r3 from r2
+focusin r3 from r2
+click r3 0 0 0  
+input r3  
+change r3 
+keyup r3 ArrowDown ArrowDown 40 0 40 0 false 
+> key Tab
+keydown r3 Tab Tab 9 0 9 0 false 
+blur r3 from s
+focusout r3 from s
+focus s from r3
+focusin s from r3
+keyup s Tab Tab 9 0 9 0 false 
+> key ArrowDown
+keydown s ArrowDown ArrowDown 40 0 40 0 false 
+input s  
+change s 
+keyup s ArrowDown ArrowDown 40 0 40 0 false 
+> key t
+keydown s t KeyT 84 0 84 0 false 
+keypress s t KeyT 116 116 116 0 false 
+input s  
+change s 
+keyup s t KeyT 84 0 84 0 false 
+> key Tab
+keydown s Tab Tab 9 0 9 0 false 
+blur s from ra
+focusout s from ra
+focus ra from s
+focusin ra from s
+keyup ra Tab Tab 9 0 9 0 false 
+> key ArrowRight
+keydown ra ArrowRight ArrowRight 39 0 39 0 false 
+input ra  
+change ra 
+keyup ra ArrowRight ArrowRight 39 0 39 0 false 
+> key PageUp
+keydown ra PageUp PageUp 33 0 33 0 false 
+input ra  
+change ra 
+keyup ra PageUp PageUp 33 0 33 0 false 
+> key Home
+keydown ra Home Home 36 0 36 0 false 
+input ra  
+change ra 
+keyup ra Home Home 36 0 36 0 false 
+> key Tab
+keydown ra Tab Tab 9 0 9 0 false 
+blur ra from b1
+focusout ra from b1
+focus b1 from ra
+focusin b1 from ra
+keyup b1 Tab Tab 9 0 9 0 false 
+> key Space
+keydown b1   Space 32 0 32 0 false 
+keypress b1   Space 32 32 32 0 false 
+keyup b1   Space 32 0 32 0 false 
+click b1 0 0 0  
+submit f b1
+> key Enter
+keydown b1 Enter Enter 13 0 13 0 false 
+keypress b1 Enter Enter 13 13 13 0 false 
+click b1 0 0 0  
+submit f b1
+keyup b1 Enter Enter 13 0 13 0 false 
+> key Tab
+keydown b1 Tab Tab 9 0 9 0 false 
+blur b1 from l
+focusout b1 from l
+focus l from b1
+focusin l from b1
+keyup l Tab Tab 9 0 9 0 false 
+> key Enter
+keydown l Enter Enter 13 0 13 0 false 
+click l 0 0 0  
+keyup l Enter Enter 13 0 13 0 false 
+> key Shift+Tab
+keydown l Shift ShiftLeft 16 0 16 1 false shift
+keydown l Tab Tab 9 0 9 0 false shift
+blur l from b1
+focusout l from b1
+focus b1 from l
+focusin b1 from l
+keyup b1 Tab Tab 9 0 9 0 false shift
+keyup b1 Shift ShiftLeft 16 0 16 1 false 
+> key Tab
+keydown b1 Tab Tab 9 0 9 0 false 
+blur b1 from l
+focusout b1 from l
+focus l from b1
+focusin l from b1
+keyup l Tab Tab 9 0 9 0 false 
+> key Tab
+keydown l Tab Tab 9 0 9 0 false 
+blur l from tab
+focusout l from tab
+focus tab from l
+focusin tab from l
+keyup tab Tab Tab 9 0 9 0 false 
+> key Tab
+keydown tab Tab Tab 9 0 9 0 false 
+blur tab from su
+focusout tab from su
+focus su from tab
+focusin su from tab
+keyup su Tab Tab 9 0 9 0 false 
+> key Enter
+keydown su Enter Enter 13 0 13 0 false 
+keypress su Enter Enter 13 13 13 0 false 
+click su 0 0 0  
+keyup su Enter Enter 13 0 13 0 false 
+> key Tab
+keydown su Tab Tab 9 0 9 0 false 
+blur su from -
+focusout su from -
+blur window from -
+keyup body Tab Tab 9 0 9 0 false 
+> key Tab
+keydown body Tab Tab 9 0 9 0 false 
+focus window from -
+focus first from -
+focusin first from -
+keyup first Tab Tab 9 0 9 0 false 

@@ -184,6 +184,17 @@ impl<'a> Painter<'a> {
         c.color(self.is_dark(style))
     }
 
+    /// A sheet on top of everything else, with a thin border and a shadow, in device pixels.
+    pub fn panel(&mut self, r: Rect, radius: f32, fill: Color, border: Color) {
+        let k = self.scale();
+        let shape = RRect::uniform(r, radius);
+        let shadow = self.cache.shadow(&shape.translate(0.0, 2.0 * k), 5.0 * k);
+        self.out.add_pixels(shadow.bounds(), Draw::Shadow(shadow, shape, Color::BLACK.with_alpha(0.28)));
+        self.out.round(shape, border.into());
+        let w = k.round().max(1.0);
+        self.out.round(shape.inset(w, w, w, w), fill.into());
+    }
+
     // ---- where things are ----------------------------------------------------------------
 
     /// The clip of a box and that of its content.

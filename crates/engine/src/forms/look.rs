@@ -37,7 +37,7 @@ pub(crate) struct Field {
 /// The space next to the text for the arrow of a list, in all.
 const ARROW: f32 = 20.0;
 /// The place for the picture in fields for dates.
-const ICON: f32 = 22.0;
+pub(crate) const ICON: f32 = 22.0;
 
 /// What the page knows about the controls.
 pub(crate) struct Look<'a> {
@@ -56,7 +56,7 @@ fn is_native(style: &Style) -> bool {
 }
 
 /// Whether a list is always open.
-fn is_list(doc: &Document, node: NodeId) -> bool {
+pub(crate) fn is_list(doc: &Document, node: NodeId) -> bool {
     is_multiple(doc, node) || rows(doc, node) > 1
 }
 
@@ -168,8 +168,15 @@ impl Forms {
         match k {
             k if k.is_date() => {
                 let order = self.date_order(doc, node, "en-US");
-                let sample = dates::Dates::default().text(k, "", &order).0;
-                let w = measure(&sample).ceil() + ICON;
+                let full = match k {
+                    Kind::Date => "2000-12-28",
+                    Kind::Month => "2000-12",
+                    Kind::Week => "2000-W48",
+                    Kind::Time => "22:58",
+                    _ => "2000-12-28T22:58",
+                };
+                let width = |value| measure(&dates::Dates::default().text(k, value, &order).0);
+                let w = width(full).max(width("")).ceil() + ICON;
                 Natural { baseline: middle, ..exact(w, line) }
             }
             Kind::Area => {
@@ -198,7 +205,7 @@ impl Forms {
             Kind::Checkbox | Kind::Radio if is_native(style) => exact(13.0, 13.0),
             Kind::Checkbox | Kind::Radio => exact(0.0, 0.0),
             Kind::Range => exact(129.0, 16.0),
-            Kind::Color => exact(44.0, 23.0),
+            Kind::Color => Natural { baseline: Some(Baseline::FromTop(19.0)), ..exact(44.0, 23.0) },
             Kind::File => Natural { baseline: middle, ..exact(253.0, line + 6.0) },
             Kind::Select if is_list(doc, node) => {
                 let (rows, width) = self.list_rows(doc, node, &measure);
@@ -439,6 +446,12 @@ pub(crate) fn thumb_width(styler: &tb_css::styler::Styler, node: NodeId) -> f32 
 }
 
 impl Forms {
+    /// Where the thumb of a slider is, between 0 at the left and 1 at the right.
+    pub fn slider_part(&self, doc: &Document, styler: &tb_css::styler::Styler, node: NodeId) -> f32 {
+        let at = share(doc, node, number(&self.value(doc, node)).unwrap_or(0.0));
+        if styler.style(node).is_some_and(|s| is_rtl(s)) { 1.0 - at } else { at }
+    }
+
     /// Draws a control into its area.
     pub fn paint(&self, look: &Look, p: &mut Painter, id: BoxId, area: Rect) {
         let geo = p.geo;

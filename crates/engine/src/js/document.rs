@@ -388,12 +388,20 @@ fn set_cookie(vm: &mut Vm, args: Args) -> R {
 
 fn exec_command(vm: &mut Vm, args: Args) -> R {
     let name = text_arg(vm, args, 0)?.to_ascii_lowercase();
+    if name == "inserttext" {
+        let text = args.get(vm, 2);
+        let text = if text.is_undefined() { String::new() } else { vm.to_text(text)? };
+        return Ok(Value::bool(crate::input::insert(vm, &text)));
+    }
     Ok(Value::bool(crate::input::command(vm, &name)))
 }
 
 fn is_command_supported(vm: &mut Vm, args: Args) -> R {
     let name = text_arg(vm, args, 0)?.to_ascii_lowercase();
-    Ok(Value::bool(matches!(&name[..], "copy" | "cut" | "paste" | "selectall")))
+    Ok(Value::bool(matches!(
+        &name[..],
+        "copy" | "cut" | "paste" | "selectall" | "undo" | "redo" | "delete" | "inserttext"
+    )))
 }
 
 fn write(vm: &mut Vm, _: Args) -> R {

@@ -1,0 +1,15 @@
+> key Control+v
+-paste ta "Some text to copy\n\n" text/plain,text/html
+-beforeinput ta insertFromPaste "Some text to copy\n\n"
+-input ta insertFromPaste "Some text to copy\n\n"
++paste ta "Some text to copy" text/plain
++beforeinput ta insertFromPaste "Some text to copy"
++input ta insertFromPaste "Some text to copy"
+> eval v(ta)
+-"Some text to copy\n\n" 19 19
++"Some text to copy" 17 17
+> key Control+v
+-input nu insertFromPaste "e"
++input nu insertFromPaste "ee"
+> type x
+-beforeinput ro insertText "x"

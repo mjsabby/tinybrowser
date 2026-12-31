@@ -792,6 +792,14 @@
   return {
     ...all,
     fetch,
+    /** What a form sends and the type of it. Without a type it goes into the address. */
+    $formBody: (form, by, type) => {
+      const list = new FormData(form, by ?? undefined);
+      if (type === "multipart/form-data") return readBody(list);
+      const pairs = [...list].map(([k, v]) => [k, typeof v === "string" ? v.replace(/\r?\n/g, "\r\n") : v.name]);
+      if (type === "text/plain") return [encoder(pairs.map(([k, v]) => `${k}=${v}\r\n`).join("")), type];
+      return [encoder(new URLSearchParams(pairs).toString()), "application/x-www-form-urlencoded"];
+    },
     $blobBytes: (b) => (b instanceof Blob ? bytesOf(b) : null),
     $makeBlob: (bytes, type) => new Blob([bytes], { type }),
     $makeFile: (bytes, name, type, lastModified) => new File([bytes], name, { type, lastModified }),

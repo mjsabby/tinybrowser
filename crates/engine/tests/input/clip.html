@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>T</title><style>body{margin:0;font:16px Arial}</style></head><body>
+<p id="p">Some text to copy</p><input id="i" value="field value"><textarea id="ta"></textarea><input id="pw" type="password" value="secret"><input id="ml" maxlength="5"><input id="nu" type="number"><input id="ro" readonly value="only">
+<script src="log.js"></script><script>
+watchForms(); watch('copy cut paste', (e) => JSON.stringify(e.clipboardData.getData('text/plain')) + ' ' + [...e.clipboardData.types].join());
+const v = (n) => log(JSON.stringify(n.value), n.selectionStart, n.selectionEnd);
+</script></body></html>

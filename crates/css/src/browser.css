@@ -99,14 +99,17 @@ details[open] > summary { list-style-type: disclosure-open }
 input, textarea, select, button {
   display: inline-block; margin: 0; font: 13.3333px Arial, sans-serif; letter-spacing: normal; word-spacing: normal;
   line-height: normal; text-transform: none; text-indent: 0; text-shadow: none; text-align: start; color: FieldText;
-  box-sizing: border-box; appearance: auto;
+  appearance: auto;
+}
+select, button, input:is([type=button], [type=submit], [type=reset], [type=color], [type=checkbox], [type=radio]) {
+  box-sizing: border-box;
 }
 input, textarea, select { background-color: Field; border: 2px inset light-dark(#767676, #858585); cursor: text }
 input { padding: 1px 2px }
 input, textarea { overflow: hidden }
 textarea {
   padding: 2px; border-width: 1px; border-style: solid; font-family: monospace; white-space: pre-wrap;
-  overflow: auto; resize: both; overflow-wrap: break-word; flex-direction: column; box-sizing: content-box;
+  overflow: auto; resize: both; overflow-wrap: break-word; flex-direction: column;
 }
 select {
   border-width: 1px; border-style: solid; border-radius: 0; cursor: default; white-space: pre; align-items: center;
@@ -119,7 +122,7 @@ button, input:is([type=button], [type=submit], [type=reset], [type=color]) {
 }
 button { white-space-collapse: inherit; text-wrap-mode: inherit }
 button { white-space: normal }
-input[type=color] { padding: 1px 2px; width: 50px; height: 27px }
+input[type=color] { border: 1px solid ButtonBorder; padding: 1px 2px; width: 50px; height: 27px }
 input[type=file] { padding: 0; border: none; background: none; cursor: default; overflow: hidden; white-space: pre }
 input::file-selector-button {
   padding: 1px 6px; border: 2px outset ButtonBorder; background-color: ButtonFace; color: ButtonText; margin-right: 4px;

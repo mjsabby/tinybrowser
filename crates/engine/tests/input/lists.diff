@@ -1,0 +1,6 @@
+> type 0930p
++input dt  
++change dt 
+> eval log(dt.value)
+-
++2024-12-25T21:30

@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>T</title><style>body{margin:0;font:16px Arial} div.r{height:40px}</style></head><body>
+<form id="f" action="#sent">
+<div class="r"><label id="l1">Name <b id="lb">bold</b> <input id="i1" required></label></div>
+<div class="r"><label id="l2" for="c1">Check</label><input id="c1" type="checkbox"><label id="l3"><input id="r1" type="radio" name="r">one</label><label id="l4"><input id="r2" type="radio" name="r">two</label></div>
+<div class="r"><input id="ra" type="range" style="width:200px;margin:0"><input id="nu" type="number" min="1" max="9" step="2" value="3"></div>
+<div style="height:120px"><select id="m" multiple size="5" style="width:100px"><option id="o1">One<option id="o2">Two<option id="o3" disabled>Three<option id="o4">Four<option id="o5">Five</select></div>
+<div class="r"><button id="b1" name="b" value="1">Send</button><button id="b2" type="button">Nothing</button><button id="b3" type="reset">Reset</button><button id="b4" formnovalidate>Anyway</button></div>
+</form>
+<details id="de"><summary id="su">More <i id="sui">text</i></summary><p id="inner">inside</p></details>
+<fieldset id="fs" disabled><input id="off" type="checkbox"><button id="offb">x</button></fieldset>
+<script src="log.js"></script><script>
+watch('click', mouse); watch(FOCUS, (e) => 'from ' + name(e.relatedTarget)); watchForms();
+watch('toggle', (e) => e.newState);
+f.addEventListener('submit', (e) => { log([...new FormData(f, e.submitter)].join(' ')); e.preventDefault(); });
+const sel = () => log([...m.selectedOptions].map((o) => o.id).join());
+c1.addEventListener('click', (e) => log('checked', c1.checked));
+</script></body></html>

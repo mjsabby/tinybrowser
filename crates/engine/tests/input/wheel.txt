@@ -1,0 +1,57 @@
+move #a
+wheel 0 100
+eval at()
+wheel 50 0
+eval at()
+wheel 0 1000
+eval at()
+wait 600
+wheel 0 100
+eval at()
+eval scrollTo(0, 0); a.scrollTop = 0
+wait 600
+move #b
+wheel 0 60
+eval at()
+eval scrollTo(0, 0)
+wait 600
+move #c
+wheel 0 200
+wait 600
+wheel 0 200
+eval at()
+move #h
+wheel 100 0
+eval at()
+hold Shift
+wheel 0 100
+release Shift
+eval at()
+wait 600
+move #p
+wheel 0 100
+eval at()
+move #ta
+wheel 0 20
+wait 300
+eval at()
+key PageDown
+wait 500
+eval at()
+key Home
+wait 500
+eval at()
+key End
+wait 500
+eval at()
+key ArrowUp
+wait 300
+eval at()
+key Home
+wait 500
+key Space
+wait 500
+eval at()
+key Shift+Space
+wait 500
+eval at()

@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>T</title><style>body{margin:0;font:16px Arial} #a{width:200px;height:200px;overflow:auto;background:#eee}#a>div{height:600px}#b{position:absolute;left:300px;top:0;width:100px;height:100px;background:#9cf}#n{position:absolute;left:300px;top:150px;width:100px;height:100px;background:#fc9;touch-action:none}#p{position:absolute;left:300px;top:300px;width:100px;height:100px;background:#c9f}</style></head><body>
+<div id="a"><div id="ai"></div></div><div id="b"></div><div id="n"></div><div id="p"></div><button id="bu" style="position:absolute;left:500px;top:0;height:40px">Press</button><input id="i" style="position:absolute;left:500px;top:100px;height:40px" value="text">
+<div style="height:2000px" id="tall"></div>
+<script src="log.js"></script><script>
+watch(MOUSE, mouse); watch(POINTER, pointer);
+const list = (l) => [...l].map((t) => Math.round(t.clientX) + ',' + Math.round(t.clientY)).join(' ');
+watch('touchstart touchmove touchend touchcancel', (e) => [list(e.touches), '|', list(e.targetTouches), '|', list(e.changedTouches), e.cancelable].join(' '));
+watch(FOCUS, (e) => 'from ' + name(e.relatedTarget));
+p.addEventListener('touchstart', (e) => e.preventDefault());
+const at = () => log(a.scrollTop > 40, scrollY > 40);
+</script></body></html>

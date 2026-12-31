@@ -1,0 +1,56 @@
+click #b1
+eval st()
+click #in
+eval st()
+click #nest
+eval st()
+click #po2
+eval st()
+click #in
+eval st()
+click 300 400
+eval st()
+click #b1
+key Escape
+eval st()
+click #b1
+click #b1
+eval st()
+click #b4
+click 300 400
+eval st()
+key Escape
+eval st()
+click #b4
+eval st()
+click #b2
+eval st()
+click #out
+eval st()
+key Tab
+key Tab
+eval st()
+type a
+key Escape
+eval st()
+click #b2
+click #ok
+eval st()
+click #b2
+eval di.addEventListener('cancel', (e) => e.preventDefault(), { once: true })
+key Escape
+eval st()
+click #cl
+eval st()
+click #b3
+click #b5
+eval st()
+click #ap
+eval st()
+click 600 400
+eval st()
+eval di.show(); st()
+key Escape
+eval st()
+eval di.close(); st()
+eval st()

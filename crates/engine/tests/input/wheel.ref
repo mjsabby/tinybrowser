@@ -1,0 +1,84 @@
+> move #a
+> wheel 0 100
+wheel ai 0 100 0 true 
+> eval at()
+0,100 0,0 0,0 0,0 0 0 0
+> wheel 50 0
+wheel ai 50 0 0 true 
+> eval at()
+50,100 0,0 0,0 0,0 0 0 0
+> wheel 0 1000
+wheel ai 0 1000 0 true 
+> eval at()
+50,400 0,0 0,0 0,0 0 0 0
+> wait 600
+> wheel 0 100
+wheel ai 0 100 0 true 
+> eval at()
+50,400 0,0 0,0 0,0 0 100 0
+> eval scrollTo(0, 0); a.scrollTop = 0
+> wait 600
+> move #b
+> wheel 0 60
+wheel bi 0 60 0 true 
+> eval at()
+50,0 0,0 0,0 0,0 0 60 0
+> eval scrollTo(0, 0)
+> wait 600
+> move #c
+> wheel 0 200
+wheel ci 0 200 0 true 
+> wait 600
+> wheel 0 200
+wheel ci 0 200 0 true 
+> eval at()
+50,0 0,0 0,50 0,0 0 0 0
+> move #h
+> wheel 100 0
+wheel hi 100 0 0 true 
+> eval at()
+50,0 0,0 0,50 100,0 0 0 0
+> hold Shift
+> wheel 0 100
+wheel hi 0 100 0 true shift
+> release Shift
+> eval at()
+50,0 0,0 0,50 200,0 0 0 0
+> wait 600
+> move #p
+> wheel 0 100
+wheel p 0 100 0 true 
+> eval at()
+50,0 0,0 0,50 200,0 0 0 0
+> move #ta
+> wheel 0 20
+wheel ta 0 20 0 true 
+> wait 300
+> eval at()
+50,0 0,0 0,50 200,0 0 0 20
+> key PageDown
+> wait 500
+> eval at()
+50,0 0,0 0,50 200,0 0 525 20
+> key Home
+> wait 500
+> eval at()
+50,0 0,0 0,50 200,0 0 0 20
+> key End
+> wait 500
+> eval at()
+50,0 0,0 0,50 200,0 0 1600 20
+> key ArrowUp
+> wait 300
+> eval at()
+50,0 0,0 0,50 200,0 0 1560 20
+> key Home
+> wait 500
+> key Space
+> wait 500
+> eval at()
+50,0 0,0 0,50 200,0 0 525 20
+> key Shift+Space
+> wait 500
+> eval at()
+50,0 0,0 0,50 200,0 0 0 20

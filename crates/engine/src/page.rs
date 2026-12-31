@@ -922,7 +922,27 @@ impl Page {
 
     /// The smallest rectangle around an element, in CSS pixels of the window.
     pub fn bounds(&self, node: NodeId) -> Rect {
+        if self.doc.is_element(node, names::OPTION) || self.doc.is_element(node, names::OPTGROUP) {
+            return self.row_bounds(node);
+        }
         self.geometry(|g| union(&g.rects(node)))
+    }
+
+    /// The row of an option in a list that is always open.
+    fn row_bounds(&self, node: NodeId) -> Rect {
+        let find = || {
+            let select = self.doc.ancestors(node).find(|a| self.doc.is_element(*a, names::SELECT))?;
+            if !crate::forms::look::is_list(&self.doc, select) {
+                return None;
+            }
+            let i = crate::forms::look::list_rows(&self.doc, select).iter().position(|r| r.0 == node)?;
+            let c = self.layout.placed(self.box_of(select)?)?.fragment.content_area().rect();
+            let h = self.forms.row_height(&self.doc, &self.fonts, select, self.styler.style(select)?);
+            let at = self.bounds(select);
+            let y = at.y + c.y + i as f32 * h - self.forms.get(select).map_or(0.0, |c| c.scroll.1);
+            Some(Rect::new(at.x + c.x, y, c.w, h))
+        };
+        find().unwrap_or_default()
     }
 
     // ---- scrolling ---------------------------------------------------------------------------

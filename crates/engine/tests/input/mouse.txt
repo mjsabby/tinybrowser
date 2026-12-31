@@ -1,0 +1,28 @@
+move 100 100
+move 110 100
+move 20 20
+move 350 50
+down
+up
+click #d
+double #d
+move #c
+down right
+up right
+down middle
+up middle
+move #b
+down
+move #c
+up
+move #cap
+down
+move #c
+move #b
+up
+click #off
+click #link
+click #t
+hold Control
+click #c
+release Control

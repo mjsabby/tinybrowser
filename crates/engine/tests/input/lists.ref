@@ -1,0 +1,229 @@
+> key Tab
+focus s 
+> key ArrowDown
+input s  
+change s 
+> key ArrowDown
+input s  
+change s 
+> key ArrowDown
+input s  
+change s 
+> eval on(s)
+d
+> key ArrowDown
+> key Home
+input s  
+change s 
+> eval on(s)
+a
+> type b
+input s  
+change s 
+> eval on(s)
+b
+> wait 1200
+> type b
+input s  
+change s 
+> eval on(s)
+b2
+> wait 1200
+> type bl
+input s  
+change s 
+input s  
+change s 
+> eval on(s)
+b2
+> wait 1200
+> type da
+input s  
+change s 
+> eval on(s)
+d
+> key PageUp
+input s  
+change s 
+> eval on(s)
+b
+> key End
+input s  
+change s 
+> eval on(s)
+d
+> key Tab
+blur s 
+focus l 
+> key ArrowDown
+input l  
+change l 
+> eval on(l)
+x
+> key ArrowDown
+input l  
+change l 
+> key ArrowDown
+input l  
+change l 
+> eval on(l)
+z
+> key End
+input l  
+change l 
+> eval on(l)
+v
+> key Home
+input l  
+change l 
+> eval on(l)
+x
+> type z
+input l  
+change l 
+> eval on(l)
+z
+> key Tab
+blur l 
+focus m 
+> key ArrowDown
+input m  
+change m 
+> eval on(m)
+1
+> key ArrowDown
+input m  
+change m 
+> eval on(m)
+2
+> key Shift+ArrowDown
+input m  
+change m 
+> eval on(m)
+2,3
+> key Control+a
+input m  
+change m 
+> eval on(m)
+1,2,3,4
+> key Tab
+blur m 
+focus da 
+> key ArrowUp
+input da  
+change da 
+> eval log(da.value)
+2024-03-29
+> key ArrowRight
+> key ArrowDown
+input da  
+change da 
+> eval log(da.value)
+2024-03-28
+> type 15
+input da  
+change da 
+input da  
+change da 
+> eval log(da.value)
+2024-03-15
+> type 2023
+input da  
+change da 
+input da  
+change da 
+input da  
+change da 
+input da  
+change da 
+> eval log(da.value)
+2023-03-15
+> key ArrowLeft
+> key Backspace
+input da  
+change da 
+> eval log(JSON.stringify(da.value), da.validity.badInput)
+"" true
+> type 7
+input da  
+change da 
+> eval log(da.value)
+2023-03-07
+> eval ti.focus()
+blur da 
+focus ti 
+> key ArrowUp
+input ti  
+change ti 
+> eval log(ti.value)
+14:05
+> key ArrowRight
+> type 30
+input ti  
+change ti 
+input ti  
+change ti 
+> eval log(ti.value)
+14:30
+> type a
+input ti  
+change ti 
+> eval log(ti.value)
+02:30
+> key Backspace
+input ti  
+change ti 
+> eval log(JSON.stringify(ti.value))
+""
+> eval dt.focus()
+blur ti 
+focus dt 
+> type 12252024
+> type 0930p
+> eval log(dt.value)
+
+> eval mo.focus()
+blur dt 
+focus mo 
+> key ArrowUp
+input mo  
+change mo 
+> eval log(mo.value)
+2024-06
+> eval we.focus()
+blur mo 
+focus we 
+> key ArrowDown
+input we  
+change we 
+> eval log(we.value)
+2024-W08
+> eval ra.focus()
+blur we 
+focus ra 
+> key ArrowRight
+input ra  
+change ra 
+> key ArrowUp
+input ra  
+change ra 
+> eval log(ra.value)
+35
+> key PageDown
+input ra  
+change ra 
+> eval log(ra.value)
+30
+> key PageUp
+input ra  
+change ra 
+> key Home
+input ra  
+change ra 
+> eval log(ra.value)
+0
+> key End
+input ra  
+change ra 
+> eval log(ra.value)
+50

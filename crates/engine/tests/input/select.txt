@@ -1,0 +1,90 @@
+click #p1 3 10
+eval s()
+move #p1 40 10
+down
+move #p1 100 10
+eval s()
+move #p1 160 10
+up
+eval s()
+double #b
+eval s()
+triple #b
+eval s()
+move #p2 60 10
+down
+move #p1 60 10
+up
+eval s()
+hold Shift
+click #p3 40 10
+release Shift
+eval s()
+key Shift+ArrowRight
+eval s()
+key Shift+ArrowLeft
+key Shift+ArrowLeft
+eval s()
+key Shift+Control+ArrowLeft
+eval s()
+click #no 40 10
+eval s()
+move #p1 60 10
+down
+move #p3 40 10
+up
+eval s()
+click #bu
+eval s()
+click #p2 30 10
+key Control+a
+eval s()
+click #i 45 10
+eval t(i); s()
+double #i 45 10
+eval t(i); s()
+triple #i 45 10
+eval t(i)
+click #i 5 10
+move #i 100 10
+down
+move #i 30 10
+up
+eval t(i)
+click #i 160 10
+move #i 30 10
+down
+move #i 100 10
+move #i 300 10
+up
+eval t(i)
+hold Shift
+click #i 60 10
+release Shift
+eval t(i)
+double #ta 60 25
+eval t(ta)
+triple #ta 60 25
+eval t(ta)
+click #ta 60 25
+eval t(ta)
+key Shift+ArrowUp
+eval t(ta)
+key ArrowDown
+key ArrowDown
+eval t(ta)
+key Shift+Home
+eval t(ta)
+key Control+End
+key Control+Shift+ArrowLeft
+eval t(ta)
+key Control+Home
+key End
+eval t(ta)
+key ArrowRight
+key End
+key ArrowDown
+eval t(ta)
+key ArrowUp
+key ArrowUp
+eval t(ta)

@@ -1,0 +1,255 @@
+> click #b1
+focus b1 from -
+focusin b1 from -
+click b1 0 0 1  
+beforetoggle po closed open
+toggle po closed open
+> eval st()
+true false false false false "" b1
+> click #in
+blur b1 from in
+focusout b1 from in
+focus in from b1
+focusin in from b1
+click in 0 0 1  
+> eval st()
+true false false false false "" in
+> click #nest
+blur in from nest
+focusout in from nest
+focus nest from in
+focusin nest from in
+click nest 0 0 1  
+beforetoggle po2 closed open
+toggle po2 closed open
+> eval st()
+true true false false false "" nest
+> click #po2
+blur nest from -
+focusout nest from -
+click po2 0 0 1  
+> eval st()
+true true false false false "" body
+> click #in
+focus in from -
+focusin in from -
+beforetoggle po2 open closed
+click in 0 0 1  
+toggle po2 open closed
+> eval st()
+true false false false false "" in
+> click 300 400
+blur in from -
+focusout in from -
+beforetoggle po open closed
+click html 0 0 1  
+toggle po open closed
+> eval st()
+false false false false false "" body
+> click #b1
+focus b1 from -
+focusin b1 from -
+click b1 0 0 1  
+beforetoggle po closed open
+toggle po closed open
+> key Escape
+beforetoggle po open closed
+toggle po open closed
+> eval st()
+false false false false false "" b1
+> click #b1
+click b1 0 0 1  
+beforetoggle po closed open
+toggle po closed open
+> click #b1
+click b1 0 0 1  
+beforetoggle po open closed
+toggle po open closed
+> eval st()
+false false false false false "" b1
+> click #b4
+blur b1 from b4
+focusout b1 from b4
+focus b4 from b1
+focusin b4 from b1
+click b4 0 0 1  
+beforetoggle ma closed open
+toggle ma closed open
+> click 300 400
+blur b4 from -
+focusout b4 from -
+click html 0 0 1  
+> eval st()
+false false true false false "" body
+> key Escape
+> eval st()
+false false true false false "" body
+> click #b4
+focus b4 from -
+focusin b4 from -
+click b4 0 0 1  
+beforetoggle ma open closed
+toggle ma open closed
+> eval st()
+false false false false false "" b4
+> click #b2
+blur b4 from b2
+focusout b4 from b2
+focus b2 from b4
+focusin b2 from b4
+click b2 0 0 1  
+command di show-modal b2
+beforetoggle di closed open
+blur b2 from fi
+focusout b2 from fi
+focus fi from b2
+focusin fi from b2
+toggle di closed open
+> eval st()
+false false false true false "" fi
+> click #out
+blur fi from di
+focusout fi from di
+focus di from fi
+focusin di from fi
+click di 0 0 1  
+> eval st()
+false false false true false "" di
+> key Tab
+blur di from fi
+focusout di from fi
+focus fi from di
+focusin fi from di
+> key Tab
+blur fi from ok
+focusout fi from ok
+focus ok from fi
+focusin ok from fi
+> eval st()
+false false false true false "" ok
+> type a
+> key Escape
+cancel di 
+beforetoggle di open closed
+blur ok from b2
+focusout ok from b2
+focus b2 from ok
+focusin b2 from ok
+close di 
+toggle di open closed
+> eval st()
+false false false false false "" b2
+> click #b2
+click b2 0 0 1  
+command di show-modal b2
+beforetoggle di closed open
+blur b2 from fi
+focusout b2 from fi
+focus fi from b2
+focusin fi from b2
+toggle di closed open
+> click #ok
+blur fi from ok
+focusout fi from ok
+focus ok from fi
+focusin ok from fi
+click ok 0 0 1  
+submit form ok
+beforetoggle di open closed
+blur ok from b2
+focus b2 from ok
+focusout ok from b2
+focusin b2 from ok
+close di 
+toggle di open closed
+> eval st()
+false false false false false "yes" b2
+> click #b2
+click b2 0 0 1  
+command di show-modal b2
+beforetoggle di closed open
+blur b2 from fi
+focusout b2 from fi
+focus fi from b2
+focusin fi from b2
+toggle di closed open
+> eval di.addEventListener('cancel', (e) => e.preventDefault(), { once: true })
+> key Escape
+cancel di 
+> eval st()
+false false false true false "yes" fi
+> click #cl
+blur fi from cl
+focusout fi from cl
+focus cl from fi
+focusin cl from fi
+click cl 0 0 1  
+command di close cl
+beforetoggle di open closed
+blur cl from b2
+focusout cl from b2
+focus b2 from cl
+focusin b2 from cl
+close di 
+toggle di open closed
+> eval st()
+false false false false false "yes" b2
+> click #b3
+blur b2 from b3
+focusout b2 from b3
+focus b3 from b2
+focusin b3 from b2
+click b3 0 0 1  
+command cu --own b3
+> click #b5
+blur b3 from b5
+focusout b3 from b5
+focus b5 from b3
+focusin b5 from b3
+click b5 0 0 1  
+command any show-modal b5
+beforetoggle any closed open
+blur b5 from any
+focusout b5 from any
+focus any from b5
+focusin any from b5
+toggle any closed open
+> eval st()
+false false false false true "yes" any
+> click #ap
+click ap 0 0 1  
+> eval st()
+false false false false true "yes" any
+> click 600 400
+cancel any 
+beforetoggle any open closed
+blur any from b5
+focusout any from b5
+focus b5 from any
+focusin b5 from any
+close any 
+toggle any open closed
+> eval st()
+false false false false false "yes" b5
+> eval di.show(); st()
+beforetoggle di closed open
+blur b5 from fi
+focusout b5 from fi
+focus fi from b5
+focusin fi from b5
+false false false true false "yes" fi
+toggle di closed open
+> key Escape
+> eval st()
+false false false true false "yes" fi
+> eval di.close(); st()
+beforetoggle di open closed
+blur fi from b5
+focusout fi from b5
+focus b5 from fi
+focusin b5 from fi
+false false false false false "yes" b5
+close di 
+toggle di open closed
+> eval st()
+false false false false false "yes" b5

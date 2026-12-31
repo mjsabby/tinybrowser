@@ -281,6 +281,17 @@ impl Styler {
         Some(style)
     }
 
+    /// Finds out how selected text looks in an element, if the page says something about it.
+    /// Later updates keep it up to date.
+    pub fn prepare_selection(&mut self, doc: &Document, env: &dyn Env, node: NodeId) {
+        if !self.set.has_selection || self.generated(node, Pseudo::Selection).is_some() || self.style(node).is_none() {
+            return;
+        }
+        if self.find_rules(doc, env, node).1.iter().any(|m| m.0 == Pseudo::Selection) {
+            self.pseudo(doc, env, node, Pseudo::Selection);
+        }
+    }
+
     /// The style of an element that has none because it is not displayed.
     pub fn compute_hidden(&self, doc: &Document, env: &dyn Env, node: NodeId) -> Option<Rc<Style>> {
         doc.element(node)?;

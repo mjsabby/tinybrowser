@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Keys</title><style>body{margin:0;font:16px Arial}</style></head>
+<body><form id="f" action="#sent"><input id="i" value="start"><input id="n" type="number" value="3"><textarea id="ta">one
+two</textarea><input id="ch" type="checkbox"><input id="r1" type="radio" name="r"><input id="r2" type="radio" name="r" checked><input id="r3" type="radio" name="r">
+<select id="s"><option>One<option>Two<option>Three</select><input id="ra" type="range"><button id="b1">Send</button><a id="l" href="#z">link</a><div id="tab" tabindex="0">t</div><div id="first" tabindex="1">first</div></form>
+<details id="de"><summary id="su">More</summary>text</details>
+<script src="log.js"></script><script>all(); f.addEventListener('submit', (e) => e.preventDefault());
+const st = (n) => log(n.id, JSON.stringify(n.value), n.selectionStart, n.selectionEnd, n.selectionDirection, n.checked);</script></body></html>

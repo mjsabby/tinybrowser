@@ -3,10 +3,10 @@
 use crate::forms::look::Look as FormLook;
 use crate::js::{self, animation, checkpoint, observers, window};
 use crate::load;
-use crate::page::{Page, page};
+use crate::page::{Page, PageEnv, page};
 use crate::view::Wait;
 use std::time::Duration;
-use tb_dom::{Document, Namespace, NodeId, names};
+use tb_dom::{Namespace, NodeId, names};
 use tb_gfx::{IRect, Image, Rect};
 use tb_js::Vm;
 use tb_layout::{BoxId, Natural};
@@ -59,7 +59,7 @@ impl Source for PageSource<'_> {
         }
     }
     fn selected(&self, node: NodeId) -> Option<(u32, u32)> {
-        self.0.js.selection.part_of(&self.0.doc, node)
+        self.0.js.selection.part_of(&self.0.doc, node).filter(|_| self.0.is_selectable(node))
     }
     fn handle(&self, node: NodeId, vertical: bool) -> Handle {
         self.0.input.handle(self.0, node, vertical)
@@ -78,6 +78,7 @@ const MAX_AREAS: usize = 24;
 impl Page {
     /// Makes a new scene and returns the areas in which it differs from the one before.
     fn make_scene(&mut self) -> Vec<IRect> {
+        self.prepare_selection();
         let window = self.window();
         let mut cache = std::mem::take(&mut self.cache);
         let base = self.shared.config.background;
@@ -112,6 +113,27 @@ impl Page {
             out = vec![all];
         }
         out
+    }
+
+    /// Finds the styles of what is selected.
+    fn prepare_selection(&mut self) {
+        let mut nodes: Vec<NodeId> = self.input.focus.into_iter().collect();
+        if let Some((start, end)) = self.js.selection.range() {
+            let top = js::range::common(&self.doc, start.node, end.node);
+            let texts =
+                self.doc.subtree(top).into_iter().filter(|n| self.js.selection.part_of(&self.doc, *n).is_some());
+            nodes.extend(texts.filter_map(|n| self.doc.parent(n)));
+        }
+        let mut done = std::collections::HashSet::new();
+        let env = PageEnv { fonts: &self.fonts, base: &self.base };
+        for n in nodes {
+            for n in [n].into_iter().chain(self.doc.ancestors(n)) {
+                if !done.insert(n) {
+                    break;
+                }
+                self.styler.prepare_selection(&self.doc, &env, n);
+            }
+        }
     }
 
     /// Brings the list of what is where in the window up to date, for finding out what is at
@@ -219,9 +241,4 @@ pub(crate) fn wait(vm: &mut Vm) -> Wait {
         Some(t) => Wait::Until(Duration::from_secs_f64((t - now).max(0.0) / 1000.0)),
         None => Wait::Idle,
     }
-}
-
-/// The element that the window's offset belongs to.
-pub(crate) fn is_window(p: &Page, node: NodeId) -> bool {
-    node == Document::ROOT || p.doc.document_element() == Some(node)
 }

@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>T</title><style>body{margin:0;font:16px Arial} p{margin:10px 0;line-height:20px}</style></head><body>
+<p id="p1">The <b id="b">quick</b> brown fox jumps over the lazy dog.</p>
+<p id="p2">Second line of text here.</p>
+<p id="no" style="user-select:none">Not to be selected.</p>
+<p id="p3">Third one.</p>
+<input id="i" value="some words in a field"><textarea id="ta" rows="4" cols="20">first line
+second line here
+third</textarea><button id="bu">Button</button>
+<script src="log.js"></script><script>
+watch('selectstart select', () => '');
+document.addEventListener('selectionchange', () => 0);
+const s = () => { const s = getSelection(); log(JSON.stringify(s.toString()), s.type, s.rangeCount, s.anchorNode?.nodeName, s.anchorOffset, s.focusNode?.nodeName, s.focusOffset, s.direction); };
+const t = (n) => log(JSON.stringify(n.value.slice(n.selectionStart, n.selectionEnd)), n.selectionStart, n.selectionEnd, n.selectionDirection);
+</script></body></html>

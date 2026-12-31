@@ -1,0 +1,20 @@
+move #s
+down
+move 52 50
+move 80 50
+move 150 50
+move 250 50
+move 260 50
+up
+move #s
+down
+move 80 50
+move 450 50
+up
+eval s.addEventListener('dragstart', (e) => e.preventDefault(), { once: true })
+move #s
+down
+move 80 50
+move 250 50
+up
+click #s

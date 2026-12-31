@@ -287,7 +287,9 @@ impl Page {
         let top = if self.doc.node(top).text().is_some() { self.doc.parent(top).unwrap_or(top) } else { top };
         let mut texts = std::collections::HashMap::new();
         for n in self.doc.subtree(top) {
-            if let Some((a, b)) = self.js.selection.part_of(&self.doc, n) {
+            if let Some((a, b)) = self.js.selection.part_of(&self.doc, n)
+                && self.is_selectable(n)
+            {
                 texts.insert(n, (a as usize, b as usize));
             }
         }
@@ -340,7 +342,7 @@ fn is_inside(doc: &Document, n: NodeId, start: &Edge, end: &Edge) -> bool {
 }
 
 /// The smallest tree that has both.
-fn common(doc: &Document, a: NodeId, b: NodeId) -> NodeId {
+pub(crate) fn common(doc: &Document, a: NodeId, b: NodeId) -> NodeId {
     [a].into_iter().chain(doc.ancestors(a)).find(|n| doc.contains(*n, b)).unwrap_or(a)
 }
 

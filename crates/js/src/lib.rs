@@ -25,6 +25,7 @@ pub mod vm;
 
 pub use builtins::date::TimeZone;
 pub use builtins::inspect::inspect;
+pub use builtins::intl::{DateNames, date_names};
 pub use builtins::{from_base64, parse_json, structured_clone, to_base64, to_json};
 pub use heap::{Heap, Marker};
 pub use object::{Args, ElemType, HostRef, Kind, NativeFn};

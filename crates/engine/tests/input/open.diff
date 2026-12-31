@@ -1,0 +1,5 @@
+> click #ok
+-focus b2 from ok
++focus b2 from ok
+> click 600 400
++click any 0 0 1  

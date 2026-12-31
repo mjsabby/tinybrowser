@@ -1,0 +1,55 @@
+> move #s
+> down
+pointerdown s 0 1 0  
+mousedown s 0 1 1  
+> move 52 50
+> move 80 50
+dragstart s none uninitialized  - 50 50
+pointercancel s 0 0 0  
+dragenter s move move text/plain - 80 50
+> move 150 50
+dragenter html move move text/plain s 150 50
+dragleave s none move text/plain html 150 50
+> move 250 50
+dragenter t move move text/plain html 250 50
+dragleave html none move text/plain t 250 50
+> move 260 50
+dragover t move move text/plain - 260 50
+> up
+dragover t move move text/plain - 260 50
+drop t move move text/plain - 260 50
+got hello
+dragend s move move text/plain - 260 50
+> move #s
+> down
+pointerdown s 0 1 0  
+mousedown s 0 1 1  
+> move 80 50
+dragstart s none uninitialized  - 50 50
+pointercancel s 0 0 0  
+dragenter s move move text/plain - 80 50
+> move 450 50
+dragenter u move move text/plain s 450 50
+dragleave s none move text/plain u 450 50
+> up
+dragover u move move text/plain - 450 50
+dragleave u none move text/plain - 450 50
+dragend s none move text/plain - 450 50
+> eval s.addEventListener('dragstart', (e) => e.preventDefault(), { once: true })
+> move #s
+> down
+pointerdown s 0 1 0  
+mousedown s 0 1 1  
+> move 80 50
+dragstart s none uninitialized  - 50 50
+> move 250 50
+> up
+pointerup t 0 0 0  
+mouseup t 0 0 1  
+click body 0 0 1  
+> click #s
+pointerdown s 0 1 0  
+mousedown s 0 1 1  
+pointerup s 0 0 0  
+mouseup s 0 0 1  
+click s 0 0 1  

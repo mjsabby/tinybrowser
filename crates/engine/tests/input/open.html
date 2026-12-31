@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>T</title><style>body{margin:0;font:16px Arial} dialog{margin:100px;width:300px;height:100px;padding:0}[popover]{margin:0;left:400px;top:0;width:100px;height:100px;padding:0}#po2{left:500px}</style></head><body>
+<button id="b1" popovertarget="po">Menu</button><button id="b2" commandfor="di" command="show-modal">Dialog</button><button id="b3" commandfor="cu" command="--own">Own</button>
+<button id="b4" popovertarget="ma">Manual</button><button id="b5" commandfor="any" command="show-modal">Any</button><input id="out">
+<div id="po" popover><button id="in">In</button><button id="nest" popovertarget="po2">Next</button></div><div id="po2" popover>Two</div><div id="ma" popover="manual" style="top:200px">Manual</div>
+<dialog id="di"><form method="dialog"><input id="fi"><button id="ok" value="yes">OK</button></form><button id="cl" commandfor="di" command="close">Close</button></dialog>
+<dialog id="any" closedby="any"><p id="ap">Text</p></dialog><p id="cu"></p>
+<script src="log.js"></script><script>
+watch('beforetoggle toggle', (e) => e.oldState + ' ' + e.newState); watch('close cancel', () => ''); watch('command', (e) => e.command + ' ' + name(e.source)); watch('click', mouse); watch(FOCUS, (e) => 'from ' + name(e.relatedTarget)); watch('submit', (e) => name(e.submitter));
+const st = () => log(po.matches(':popover-open'), po2.matches(':popover-open'), ma.matches(':popover-open'), di.open, any.open, JSON.stringify(di.returnValue), name(document.activeElement));
+</script></body></html>

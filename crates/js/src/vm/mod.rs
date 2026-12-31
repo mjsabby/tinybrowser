@@ -706,6 +706,11 @@ impl Vm {
     pub fn set_timezone(&mut self, tz: builtins::date::TimeZone) {
         self.timezone = tz;
     }
+    /// The time of day where the user is, in milliseconds as if it were that of UTC.
+    pub fn local_now(&self) -> f64 {
+        let now = self.host.now();
+        now + self.timezone.offset(now)
+    }
     /// Sets the locale used when script names none, such as `en-US`.
     pub fn set_locale(&mut self, tag: &str) {
         self.locale = tag.to_owned();

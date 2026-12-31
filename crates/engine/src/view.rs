@@ -199,10 +199,10 @@ impl View {
             Next::Go(by) => {
                 self.go(by);
             }
-            Next::Load { request, is_new } => self.start(request, is_new),
             Next::Loaded { head, result, is_new } => {
                 let url = Url::parse(&head.url).unwrap_or_else(|| self.page().url.clone());
                 match result {
+                    Ok(data) if load::is_file(&head) => self.events.push_back(load::download(&head, None, data)),
                     Ok(data) => {
                         let kind = head.header("content-type").unwrap_or("text/html");
                         let html = as_html(&data, kind, &url);

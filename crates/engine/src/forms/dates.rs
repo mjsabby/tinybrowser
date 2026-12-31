@@ -211,7 +211,6 @@ pub(crate) struct Dates {
 
 /// A part in the text of a field.
 pub(crate) struct Shown {
-    pub part: Part,
     pub start: usize,
     pub end: usize,
 }
@@ -249,7 +248,7 @@ impl Dates {
                 (Day, None) => out += "dd",
                 (_, None) => out += "--",
             }
-            places.push(Shown { part: *part, start, end: out.len() });
+            places.push(Shown { start, end: out.len() });
             out += after;
         }
         (out, places)
@@ -324,6 +323,18 @@ impl Dates {
                 true
             }
             None => false,
+        }
+    }
+
+    /// Whether anything has been entered that is not in the value yet.
+    pub fn is_set(&self) -> bool {
+        self.set.is_some()
+    }
+
+    /// A sign between two parts ends the first one.
+    pub fn end_part(&mut self, order: &[(Part, &str)]) {
+        if self.typed > 0 {
+            self.move_by(order, 1);
         }
     }
 

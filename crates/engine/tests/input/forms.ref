@@ -1,0 +1,247 @@
+> click #lb
+click lb 0 0 1  
+focus i1 from -
+focusin i1 from -
+click i1 0 0 1  
+> type Jo
+beforeinput i1 insertText "J"
+input i1 insertText "J"
+beforeinput i1 insertText "o"
+input i1 insertText "o"
+> click #l2
+change i1 
+blur i1 from -
+focusout i1 from -
+click l2 0 0 1  
+focus c1 from -
+focusin c1 from -
+click c1 0 0 1  
+checked true
+input c1  
+change c1 
+> click #c1
+click c1 0 0 1  
+checked false
+input c1  
+change c1 
+> eval c1.indeterminate = true
+> click #c1
+click c1 0 0 1  
+checked true
+input c1  
+change c1 
+> eval log(c1.checked, c1.indeterminate)
+true false
+> eval c1.addEventListener('click', (e) => e.preventDefault(), { once: true })
+> click #c1
+click c1 0 0 1  
+checked false
+> eval log(c1.checked, c1.indeterminate)
+true false
+> click #l4
+blur c1 from -
+focusout c1 from -
+click l4 0 0 1  
+focus r2 from -
+focusin r2 from -
+click r2 0 0 1  
+input r2  
+change r2 
+> click #r1
+blur r2 from r1
+focusout r2 from r1
+focus r1 from r2
+focusin r1 from r2
+click r1 0 0 1  
+input r1  
+change r1 
+> click #r1
+click r1 0 0 1  
+> eval r2.addEventListener('click', (e) => e.preventDefault(), { once: true })
+> click #r2
+blur r1 from r2
+focusout r1 from r2
+focus r2 from r1
+focusin r2 from r1
+click r2 0 0 1  
+> eval log(r1.checked, r2.checked)
+true false
+> move #ra 100 8
+> down
+blur r2 from ra
+focusout r2 from ra
+focus ra from r2
+focusin ra from r2
+> move #ra 150 8
+input ra  
+> move #ra 190 8
+input ra  
+> up
+change ra 
+click ra 0 0 1  
+> eval log(ra.value)
+99
+> click #ra 20 8
+input ra  
+change ra 
+click ra 0 0 1  
+> eval log(ra.value)
+7
+> click #o2
+blur ra from m
+focusout ra from m
+focus m from ra
+focusin m from ra
+input m  
+change m 
+click o2 0 0 1  
+> eval sel()
+o2
+> hold Control
+> click #o4
+input m  
+change m 
+click o4 0 0 1  ctrl
+> eval sel()
+o2,o4
+> click #o2
+input m  
+change m 
+click o2 0 0 1  ctrl
+> eval sel()
+o4
+> release Control
+> hold Shift
+> click #o5
+input m  
+change m 
+click o5 0 0 1  shift
+> release Shift
+> eval sel()
+o2,o4,o5
+> move #o1
+> down
+> move #o2
+> move #o4
+> up
+input m  
+change m 
+click m 0 0 1  
+> eval sel()
+o1,o2,o4
+> click #b1
+blur m from b1
+focusout m from b1
+focus b1 from m
+focusin b1 from m
+click b1 0 0 1  
+submit f b1
+r,on b,1
+> click #b2
+blur b1 from b2
+focusout b1 from b2
+focus b2 from b1
+focusin b2 from b1
+click b2 0 0 1  
+> click #su
+blur b2 from su
+focusout b2 from su
+focus su from b2
+focusin su from b2
+click su 0 0 1  
+toggle de open
+> click #sui
+click sui 0 0 1  
+toggle de closed
+> click #su
+click su 0 0 1  
+toggle de open
+> click #inner
+blur su from -
+focusout su from -
+click inner 0 0 1  
+> click #off
+> click #offb
+> eval off.click()
+> eval b1.click()
+click b1 0 0 0  
+submit f b1
+r,on b,1
+> click #b3
+focus b3 from -
+focusin b3 from -
+click b3 0 0 1  
+reset f 
+> eval log(i1.value, c1.checked, ra.value); sel()
+ false 50
+
+> click #b1
+blur b3 from b1
+focusout b3 from b1
+focus b1 from b3
+focusin b1 from b3
+click b1 0 0 1  
+invalid i1 
+blur b1 from i1
+focusout b1 from i1
+focus i1 from b1
+focusin i1 from b1
+> click #b4
+blur i1 from b4
+focusout i1 from b4
+focus b4 from i1
+focusin b4 from i1
+click b4 0 0 1  
+submit f b4
+
+> eval f.requestSubmit()
+invalid i1 
+blur b4 from i1
+focusout b4 from i1
+focus i1 from b4
+focusin i1 from b4
+> eval f.requestSubmit(b4)
+submit f b4
+
+> eval log(location.hash, location.search)
+ 
+> click #nu 10 8
+blur i1 from nu
+focusout i1 from nu
+focus nu from i1
+focusin nu from i1
+click nu 0 0 1  
+> key ArrowUp
+beforeinput nu insertText "5"
+input nu  
+change nu 
+> key ArrowUp
+beforeinput nu insertText "7"
+input nu  
+change nu 
+> key ArrowUp
+beforeinput nu insertText "9"
+input nu  
+change nu 
+> key ArrowUp
+> key Backspace
+beforeinput nu deleteContentBackward null
+input nu deleteContentBackward null
+> type 4
+beforeinput nu insertText "4"
+input nu insertText "4"
+> key Tab
+change nu 
+blur nu from m
+focusout nu from m
+focus m from nu
+focusin m from nu
+> eval log(nu.value, nu.validity.stepMismatch, nu.matches(':user-invalid'))
+4 true true
+> eval document.querySelector('#l1').click()
+click l1 0 0 0  
+blur m from i1
+focusout m from i1
+focus i1 from m
+focusin i1 from m
+click i1 0 0 0  

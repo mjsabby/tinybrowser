@@ -1,0 +1,34 @@
+> double #b
++selectstart #text 
+> triple #b
++selectstart #text 
+> eval s()
+-"The quick brown fox jumps over the lazy dog.\n\n" Range 1 #text 0 P 0 forward
++"The quick brown fox jumps over the lazy dog." Range 1 #text 0 #text 35 forward
+-"line of text here.\n\n\nThird " Range 1 #text 7 #text 6 forward
++"line of text here.\n\nThird " Range 1 #text 7 #text 6 forward
+-"line of text here.\n\n\nThird o" Range 1 #text 7 #text 7 forward
++"line of text here.\n\nThird o" Range 1 #text 7 #text 7 forward
+-"line of text here.\n\n\nThird" Range 1 #text 7 #text 5 forward
++"line of text here.\n\nThird" Range 1 #text 7 #text 5 forward
+-"line of text here.\n\n\n" Range 1 #text 7 P 0 forward
++"line of text here." Range 1 #text 7 #text 0 forward
+-"line of text here.\n\n\n" Range 1 #text 7 P 0 forward
++"line of text here." Range 1 #text 7 #text 0 forward
+-"ck brown fox jumps over the lazy dog.\n\nSecond line of text here.\n\n\nThird " Range 1 #text 3 #text 6 forward
++"ck brown fox jumps over the lazy dog.\n\nSecond line of text here.\n\nThird " Range 1 #text 3 #text 6 forward
+-"ck brown fox jumps over the lazy dog.\n\nSecond line of text here.\n\n\nThird " Range 1 #text 3 #text 6 forward
++"ck brown fox jumps over the lazy dog.\n\nSecond line of text here.\n\nThird " Range 1 #text 3 #text 6 forward
+> click #p2 30 10
++selectstart #text 
+> eval s()
+-"The quick brown fox jumps over the lazy dog.\n\nSecond line of text here.\n\n\nThird one.\n\nButton" Range 1 #text 0 #text 6 forward
++"The quick brown fox jumps over the lazy dog.\n\nSecond line of text here.\n\nThird one.\n\nButton" Range 1 #text 0 #text 1 forward
+> eval t(i); s()
+-"" Caret 1 BODY 9 BODY 9 none
++"" None 0  0  0 none
+-"words" Range 1 BODY 9 BODY 9 forward
++"" None 0  0  0 none
+> eval t(ta)
+-"second line here\n" 11 28 forward
++"second line here" 11 27 forward

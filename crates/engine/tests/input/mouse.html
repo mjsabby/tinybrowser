@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Mouse</title>
+<style>body{margin:0;font:16px Arial}div{box-sizing:border-box}#a{width:200px;height:200px;padding:50px;background:#ddd}#b{width:100px;height:100px;background:#99f}#c{position:absolute;left:300px;top:0;width:100px;height:100px;background:#f99}
+#d{position:absolute;left:300px;top:150px}#cap{position:absolute;left:300px;top:200px;width:80px;height:40px;background:#9f9}</style></head>
+<body><div id="a"><div id="b"></div></div><div id="c"></div><button id="d">Press</button><div id="cap"></div>
+<button id="off" disabled style="position:absolute;left:300px;top:300px">Off</button>
+<p id="t" style="position:absolute;top:350px">Some <b id="bold">bold</b> text</p>
+<a id="link" href="#x" style="position:absolute;top:450px">A link</a>
+<script src="log.js"></script><script>all();
+document.querySelector('#cap').addEventListener('pointerdown', (e) => e.target.setPointerCapture(e.pointerId));</script></body></html>

@@ -134,6 +134,20 @@ fn find_locale(tag: &str) -> Option<usize> {
     LOCALES.iter().position(|l| l.tag.split('-').next().is_some_and(|x| x.eq_ignore_ascii_case(lang)))
 }
 
+/// The names of months and days in a language, for calendars.
+pub struct DateNames {
+    pub months: Vec<&'static str>,
+    pub months_short: Vec<&'static str>,
+    /// From Sunday on.
+    pub days_short: Vec<&'static str>,
+}
+
+pub fn date_names(tag: &str) -> DateNames {
+    let l = &LOCALES[find_locale(tag).unwrap_or(0)];
+    let list = |s: &'static str| s.split('|').collect();
+    DateNames { months: list(l.months), months_short: list(l.months_short), days_short: list(l.weekdays_short) }
+}
+
 fn valid_tag(tag: &str) -> bool {
     let mut parts = tag.split('-');
     parts.next().is_some_and(|l| (2..=8).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_alphabetic()))

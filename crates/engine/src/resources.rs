@@ -31,12 +31,14 @@ pub(crate) enum Purpose {
     Module(String),
     /// A request by a script, by its number.
     Fetch(u32),
+    /// A file for the application, with the name that the page wants.
+    Download(Option<String>),
 }
 
 impl Purpose {
     /// Whether the page is not complete without it.
     pub fn is_part(&self) -> bool {
-        !matches!(self, Purpose::Page | Purpose::Fetch(_))
+        !matches!(self, Purpose::Page | Purpose::Fetch(_) | Purpose::Download(_))
     }
 }
 

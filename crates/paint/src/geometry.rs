@@ -235,21 +235,11 @@ impl<'a> Geometry<'a> {
 
     /// The handle for scrolling in one direction, or `None` if there is nothing to scroll.
     pub fn bar(&self, id: BoxId, vertical: bool) -> Option<Bar> {
-        let tree = &self.layout.tree;
-        // Those of the window belong to the elements that stand for it.
-        let mut style = &tree.get(id).style;
-        if id == BoxId::VIEW {
-            let place = |n: Option<NodeId>| match tree.place(n?) {
-                tb_layout::Place::Box(b) => Some(&tree.get(b).style),
-                _ => None,
-            };
-            let hides = |s: &Style| s.boxes.overflow_y != Overflow::Visible || s.boxes.overflow_x != Overflow::Visible;
-            let root = place(self.doc.document_element())?;
-            style = if hides(root) { root } else { place(self.doc.body()).filter(|s| hides(s)).unwrap_or(root) };
-        } else if !self.scrolls(id) {
+        if !self.scrolls(id) {
             return None;
         }
-        let b = &style.boxes;
+        let tree = &self.layout.tree;
+        let b = &self.style_for_scrolling(id).boxes;
         let overflow = if vertical { b.overflow_y } else { b.overflow_x };
         if matches!(overflow, Overflow::Hidden | Overflow::Clip) || b.scrollbar_width == ScrollbarWidth::None {
             return None;
@@ -279,6 +269,28 @@ impl<'a> Geometry<'a> {
             let y = r.bottom() - BAR;
             Bar { track: Rect::new(r.x, y, len, BAR), thumb: Rect::new(r.x + at, y, size, BAR) }
         })
+    }
+
+    /// Those of the window belong to the elements that stand for it.
+    fn style_for_scrolling(&self, id: BoxId) -> &Style {
+        let tree = &self.layout.tree;
+        let own = &tree.get(id).style;
+        if id != BoxId::VIEW {
+            return own;
+        }
+        let place = |n: Option<NodeId>| match tree.place(n?) {
+            tb_layout::Place::Box(b) => Some(&tree.get(b).style),
+            _ => None,
+        };
+        let hides = |s: &Style| s.boxes.overflow_y != Overflow::Visible || s.boxes.overflow_x != Overflow::Visible;
+        let Some(root) = place(self.doc.document_element()) else { return own };
+        if hides(root) { root } else { place(self.doc.body()).filter(|s| hides(s)).unwrap_or(root) }
+    }
+
+    /// What happens to the content that does not fit, across and down.
+    pub fn overflow(&self, id: BoxId) -> (Overflow, Overflow) {
+        let b = &self.style_for_scrolling(id).boxes;
+        (b.overflow_x, b.overflow_y)
     }
 
     /// The largest offsets that a box can be scrolled to.

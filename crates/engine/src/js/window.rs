@@ -703,7 +703,7 @@ const LAZY: &[(&str, &str, &str)] = &[
     ("TextEncoder TextDecoder atob btoa", "text", include_str!("lazy/text.js")),
     (
         "Blob File FileReader FormData Headers Request Response fetch XMLHttpRequest ReadableStream EventSource \
-         $blobBytes $makeBlob $makeFile",
+         $blobBytes $makeBlob $makeFile $formBody",
         "fetch",
         include_str!("lazy/fetch.js"),
     ),
@@ -878,9 +878,22 @@ pub(crate) fn give_clipboard(vm: &mut Vm, text: &str) -> bool {
     any
 }
 
+/// Behind everything else that belongs to the window, elements can be found by their id.
+pub(crate) const NAMED: HostClass =
+    HostClass { name: "WindowProperties", get: Some(named_get), set: None, delete: None, keys: None };
+
+fn named_get(vm: &mut Vm, _: HostRef, key: PropKey) -> JsResult<Option<Value>> {
+    let Some(name) = key_text(vm, key) else { return Ok(None) };
+    let n = page(vm).doc.by_id(&name);
+    Ok(n.map(|n| wrap(vm, n)))
+}
+
 pub(crate) fn install(vm: &mut Vm) {
     let global = vm.global();
     let w = interface(vm, "Window", Some("EventTarget"), None);
+    let parent = proto(vm, "EventTarget");
+    let named = vm.new_host_object(parent, HostRef { class: class::NAMED, tag: 0, id: 0 });
+    vm.heap.set_proto(w, Some(named));
     vm.heap.set_proto(global, Some(w));
     vm.tag(global, "Window");
     for name in ["window", "self", "frames", "parent", "top"] {

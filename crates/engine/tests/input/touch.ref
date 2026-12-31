@@ -1,0 +1,193 @@
+> touch 0 down #b
+pointerover b 0 1 0   touch true 1
+pointerenter html 0 1 0   touch true 1
+pointerenter body 0 1 0   touch true 1
+pointerenter b 0 1 0   touch true 1
+pointerdown b 0 1 0   touch true 1
+touchstart b 350,50 | 350,50 | 350,50 true
+> touch 0 up
+gotpointercapture b 0 0 0   touch true 0
+pointerup b 0 0 0   touch true 0
+lostpointercapture b 0 0 0   touch true 0
+pointerout b 0 0 0   touch true 0
+pointerleave b 0 0 0   touch true 0
+pointerleave body 0 0 0   touch true 0
+pointerleave html 0 0 0   touch true 0
+touchend b  |  | 350,50 true
+mouseout ai 0 0 0 from b 
+mouseleave ai 0 0 0 from b 
+mouseleave a 0 0 0 from b 
+mouseover b 0 0 0 from ai 
+mouseenter b 0 0 0 from ai 
+mousemove b 0 0 0  
+mousedown b 0 1 1  
+mouseup b 0 0 1  
+click b 0 0 1  
+> wait 700
+> touch 0 down #bu
+pointerover bu 0 1 0   touch true 1
+pointerenter html 0 1 0   touch true 1
+pointerenter body 0 1 0   touch true 1
+pointerenter bu 0 1 0   touch true 1
+pointerdown bu 0 1 0   touch true 1
+touchstart bu 525,20 | 525,20 | 525,20 true
+> touch 0 up
+gotpointercapture bu 0 0 0   touch true 0
+pointerup bu 0 0 0   touch true 0
+lostpointercapture bu 0 0 0   touch true 0
+pointerout bu 0 0 0   touch true 0
+pointerleave bu 0 0 0   touch true 0
+pointerleave body 0 0 0   touch true 0
+pointerleave html 0 0 0   touch true 0
+touchend bu  |  | 525,20 true
+mouseout b 0 0 0 from bu 
+mouseleave b 0 0 0 from bu 
+mouseover bu 0 0 0 from b 
+mouseenter bu 0 0 0 from b 
+mousemove bu 0 0 0  
+mousedown bu 0 1 1  
+focus bu from -
+focusin bu from -
+mouseup bu 0 0 1  
+click bu 0 0 1  
+> wait 700
+> touch 0 down #i
+pointerover i 0 1 0   touch true 1
+pointerenter html 0 1 0   touch true 1
+pointerenter body 0 1 0   touch true 1
+pointerenter i 0 1 0   touch true 1
+pointerdown i 0 1 0   touch true 1
+touchstart i 592,123 | 592,123 | 592,123 true
+> touch 0 up
+gotpointercapture i 0 0 0   touch true 0
+pointerup i 0 0 0   touch true 0
+lostpointercapture i 0 0 0   touch true 0
+pointerout i 0 0 0   touch true 0
+pointerleave i 0 0 0   touch true 0
+pointerleave body 0 0 0   touch true 0
+pointerleave html 0 0 0   touch true 0
+touchend i  |  | 592,123 true
+mouseout bu 0 0 0 from i 
+mouseleave bu 0 0 0 from i 
+mouseover i 0 0 0 from bu 
+mouseenter i 0 0 0 from bu 
+mousemove i 0 0 0  
+mousedown i 0 1 1  
+blur bu from i
+focusout bu from i
+focus i from bu
+focusin i from bu
+mouseup i 0 0 1  
+click i 0 0 1  
+> wait 700
+> touch 0 down 100 150
+pointerover ai 0 1 0   touch true 1
+pointerenter html 0 1 0   touch true 1
+pointerenter body 0 1 0   touch true 1
+pointerenter a 0 1 0   touch true 1
+pointerenter ai 0 1 0   touch true 1
+pointerdown ai 0 1 0   touch true 1
+touchstart ai 100,150 | 100,150 | 100,150 true
+> touch 0 move 100 145
+gotpointercapture ai -1 1 0   touch true 1
+pointermove ai -1 1 0   touch true 1
+> touch 0 move 100 100
+pointermove ai -1 1 0   touch true 1
+touchmove ai 100,100 | 100,100 | 100,100 true
+pointercancel ai 0 0 0   touch true 0
+lostpointercapture ai 0 0 0   touch true 0
+pointerout ai 0 0 0   touch true 0
+pointerleave ai 0 0 0   touch true 0
+pointerleave a 0 0 0   touch true 0
+pointerleave body 0 0 0   touch true 0
+pointerleave html 0 0 0   touch true 0
+> touch 0 move 100 50
+touchmove ai 100,50 | 100,50 | 100,50 false
+> wait 200
+> touch 0 up
+touchend ai  |  | 100,50 false
+mouseout i 0 0 0 from ai 
+mouseleave i 0 0 0 from ai 
+mouseover ai 0 0 0 from i 
+mouseenter a 0 0 0 from i 
+mouseenter ai 0 0 0 from i 
+> eval at()
+true false
+> wait 700
+> touch 0 down #n
+pointerover n 0 1 0   touch true 1
+pointerenter html 0 1 0   touch true 1
+pointerenter body 0 1 0   touch true 1
+pointerenter n 0 1 0   touch true 1
+pointerdown n 0 1 0   touch true 1
+touchstart n 350,200 | 350,200 | 350,200 true
+> touch 0 move 350 230
+gotpointercapture n -1 1 0   touch true 1
+pointermove n -1 1 0   touch true 1
+touchmove n 350,230 | 350,230 | 350,230 true
+> touch 0 move 350 260
+pointermove n -1 1 0   touch true 1
+touchmove n 350,260 | 350,260 | 350,260 false
+> touch 0 up
+pointerup n 0 0 0   touch true 0
+lostpointercapture n 0 0 0   touch true 0
+pointerout n 0 0 0   touch true 0
+pointerleave n 0 0 0   touch true 0
+pointerleave body 0 0 0   touch true 0
+pointerleave html 0 0 0   touch true 0
+touchend n  |  | 350,260 false
+> eval at()
+true false
+> wait 700
+> touch 0 down #p
+pointerover p 0 1 0   touch true 1
+pointerenter html 0 1 0   touch true 1
+pointerenter body 0 1 0   touch true 1
+pointerenter p 0 1 0   touch true 1
+pointerdown p 0 1 0   touch true 1
+touchstart p 350,350 | 350,350 | 350,350 true
+> touch 0 up
+gotpointercapture p 0 0 0   touch true 0
+pointerup p 0 0 0   touch true 0
+lostpointercapture p 0 0 0   touch true 0
+pointerout p 0 0 0   touch true 0
+pointerleave p 0 0 0   touch true 0
+pointerleave body 0 0 0   touch true 0
+pointerleave html 0 0 0   touch true 0
+touchend p  |  | 350,350 true
+> wait 700
+> touch 0 down #n
+pointerover n 0 1 0   touch true 1
+pointerenter html 0 1 0   touch true 1
+pointerenter body 0 1 0   touch true 1
+pointerenter n 0 1 0   touch true 1
+pointerdown n 0 1 0   touch true 1
+touchstart n 350,200 | 350,200 | 350,200 true
+> touch 1 down #b
+pointerover b 0 1 0   touch false 1
+pointerenter html 0 1 0   touch false 1
+pointerenter body 0 1 0   touch false 1
+pointerenter b 0 1 0   touch false 1
+pointerdown b 0 1 0   touch false 1
+touchstart b 350,200 350,50 | 350,50 | 350,50 true
+> touch 1 move 350 60
+gotpointercapture b -1 1 0   touch false 1
+pointermove b -1 1 0   touch false 1
+touchmove b 350,200 350,60 | 350,60 | 350,60 true
+> touch 0 up
+> touch 1 up
+gotpointercapture n 0 0 0   touch true 0
+pointerup n 0 0 0   touch true 0
+lostpointercapture n 0 0 0   touch true 0
+pointerout n 0 0 0   touch true 0
+pointerleave n 0 0 0   touch true 0
+pointerleave body 0 0 0   touch true 0
+pointerleave html 0 0 0   touch true 0
+touchend n 350,60 |  | 350,200 true
+pointerup b 0 0 0   touch false 0
+lostpointercapture b 0 0 0   touch false 0
+pointerout b 0 0 0   touch false 0
+pointerleave b 0 0 0   touch false 0
+pointerleave body 0 0 0   touch false 0
+pointerleave html 0 0 0   touch false 0
+touchend b  |  | 350,60 false

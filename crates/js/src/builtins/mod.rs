@@ -8,7 +8,7 @@ pub mod date;
 mod error;
 mod function;
 pub mod inspect;
-mod intl;
+pub mod intl;
 mod iterator;
 mod json;
 mod math;

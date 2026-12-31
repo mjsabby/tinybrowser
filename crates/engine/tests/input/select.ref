@@ -1,0 +1,143 @@
+> click #p1 3 10
+selectstart #text 
+> eval s()
+"" Caret 1 #text 0 #text 0 none
+> move #p1 40 10
+> down
+selectstart #text 
+> move #p1 100 10
+> eval s()
+"uick bro" Range 1 #text 1 #text 4 forward
+> move #p1 160 10
+> up
+> eval s()
+"uick brown fox j" Range 1 #text 1 #text 12 forward
+> double #b
+selectstart #text 
+> eval s()
+"quick" Range 1 #text 0 #text 5 forward
+> triple #b
+selectstart #text 
+selectstart #text 
+> eval s()
+"The quick brown fox jumps over the lazy dog.\n\n" Range 1 #text 0 P 0 forward
+> move #p2 60 10
+> down
+selectstart #text 
+> move #p1 60 10
+> up
+> eval s()
+"ck brown fox jumps over the lazy dog.\n\nSecond " Range 1 #text 7 #text 3 backward
+> hold Shift
+> click #p3 40 10
+selectstart #text 
+> release Shift
+> eval s()
+"line of text here.\n\n\nThird " Range 1 #text 7 #text 6 forward
+> key Shift+ArrowRight
+> eval s()
+"line of text here.\n\n\nThird o" Range 1 #text 7 #text 7 forward
+> key Shift+ArrowLeft
+> key Shift+ArrowLeft
+> eval s()
+"line of text here.\n\n\nThird" Range 1 #text 7 #text 5 forward
+> key Shift+Control+ArrowLeft
+> eval s()
+"line of text here.\n\n\n" Range 1 #text 7 P 0 forward
+> click #no 40 10
+> eval s()
+"line of text here.\n\n\n" Range 1 #text 7 P 0 forward
+> move #p1 60 10
+> down
+selectstart #text 
+> move #p3 40 10
+> up
+> eval s()
+"ck brown fox jumps over the lazy dog.\n\nSecond line of text here.\n\n\nThird " Range 1 #text 3 #text 6 forward
+> click #bu
+> eval s()
+"ck brown fox jumps over the lazy dog.\n\nSecond line of text here.\n\n\nThird " Range 1 #text 3 #text 6 forward
+> click #p2 30 10
+> key Control+a
+selectstart body 
+> eval s()
+"The quick brown fox jumps over the lazy dog.\n\nSecond line of text here.\n\n\nThird one.\n\nButton" Range 1 #text 0 #text 6 forward
+> click #i 45 10
+> eval t(i); s()
+"" 5 5 forward
+"" Caret 1 BODY 9 BODY 9 none
+> double #i 45 10
+select i 
+> eval t(i); s()
+"words" 5 10 forward
+"words" Range 1 BODY 9 BODY 9 forward
+> triple #i 45 10
+select i 
+select i 
+> eval t(i)
+"some words in a field" 0 21 forward
+> click #i 5 10
+> move #i 100 10
+> down
+> move #i 30 10
+> up
+select i 
+> eval t(i)
+"e words in a" 3 15 backward
+> click #i 160 10
+> move #i 30 10
+> down
+> move #i 100 10
+> move #i 300 10
+> up
+select i 
+> eval t(i)
+"e words in a field" 3 21 forward
+> hold Shift
+> click #i 60 10
+select i 
+> release Shift
+> eval t(i)
+"e wor" 3 8 forward
+> double #ta 60 25
+select ta 
+> eval t(ta)
+"line" 18 22 forward
+> triple #ta 60 25
+select ta 
+select ta 
+> eval t(ta)
+"second line here\n" 11 28 forward
+> click #ta 60 25
+> eval t(ta)
+"" 18 18 forward
+> key Shift+ArrowUp
+select ta 
+> eval t(ta)
+"ine\nsecond " 7 18 backward
+> key ArrowDown
+> key ArrowDown
+> eval t(ta)
+"" 33 33 forward
+> key Shift+Home
+select ta 
+> eval t(ta)
+"third" 28 33 backward
+> key Control+End
+> key Control+Shift+ArrowLeft
+select ta 
+> eval t(ta)
+"third" 28 33 backward
+> key Control+Home
+> key End
+> eval t(ta)
+"" 10 10 forward
+> key ArrowRight
+> key End
+> key ArrowDown
+> eval t(ta)
+"" 33 33 forward
+> key ArrowUp
+> key ArrowUp
+> eval t(ta)
+"" 10 10 forward

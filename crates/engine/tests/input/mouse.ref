@@ -1,0 +1,252 @@
+pointerover a -1 0 0   mouse true 0
+pointerenter html -1 0 0   mouse true 0
+pointerenter body -1 0 0   mouse true 0
+pointerenter a -1 0 0   mouse true 0
+mouseover a 0 0 0  
+mouseenter html 0 0 0  
+mouseenter body 0 0 0  
+mouseenter a 0 0 0  
+> move 100 100
+pointerout a -1 0 0 from b  mouse true 0
+pointerover b -1 0 0 from a  mouse true 0
+pointerenter b -1 0 0 from a  mouse true 0
+mouseout a 0 0 0 from b 
+mouseover b 0 0 0 from a 
+mouseenter b 0 0 0 from a 
+pointermove b -1 0 0   mouse true 0
+mousemove b 0 0 0  
+> move 110 100
+pointermove b -1 0 0   mouse true 0
+mousemove b 0 0 0  
+> move 20 20
+pointerout b -1 0 0 from a  mouse true 0
+pointerleave b -1 0 0 from a  mouse true 0
+pointerover a -1 0 0 from b  mouse true 0
+mouseout b 0 0 0 from a 
+mouseleave b 0 0 0 from a 
+mouseover a 0 0 0 from b 
+pointermove a -1 0 0   mouse true 0
+mousemove a 0 0 0  
+> move 350 50
+pointerout a -1 0 0 from c  mouse true 0
+pointerleave a -1 0 0 from c  mouse true 0
+pointerover c -1 0 0 from a  mouse true 0
+pointerenter c -1 0 0 from a  mouse true 0
+mouseout a 0 0 0 from c 
+mouseleave a 0 0 0 from c 
+mouseover c 0 0 0 from a 
+mouseenter c 0 0 0 from a 
+pointermove c -1 0 0   mouse true 0
+mousemove c 0 0 0  
+> down
+pointerdown c 0 1 0   mouse true 0.5
+mousedown c 0 1 1  
+> up
+pointerup c 0 0 0   mouse true 0
+mouseup c 0 0 1  
+click c 0 0 1  
+> click #d
+pointerout c -1 0 0 from d  mouse true 0
+pointerleave c -1 0 0 from d  mouse true 0
+pointerover d -1 0 0 from c  mouse true 0
+pointerenter d -1 0 0 from c  mouse true 0
+mouseout c 0 0 0 from d 
+mouseleave c 0 0 0 from d 
+mouseover d 0 0 0 from c 
+mouseenter d 0 0 0 from c 
+pointermove d -1 0 0   mouse true 0
+mousemove d 0 0 0  
+pointerdown d 0 1 0   mouse true 0.5
+mousedown d 0 1 1  
+focus d from -
+focusin d from -
+pointerup d 0 0 0   mouse true 0
+mouseup d 0 0 1  
+click d 0 0 1  
+> double #d
+pointermove d -1 0 0   mouse true 0
+mousemove d 0 0 0  
+pointerdown d 0 1 0   mouse true 0.5
+mousedown d 0 1 1  
+pointerup d 0 0 0   mouse true 0
+mouseup d 0 0 1  
+click d 0 0 1  
+pointerdown d 0 1 0   mouse true 0.5
+mousedown d 0 1 2  
+pointerup d 0 0 0   mouse true 0
+mouseup d 0 0 2  
+click d 0 0 2  
+dblclick d 0 0 2  
+> move #c
+pointerout d -1 0 0 from c  mouse true 0
+pointerleave d -1 0 0 from c  mouse true 0
+pointerover c -1 0 0 from d  mouse true 0
+pointerenter c -1 0 0 from d  mouse true 0
+mouseout d 0 0 0 from c 
+mouseleave d 0 0 0 from c 
+mouseover c 0 0 0 from d 
+mouseenter c 0 0 0 from d 
+pointermove c -1 0 0   mouse true 0
+mousemove c 0 0 0  
+> down right
+pointerdown c 2 2 0   mouse true 0.5
+mousedown c 2 2 1  
+blur d from -
+focusout d from -
+contextmenu c 2 2 0  
+> up right
+pointerup c 2 0 0   mouse true 0
+mouseup c 2 0 1  
+auxclick c 2 0 1  
+> down middle
+pointerdown c 1 4 0   mouse true 0.5
+mousedown c 1 4 1  
+> up middle
+pointerup c 1 0 0   mouse true 0
+mouseup c 1 0 1  
+auxclick c 1 0 1  
+paste c "b"
+> move #b
+pointerout c -1 0 0 from b  mouse true 0
+pointerleave c -1 0 0 from b  mouse true 0
+pointerover b -1 0 0 from c  mouse true 0
+pointerenter a -1 0 0 from c  mouse true 0
+pointerenter b -1 0 0 from c  mouse true 0
+mouseout c 0 0 0 from b 
+mouseleave c 0 0 0 from b 
+mouseover b 0 0 0 from c 
+mouseenter a 0 0 0 from c 
+mouseenter b 0 0 0 from c 
+pointermove b -1 0 0   mouse true 0
+mousemove b 0 0 0  
+> down
+pointerdown b 0 1 0   mouse true 0.5
+mousedown b 0 1 1  
+> move #c
+pointerout b -1 1 0 from c  mouse true 0.5
+pointerleave b -1 1 0 from c  mouse true 0.5
+pointerleave a -1 1 0 from c  mouse true 0.5
+pointerover c -1 1 0 from b  mouse true 0.5
+pointerenter c -1 1 0 from b  mouse true 0.5
+mouseout b 0 1 0 from c 
+mouseleave b 0 1 0 from c 
+mouseleave a 0 1 0 from c 
+mouseover c 0 1 0 from b 
+mouseenter c 0 1 0 from b 
+pointermove c -1 1 0   mouse true 0.5
+mousemove c 0 1 0  
+> up
+pointerup c 0 0 0   mouse true 0
+mouseup c 0 0 1  
+click body 0 0 1  
+> move #cap
+pointerout c -1 0 0 from cap  mouse true 0
+pointerleave c -1 0 0 from cap  mouse true 0
+pointerover cap -1 0 0 from c  mouse true 0
+pointerenter cap -1 0 0 from c  mouse true 0
+mouseout c 0 0 0 from cap 
+mouseleave c 0 0 0 from cap 
+mouseover cap 0 0 0 from c 
+mouseenter cap 0 0 0 from c 
+pointermove cap -1 0 0   mouse true 0
+mousemove cap 0 0 0  
+> down
+pointerdown cap 0 1 0   mouse true 0.5
+mousedown cap 0 1 1  
+> move #c
+gotpointercapture cap -1 1 0   mouse true 0.5
+pointermove cap -1 1 0   mouse true 0.5
+mousemove cap 0 1 0  
+> move #b
+pointermove cap -1 1 0   mouse true 0.5
+mousemove cap 0 1 0  
+> up
+pointerup cap 0 0 0   mouse true 0
+mouseup cap 0 0 1  
+lostpointercapture cap 0 0 0   mouse true 0
+click cap 0 0 1  
+pointerout cap 0 0 0 from b  mouse true 0
+pointerleave cap 0 0 0 from b  mouse true 0
+pointerover b 0 0 0 from cap  mouse true 0
+pointerenter a 0 0 0 from cap  mouse true 0
+pointerenter b 0 0 0 from cap  mouse true 0
+mouseout cap 0 0 0 from b 
+mouseleave cap 0 0 0 from b 
+mouseover b 0 0 0 from cap 
+mouseenter a 0 0 0 from cap 
+mouseenter b 0 0 0 from cap 
+> click #off
+pointerout b -1 0 0 from off  mouse true 0
+pointerleave b -1 0 0 from off  mouse true 0
+pointerleave a -1 0 0 from off  mouse true 0
+pointerover off -1 0 0 from b  mouse true 0
+pointerenter off -1 0 0 from b  mouse true 0
+mouseout b 0 0 0 from off 
+mouseleave b 0 0 0 from off 
+mouseleave a 0 0 0 from off 
+mouseover off 0 0 0 from b 
+mouseenter off 0 0 0 from b 
+pointermove off -1 0 0   mouse true 0
+mousemove off 0 0 0  
+pointerdown off 0 1 0   mouse true 0.5
+pointerup off 0 0 0   mouse true 0
+> click #link
+pointerout off -1 0 0 from link  mouse true 0
+pointerleave off -1 0 0 from link  mouse true 0
+pointerover link -1 0 0 from off  mouse true 0
+pointerenter link -1 0 0 from off  mouse true 0
+mouseout off 0 0 0 from link 
+mouseleave off 0 0 0 from link 
+mouseover link 0 0 0 from off 
+mouseenter link 0 0 0 from off 
+pointermove link -1 0 0   mouse true 0
+mousemove link 0 0 0  
+pointerdown link 0 1 0   mouse true 0.5
+mousedown link 0 1 1  
+focus link from -
+focusin link from -
+pointerup link 0 0 0   mouse true 0
+mouseup link 0 0 1  
+click link 0 0 1  
+> click #t
+pointerout link -1 0 0 from bold  mouse true 0
+pointerleave link -1 0 0 from bold  mouse true 0
+pointerover bold -1 0 0 from link  mouse true 0
+pointerenter t -1 0 0 from link  mouse true 0
+pointerenter bold -1 0 0 from link  mouse true 0
+mouseout link 0 0 0 from bold 
+mouseleave link 0 0 0 from bold 
+mouseover bold 0 0 0 from link 
+mouseenter t 0 0 0 from link 
+mouseenter bold 0 0 0 from link 
+pointermove bold -1 0 0   mouse true 0
+mousemove bold 0 0 0  
+pointerdown bold 0 1 0   mouse true 0.5
+mousedown bold 0 1 1  
+blur link from -
+focusout link from -
+pointerup bold 0 0 0   mouse true 0
+mouseup bold 0 0 1  
+click bold 0 0 1  
+> hold Control
+keydown body Control ControlLeft 17 0 17 1 false ctrl
+> click #c
+pointerout bold -1 0 0 from c ctrl mouse true 0
+pointerleave bold -1 0 0 from c ctrl mouse true 0
+pointerleave t -1 0 0 from c ctrl mouse true 0
+pointerover c -1 0 0 from bold ctrl mouse true 0
+pointerenter c -1 0 0 from bold ctrl mouse true 0
+mouseout bold 0 0 0 from c ctrl
+mouseleave bold 0 0 0 from c ctrl
+mouseleave t 0 0 0 from c ctrl
+mouseover c 0 0 0 from bold ctrl
+mouseenter c 0 0 0 from bold ctrl
+pointermove c -1 0 0  ctrl mouse true 0
+mousemove c 0 0 0  ctrl
+pointerdown c 0 1 0  ctrl mouse true 0.5
+mousedown c 0 1 1  ctrl
+pointerup c 0 0 0  ctrl mouse true 0
+mouseup c 0 0 1  ctrl
+click c 0 0 1  ctrl
+> release Control
+keyup body Control ControlLeft 17 0 17 1 false 

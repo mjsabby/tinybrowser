@@ -1,0 +1,69 @@
+click #lb
+type Jo
+click #l2
+click #c1
+eval c1.indeterminate = true
+click #c1
+eval log(c1.checked, c1.indeterminate)
+eval c1.addEventListener('click', (e) => e.preventDefault(), { once: true })
+click #c1
+eval log(c1.checked, c1.indeterminate)
+click #l4
+click #r1
+click #r1
+eval r2.addEventListener('click', (e) => e.preventDefault(), { once: true })
+click #r2
+eval log(r1.checked, r2.checked)
+move #ra 100 8
+down
+move #ra 150 8
+move #ra 190 8
+up
+eval log(ra.value)
+click #ra 20 8
+eval log(ra.value)
+click #o2
+eval sel()
+hold Control
+click #o4
+eval sel()
+click #o2
+eval sel()
+release Control
+hold Shift
+click #o5
+release Shift
+eval sel()
+move #o1
+down
+move #o2
+move #o4
+up
+eval sel()
+click #b1
+click #b2
+click #su
+click #sui
+click #su
+click #inner
+click #off
+click #offb
+eval off.click()
+eval b1.click()
+click #b3
+eval log(i1.value, c1.checked, ra.value); sel()
+click #b1
+click #b4
+eval f.requestSubmit()
+eval f.requestSubmit(b4)
+eval log(location.hash, location.search)
+click #nu 10 8
+key ArrowUp
+key ArrowUp
+key ArrowUp
+key ArrowUp
+key Backspace
+type 4
+key Tab
+eval log(nu.value, nu.validity.stepMismatch, nu.matches(':user-invalid'))
+eval document.querySelector('#l1').click()

@@ -5,7 +5,7 @@
 //! things are loaded from and when time passes, so a view runs in any loop and needs no
 //! thread of its own.
 //!
-//! ```no_run
+//! ```
 //! use tinybrowser::{Config, View};
 //! use std::time::Duration;
 //!
@@ -17,8 +17,6 @@
 //! let (width, height, pixels) = view.picture();
 //! assert_eq!(pixels.len() as u32, width * height);
 //! ```
-
-#![allow(dead_code, unused_imports)]
 
 mod config;
 mod forms;

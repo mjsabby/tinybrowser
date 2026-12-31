@@ -369,6 +369,19 @@ fn form_entries(vm: &mut Vm, args: Args) -> R {
 }
 
 /// Makes a `Blob`.
+/// What a form sends, and the type of it.
+pub(crate) fn form_body(vm: &mut Vm, form: NodeId, by: Option<NodeId>, kind: &str) -> JsResult<(Vec<u8>, String)> {
+    let f = window::own(vm, "$formBody")?;
+    let (form, by, kind) = (super::wrap(vm, form), super::wrap_opt(vm, by), vm.str(kind));
+    let made = vm.call(f, Value::UNDEFINED, &[form, by, kind])?;
+    let slot = vm.protect(made);
+    let bytes = vm.get_str(made, "0")?;
+    let bytes = vm.buffer_source(bytes).map(|b| b.to_vec()).unwrap_or_default();
+    let kind = vm.get_str(made, "1").and_then(|k| vm.to_text(k))?;
+    vm.unprotect(slot);
+    Ok((bytes, kind))
+}
+
 pub(crate) fn make_blob(vm: &mut Vm, bytes: Vec<u8>, kind: &str) -> R {
     let f = window::own(vm, "$makeBlob")?;
     let slot = vm.protect(f);

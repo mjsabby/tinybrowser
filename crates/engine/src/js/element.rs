@@ -769,9 +769,8 @@ pub(crate) fn scroll_key(p: &Page, n: NodeId) -> NodeId {
 /// Sizes that have to do with scrolling, in CSS pixels.
 struct Scrolling {
     offset: (f32, f32),
-    /// All there is, and the part that can be seen.
+    /// All there is.
     all: (f32, f32),
-    seen: (f32, f32),
 }
 
 fn scrolling(p: &mut Page, n: NodeId) -> Scrolling {
@@ -781,9 +780,9 @@ fn scrolling(p: &mut Page, n: NodeId) -> Scrolling {
     if key == Document::ROOT {
         let (w, h) = p.viewport();
         let (rx, ry) = p.scroll_range(key);
-        return Scrolling { offset, all: (w + rx, h + ry), seen: (w, h) };
+        return Scrolling { offset, all: (w + rx, h + ry) };
     }
-    let none = Scrolling { offset: (0.0, 0.0), all: (0.0, 0.0), seen: (0.0, 0.0) };
+    let none = Scrolling { offset: (0.0, 0.0), all: (0.0, 0.0) };
     let Some(b) = p.box_of(n) else { return none };
     let Some(placed) = p.layout.placed(b) else { return none };
     let f = &placed.fragment;
@@ -795,11 +794,11 @@ fn scrolling(p: &mut Page, n: NodeId) -> Scrolling {
         let (x, y) = (pad.left.f() - seen.x0.f() + pad.right.f(), pad.top.f() - seen.y0.f() + pad.bottom.f());
         let border = f.border;
         let (x, y) = (x - border.right.f(), y - border.bottom.f());
-        return Scrolling { offset, all: (w.max(inner.0 + x), h.max(inner.1 + y)), seen: (w, h) };
+        return Scrolling { offset, all: (w.max(inner.0 + x), h.max(inner.1 + y)) };
     }
     let o = &f.overflow;
     let all = ((o.x1 - seen.x0).f().max(w), (o.y1 - seen.y0).f().max(h));
-    Scrolling { offset, all, seen: (w, h) }
+    Scrolling { offset, all }
 }
 
 fn whole(v: f32) -> Value {
@@ -1120,7 +1119,10 @@ pub(crate) fn html_or_svg(vm: &mut Vm, target: ObjId) {
         &[
             ("focus", 0, |vm, args| {
                 let n = this_node(vm, args)?;
-                crate::input::focus_by_script(vm, n);
+                let o = args.get(vm, 0);
+                let stays = super::option(vm, o, "preventScroll")?;
+                let scrolls = !vm.truthy(stays);
+                crate::input::focus_by_script(vm, n, scrolls);
                 Ok(Value::UNDEFINED)
             }),
             ("blur", 0, |vm, args| {

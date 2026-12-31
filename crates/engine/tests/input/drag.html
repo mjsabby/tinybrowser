@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>T</title><style>body{margin:0;font:16px Arial} div{width:100px;height:100px;position:absolute}#s{background:#9cf;left:0}#t{background:#fc9;left:200px}#u{background:#ccc;left:400px}</style></head><body>
+<div id="s" draggable="true">Carry</div><div id="t"></div><div id="u"></div>
+<script src="log.js"></script><script>
+watch('dragstart dragend dragenter dragleave dragover drop', (e) => [e.dataTransfer.dropEffect, e.dataTransfer.effectAllowed, [...e.dataTransfer.types].join(), e.relatedTarget ? name(e.relatedTarget) : '-', e.clientX, e.clientY].join(' '));
+watch('mousedown mouseup click', mouse); watch('pointerdown pointerup pointercancel', mouse);
+s.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', 'hello'); e.dataTransfer.effectAllowed = 'move'; });
+t.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+t.addEventListener('drop', (e) => { log('got', e.dataTransfer.getData('text/plain')); e.preventDefault(); });
+</script></body></html>

@@ -20,7 +20,7 @@ use tb_css::styler::resolved;
 use tb_css::tokens::{Parser, write_ident};
 use tb_css::types::{Auto, BoxSizing, Display, Position};
 use tb_dom::{Atom, NodeId, names};
-use tb_js::{Args, HostClass, HostRef, JsResult, Marker, ObjId, PropKey, Value, Vm, attr};
+use tb_js::{Args, HostClass, HostRef, JsResult, ObjId, PropKey, Value, Vm, attr};
 
 /// What an object with declarations refers to, in the tag of its reference: the `style`
 /// attribute, a rule, or computed values, which can be those of a pseudo-element.
@@ -133,6 +133,20 @@ pub(crate) fn inline(p: &mut Page, n: NodeId) -> Option<&Rc<Block>> {
     let env = PageEnv { fonts: &p.fonts, base: &p.base };
     p.styler.read_inline(&p.doc, &env, n);
     p.styler.inline(n)
+}
+
+/// Adds declarations to the attribute of an element.
+pub(crate) fn add_inline(p: &mut Page, n: NodeId, text: &str) {
+    let mut block = inline(p, n).map_or_else(Block::default, |b| (**b).clone());
+    let base = p.base.clone();
+    let mut any = false;
+    for (name, value) in text.split(';').filter_map(|d| d.split_once(':')) {
+        any |= block.set_text(name.trim(), value.trim(), false, &|u| join(&base, u));
+    }
+    if any {
+        let text = p.styler.set_inline(n, block);
+        p.doc.set_attribute(n, names::STYLE, text);
+    }
 }
 
 /// The value of a property and whether it is important.
@@ -387,11 +401,6 @@ pub(crate) fn computed(p: &mut Page, n: NodeId, pseudo: Option<Pseudo>, name: &s
         (_, Some(s)) => shorthand::write(s, &|q| Some(value(q))).unwrap_or_default(),
         _ => String::new(),
     }
-}
-
-/// The computed value of a property that is known to exist.
-pub(crate) fn computed_property(p: &mut Page, n: NodeId, q: Property) -> String {
-    computed(p, n, None, q.name())
 }
 
 fn line_height(p: &Page, n: NodeId, s: &Rc<Style>) -> f32 {
@@ -950,11 +959,4 @@ pub(crate) fn install(vm: &mut Vm) {
 fn grouping(vm: &mut Vm, p: ObjId) {
     properties(vm, p, &[("cssRules", css_rules, None)]);
     vm.methods(p, &[("insertRule", 1, insert_rule), ("deleteRule", 1, delete_rule)]);
-}
-
-/// The rule that an object with declarations belongs to must stay.
-pub(crate) fn trace_rule(p: &Page, r: &HostRef, m: &mut Marker) {
-    if let Some(w) = p.js.wrapper_of_thing(r.id) {
-        m.mark(w);
-    }
 }

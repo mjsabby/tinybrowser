@@ -15,8 +15,6 @@ pub(crate) enum Members {
     Children,
     /// Elements inside with a name; the empty name stands for all of them.
     Tag(Atom),
-    /// Elements with `name="…"`.
-    Name(Atom),
     /// Elements in the document of a kind.
     Forms,
     Images,
@@ -63,9 +61,6 @@ pub(crate) fn find(p: &Page, top: NodeId, members: Members, classes: &[Atom]) ->
                 d.element(*n).is_some_and(|e| (all || e.name == name) && classes.iter().all(|c| e.classes.contains(c)))
             };
             d.descendants(top).filter(fits).collect()
-        }
-        Members::Name(name) => {
-            d.descendants(top).filter(|n| d.attribute(*n, names::NAME).is_some_and(|v| **v == *name.as_str())).collect()
         }
         Members::Forms => d.descendants(top).filter(|n| named(n, &[names::FORM])).collect(),
         Members::Images => d.descendants(top).filter(|n| named(n, &[names::IMG])).collect(),
@@ -130,7 +125,7 @@ pub(crate) fn live(vm: &mut Vm, top: NodeId, members: Members) -> Value {
 
 pub(crate) fn live_with(vm: &mut Vm, top: NodeId, members: Members, classes: Vec<Atom>) -> Value {
     let name = match members {
-        Members::Nodes | Members::Name(_) | Members::Labels => "NodeList",
+        Members::Nodes | Members::Labels => "NodeList",
         Members::Options => "HTMLOptionsCollection",
         Members::Controls => "HTMLFormControlsCollection",
         _ => "HTMLCollection",
@@ -189,7 +184,7 @@ fn get(vm: &mut Vm, r: HostRef, key: PropKey) -> JsResult<Option<Value>> {
     }
     let Some(l) = page(vm).js.thing::<List>(r.id) else { return Ok(None) };
     let members = l.members;
-    if matches!(members, Members::Nodes | Members::Name(_) | Members::Labels) {
+    if matches!(members, Members::Nodes | Members::Labels) {
         return Ok(None);
     }
     let own = proto(vm, "HTMLFormControlsCollection");

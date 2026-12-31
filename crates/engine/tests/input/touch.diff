@@ -1,0 +1,25 @@
+> touch 0 up
+-mouseout ai 0 0 0 from b 
+-mouseleave ai 0 0 0 from b 
+-mouseleave a 0 0 0 from b 
+-mouseover b 0 0 0 from ai 
+-mouseenter b 0 0 0 from ai 
++mouseover b 0 0 0  
++mouseenter html 0 0 0  
++mouseenter body 0 0 0  
++mouseenter b 0 0 0  
+-mouseout i 0 0 0 from ai 
+-mouseleave i 0 0 0 from ai 
+-mouseover ai 0 0 0 from i 
+-mouseenter a 0 0 0 from i 
+-mouseenter ai 0 0 0 from i 
+> touch 0 move 350 260
+-touchmove n 350,260 | 350,260 | 350,260 false
++touchmove n 350,260 | 350,260 | 350,260 true
+> touch 0 up
+-touchend n  |  | 350,260 false
++touchend n  |  | 350,260 true
+-> touch 1 up
++> touch 1 up
+-touchend b  |  | 350,60 false
++touchend b  |  | 350,60 true

@@ -1,8 +1,7 @@
 //! What drawings offer to scripts: their sizes, positions and coordinates.
 
 use super::{
-    R, dom_error, interface, name_value, node, num_arg, page, plain_object, properties, proto, text_arg, this_node,
-    wrap, wrap_opt,
+    R, dom_error, interface, node, num_arg, page, plain_object, properties, proto, text_arg, this_node, wrap, wrap_opt,
 };
 use crate::page::Page;
 use tb_dom::{Atom, Document, Namespace, NodeId, names};

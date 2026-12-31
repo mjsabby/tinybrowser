@@ -1,0 +1,31 @@
+touch 0 down #b
+touch 0 up
+wait 700
+touch 0 down #bu
+touch 0 up
+wait 700
+touch 0 down #i
+touch 0 up
+wait 700
+touch 0 down 100 150
+touch 0 move 100 145
+touch 0 move 100 100
+touch 0 move 100 50
+wait 200
+touch 0 up
+eval at()
+wait 700
+touch 0 down #n
+touch 0 move 350 230
+touch 0 move 350 260
+touch 0 up
+eval at()
+wait 700
+touch 0 down #p
+touch 0 up
+wait 700
+touch 0 down #n
+touch 1 down #b
+touch 1 move 350 60
+touch 0 up
+touch 1 up

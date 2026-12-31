@@ -71,10 +71,6 @@ pub(crate) struct Load {
 pub(crate) enum Next {
     /// Some steps in the history.
     Go(isize),
-    Load {
-        request: Request,
-        is_new: bool,
-    },
     Loaded {
         head: Response,
         result: Result<Vec<u8>, String>,
@@ -182,6 +178,54 @@ fn image_done(p: &mut Page, url: &str) {
     p.image_ready(url);
 }
 
+/// The name in a header such as `attachment; filename="a.csv"`.
+fn name_in(disposition: &str) -> Option<String> {
+    let mut plain = None;
+    for part in disposition.split(';').skip(1) {
+        let (key, v) = part.split_once('=')?;
+        let v = v.trim();
+        match &key.trim().to_ascii_lowercase()[..] {
+            "filename*" => {
+                let text = v.rsplit('\'').next().unwrap_or(v);
+                return Some(String::from_utf8_lossy(&tb_net::percent_decode(text)).into_owned());
+            }
+            "filename" => plain = Some(v.trim_matches('"').to_string()),
+            _ => {}
+        }
+    }
+    plain
+}
+
+/// Whether what has arrived is a file to be kept and not a page.
+pub(crate) fn is_file(head: &Response) -> bool {
+    let is_attachment = head
+        .header("content-disposition")
+        .is_some_and(|d| d.trim().split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("attachment"));
+    let kind = head.header("content-type").unwrap_or("text/html");
+    let (main, _) = kind.split_once(';').unwrap_or((kind, ""));
+    let main = main.trim().to_ascii_lowercase();
+    let is_shown = main.is_empty()
+        || ["text/", "image/"].iter().any(|s| main.starts_with(s))
+        || ["application/xhtml+xml", "application/json", "application/javascript", "application/xml"]
+            .contains(&&main[..]);
+    is_attachment || !is_shown
+}
+
+/// Hands a file to the application.
+pub(crate) fn download(head: &Response, name: Option<String>, bytes: Vec<u8>) -> Event {
+    let kind = head.header("content-type").unwrap_or("application/octet-stream").to_string();
+    let url = Url::parse(&head.url);
+    let of_url = url.filter(|u| !matches!(u.scheme(), "data" | "blob")).and_then(|u| {
+        let last = u.path().rsplit('/').next().unwrap_or("").to_string();
+        Some(String::from_utf8_lossy(&tb_net::percent_decode(&last)).into_owned()).filter(|n| !n.is_empty())
+    });
+    let name = head.header("content-disposition").and_then(name_in).or(name).or(of_url);
+    // A name must not lead anywhere else.
+    let clean = |n: String| n.rsplit(['/', '\\']).next().unwrap_or("").trim_start_matches('.').to_string();
+    let name = name.map(clean).filter(|n| !n.is_empty()).unwrap_or_else(|| "download".into());
+    Event::Download { name, kind, bytes }
+}
+
 fn arrived(vm: &mut Vm, purpose: Purpose, head: Response, result: Result<Vec<u8>, String>) {
     let kind = head.header("content-type").unwrap_or("").to_string();
     let text = |r: Result<Vec<u8>, String>| r.map(|d| mime::decode_text(&d, &kind));
@@ -189,6 +233,10 @@ fn arrived(vm: &mut Vm, purpose: Purpose, head: Response, result: Result<Vec<u8>
     match purpose {
         Purpose::Page => p.load.next = Some(Next::Loaded { head, result, is_new: p.load.is_new }),
         Purpose::Fetch(_) => {}
+        Purpose::Download(name) => match result {
+            Ok(bytes) => p.out.push_back(download(&head, name, bytes)),
+            Err(why) => p.log(LogLevel::Error, &format!("{} cannot be downloaded: {why}", head.url)),
+        },
         Purpose::Sheet(node) => {
             let url = Url::parse(&head.url).unwrap_or_else(|| p.base.clone());
             let result = text(result);

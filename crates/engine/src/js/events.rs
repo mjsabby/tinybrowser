@@ -169,6 +169,7 @@ event_classes! {
     PLAYBACK "AnimationPlaybackEvent" (EVENT) { "currentTime" Null "timelineTime" Null }
     SUBMIT "SubmitEvent" (EVENT) { "submitter" Null }
     FORM_DATA "FormDataEvent" (EVENT) { "formData" Null }
+    COMMAND "CommandEvent" (EVENT) { "source" Null "command" Empty }
     TOGGLE "ToggleEvent" (EVENT) { "oldState" Empty "newState" Empty "source" Null }
     MEDIA_QUERY "MediaQueryListEvent" (EVENT) { "media" Empty "matches" False }
     CLIPBOARD "ClipboardEvent" (EVENT) { "clipboardData" Null }
@@ -544,15 +545,6 @@ fn prevent(vm: &mut Vm, event: Value) {
     }
 }
 
-/// Changes a value of an event that is sent several times.
-pub(crate) fn set_field(vm: &mut Vm, event: Value, name: &str, v: Value) {
-    if let Some(e) = as_thing::<EventData>(vm, event)
-        && let Some(i) = e.class.find(name)
-    {
-        e.values[i] = v;
-    }
-}
-
 // ---- EventTarget -----------------------------------------------------------------------------
 
 /// An object of a script that is nothing but a target for events.
@@ -658,15 +650,11 @@ fn dispatch_event(vm: &mut Vm, args: Args) -> R {
         return Err(dom_error(vm, "InvalidStateError", "The event is already being dispatched."));
     }
     e.trusted = false;
-    let kind = e.kind;
-    let ok = dispatch(vm, owner, event);
     // A click made by a script does what a real one does.
-    if ok
-        && kind.as_str() == "click"
-        && let Owner::Node(n) = owner
-    {
-        crate::input::activate(vm, n, event);
-    }
+    let ok = match owner {
+        Owner::Node(n) if e.kind.as_str() == "click" => crate::input::click_with(vm, n, event),
+        _ => dispatch(vm, owner, event),
+    };
     Ok(Value::bool(ok))
 }
 

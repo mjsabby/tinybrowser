@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>T</title><style>body{margin:0;font:16px Arial} #a{width:200px;height:200px;overflow:auto;background:#eee}#a>div{height:600px;width:400px;background:linear-gradient(red,blue)}#b{width:200px;height:100px;overflow:hidden;position:absolute;left:300px;top:0}#b>div{height:300px}#c{position:absolute;left:300px;top:150px;width:200px;height:100px;overflow:auto;overscroll-behavior:contain}#c>div{height:150px;background:#fc9}#h{position:absolute;left:550px;top:0;width:150px;height:60px;overflow-x:auto;overflow-y:hidden;background:#9fc}#h>div{width:500px;height:40px}#p{position:absolute;left:550px;top:100px;width:100px;height:100px;background:#ccc}</style></head><body>
+<div id="a"><div id="ai"></div></div><div id="b"><div id="bi"></div></div><div id="c"><div id="ci"></div></div><div id="h"><div id="hi"></div></div><div id="p"></div>
+<textarea id="ta" style="position:absolute;left:550px;top:300px" rows="3">1
+2
+3
+4
+5
+6
+7
+8</textarea>
+<div style="height:2000px" id="tall"></div>
+<script src="log.js"></script><script>
+watch('wheel', (e) => [e.deltaX, e.deltaY, e.deltaMode, e.cancelable, keys(e)].join(' '));
+p.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+const at = () => log([a, b, c, h].map((n) => n.scrollLeft + ',' + n.scrollTop).join(' '), scrollX, scrollY, ta.scrollTop);
+</script></body></html>

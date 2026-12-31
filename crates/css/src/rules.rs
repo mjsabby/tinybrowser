@@ -5,7 +5,7 @@ use crate::condition::{ContainerQuery, Device, Media};
 use crate::custom::Registration;
 use crate::declaration::Block;
 use crate::hash::Map;
-use crate::selector::{Combinator, List, Part, Selector};
+use crate::selector::{Combinator, List, Part, Pseudo, Selector};
 use crate::sheet::{FontFace, Keyframes, Path, Rule, RuleKind, Scope, Sheet};
 use std::rc::Rc;
 use tb_dom::{Atom, Document, Element, NodeId, names, state};
@@ -306,6 +306,8 @@ pub struct RuleSet {
     pub properties: Map<Atom, Rc<Registration>>,
     /// Whether there are rules for elements that have just appeared.
     pub has_starting: bool,
+    /// Whether there are rules for selected text.
+    pub has_selection: bool,
     /// The media queries met and whether they applied.
     media: Vec<(Media, bool)>,
 }
@@ -450,6 +452,7 @@ impl Builder<'_> {
                             block.declarations.iter().any(|d| d.important) || block.custom.iter().any(|c| c.important);
                         self.set.has_starting |= around.starting;
                         for at in 0..selectors.len() {
+                            self.set.has_selection |= selectors[at].pseudo == Some(Pseudo::Selection);
                             self.set.entries.push(Entry {
                                 list: selectors.clone(),
                                 at,
