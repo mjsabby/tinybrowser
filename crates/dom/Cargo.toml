@@ -1,0 +1,10 @@
+[package]
+name = "tb-dom"
+description = "Documents: the tree of nodes and the HTML parser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

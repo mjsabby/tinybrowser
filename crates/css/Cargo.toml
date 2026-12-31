@@ -1,0 +1,15 @@
+[package]
+name = "tb-css"
+description = "Style sheets: parsing, selectors, the cascade, computed styles and animations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+tb-dom.workspace = true
+tb-unicode.workspace = true
+tb-gfx.workspace = true
+
+[lints]
+workspace = true

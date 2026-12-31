@@ -331,6 +331,18 @@ impl Color {
 
 /// Mixes components already in `space`; NaN components take the other's value.
 pub fn mix_components(space: ColorSpace, hue: HueMode, p: ([f32; 3], f32), q: ([f32; 3], f32), t: f32) -> Color {
+    let (c, a) = mix_in_space(space, hue, p, q, t);
+    Color::from_space(space, c, if a.is_nan() { 1.0 } else { a })
+}
+
+/// The same, giving the components of the result.
+pub fn mix_in_space(
+    space: ColorSpace,
+    hue: HueMode,
+    p: ([f32; 3], f32),
+    q: ([f32; 3], f32),
+    t: f32,
+) -> ([f32; 3], f32) {
     let ((mut c1, mut a1), (mut c2, mut a2)) = (p, q);
     let fill = |x: &mut f32, y: &mut f32| {
         if x.is_nan() {
@@ -381,7 +393,7 @@ pub fn mix_components(space: ColorSpace, hue: HueMode, p: ([f32; 3], f32), q: ([
             out[i] = if k > 0.0 { (x * w1 * (1.0 - t) + y * w2 * t) / k } else { x + (y - x) * t };
         }
     }
-    Color::from_space(space, out, if a.is_nan() { 1.0 } else { a })
+    (out, a)
 }
 
 #[cfg(test)]

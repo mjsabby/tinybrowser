@@ -51,6 +51,8 @@ tb-js = { path = "crates/js" }
 tb-gfx = { path = "crates/gfx" }
 tb-image = { path = "crates/image" }
 tb-text = { path = "crates/text" }
+tb-dom = { path = "crates/dom" }
+tb-css = { path = "crates/css" }
 
 [profile.release]
 opt-level = 3

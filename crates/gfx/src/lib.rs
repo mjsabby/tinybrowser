@@ -18,7 +18,7 @@ pub mod stroke;
 
 pub use blend::BlendMode;
 pub use canvas::{Canvas, Layer, Scratch, render_parallel};
-pub use color::{Color, ColorSpace, HueMode};
+pub use color::{Color, ColorSpace, HueMode, mix_in_space};
 pub use filter::Filter;
 pub use geom::{IRect, Point, Rect, Size, Transform, pt};
 pub use image::Image;
