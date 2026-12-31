@@ -92,6 +92,14 @@ name = "tb-unicode"
 version = "0.1.0"
 
 [[package]]
+name = "tb-x11"
+version = "0.1.0"
+dependencies = [
+ "tb-unicode",
+ "tinybrowser",
+]
+
+[[package]]
 name = "tinybrowser"
 version = "0.1.0"
 dependencies = [

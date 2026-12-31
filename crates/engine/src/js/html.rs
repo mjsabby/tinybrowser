@@ -1549,8 +1549,9 @@ fn set_selection_range(vm: &mut Vm, args: Args) -> R {
 
 fn select_all(vm: &mut Vm, args: Args) -> R {
     let n = this_node(vm, args)?;
-    let p = page(vm);
-    if Kind::of(&p.doc, n).is_some_and(|k| k.is_text()) {
+    if Kind::of(&page(vm).doc, n).is_some_and(|k| k.is_text()) {
+        crate::input::focus_by_script(vm, n, true);
+        let p = page(vm);
         let len = p.forms.value(&p.doc, n).len();
         p.forms.control(n).edit.select(0, len);
         p.needs_paint = true;
