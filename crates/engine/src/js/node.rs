@@ -22,24 +22,26 @@ pub(crate) fn tree_error(vm: &mut Vm, e: TreeError) -> tb_js::Throw {
 
 /// Puts a node into the tree. Scripts that come with it run at once.
 pub(crate) fn insert(vm: &mut Vm, parent: NodeId, node: NodeId, before: Option<NodeId>) -> JsResult<()> {
+    let known = page(vm).doc.changes().len();
     if let Err(e) = as_one(vm, |vm| page(vm).doc.insert(parent, node, before)) {
         return Err(tree_error(vm, e));
     }
     if page(vm).doc.node(parent).connected {
-        run_scripts(vm);
+        run_scripts(vm, known);
     }
     Ok(())
 }
 
-/// Runs scripts that have just come into the document.
-fn run_scripts(vm: &mut Vm) {
+/// Runs scripts that have just come into the document. The first `known` changes are older.
+fn run_scripts(vm: &mut Vm, known: usize) {
     let p = page(vm);
     if p.js.observers.is_recording() {
         return;
     }
     let is_script =
         |n: NodeId| p.doc.element(n).is_some_and(|e| e.name == names::SCRIPT && !p.load.started.contains(&n));
-    let found = p.doc.changes().iter().any(|c| match c {
+    let changes = p.doc.changes();
+    let found = changes.get(known..).unwrap_or(changes).iter().any(|c| match c {
         tb_dom::Change::Inserted { node, .. } => {
             is_script(*node) || p.doc.node(*node).first_child.is_some() && p.doc.descendants(*node).any(is_script)
         }
@@ -224,9 +226,10 @@ fn set_text_content_of(vm: &mut Vm, args: Args) -> R {
     let n = this_node(vm, args)?;
     let v = args.get(vm, 0);
     let text = if v.is_nullish() { String::new() } else { vm.to_text(v)? };
+    let known = page(vm).doc.changes().len();
     set_text_content(vm, n, &text);
     if page(vm).doc.is_element(n, names::SCRIPT) {
-        run_scripts(vm);
+        run_scripts(vm, known);
     }
     Ok(Value::UNDEFINED)
 }

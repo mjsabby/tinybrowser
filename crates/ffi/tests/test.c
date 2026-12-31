@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static int failures = 0;
 #define CHECK(x) \
@@ -16,10 +17,15 @@ static int failures = 0;
         } \
     } while (0)
 
-static int wakes = 0, released = 0;
+static int wakes = 0, released = 0, forgotten = 0;
 
 static void wake(void *user) {
     __atomic_add_fetch((int *)user, 1, __ATOMIC_SEQ_CST);
+}
+
+static void forget(void *user) {
+    (void)user;
+    __atomic_add_fetch(&forgotten, 1, __ATOMIC_SEQ_CST);
 }
 
 static void *answer_later(void *reply) {
@@ -138,7 +144,7 @@ int main(void) {
     tb_config_init(&config);
     CHECK(config.size == sizeof config);
     config.width = 64, config.height = 48, config.scale = 2, config.scrollbars = false;
-    config.user = &wakes, config.wake = wake, config.load = load;
+    config.user = &wakes, config.wake = wake, config.load = load, config.release = forget;
     tb_view *view = tb_view_new(&config);
     CHECK(view != NULL);
     shared = view;
@@ -260,8 +266,11 @@ int main(void) {
     config.size = 1;
     CHECK(tb_view_new(&config) == NULL);
 
-    CHECK(released == 0);
+    CHECK(released == 0 && forgotten == 0);
     tb_view_free(view);
+    /* Another thread can still have it for a moment. */
+    for (int i = 0; i < 1000 && !__atomic_load_n(&forgotten, __ATOMIC_SEQ_CST); i++) usleep(1000);
+    CHECK(forgotten == 1);
     CHECK(released == 2);
     if (failures == 0) printf("all is well\n");
     return failures != 0;

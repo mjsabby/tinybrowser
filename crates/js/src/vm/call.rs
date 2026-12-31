@@ -26,7 +26,7 @@ impl Vm {
     }
 
     #[cold]
-    fn stack_overflow<T>(&mut self) -> JsResult<T> {
+    pub(super) fn stack_overflow<T>(&mut self) -> JsResult<T> {
         self.range_error("Maximum call stack size exceeded")
     }
 
@@ -74,7 +74,7 @@ impl Vm {
 
     /// Runs the frame just pushed (or an exception into it) to completion.
     pub(crate) fn run_nested(&mut self, pending: Option<Throw>) -> JsResult<Value> {
-        if self.native_depth >= MAX_NATIVE_DEPTH {
+        if self.native_depth >= MAX_NATIVE_DEPTH || crate::stack::is_low() {
             self.frames.pop();
             return self.stack_overflow();
         }
@@ -133,6 +133,8 @@ impl Vm {
                 self.push_frame(c, base, argc, base - 1, ENTRY, Value::UNDEFINED)?;
                 self.run_nested(None)
             }
+            // What follows can end up here again without any script in between.
+            _ if crate::stack::is_low() => self.stack_overflow(),
             Kind::Native(n) => (n.func)(self, args),
             Kind::NativeClosure(n) => (n.native.func)(self, args),
             Kind::HostFn(h) => {
@@ -160,15 +162,20 @@ impl Vm {
         self.type_error(format!("Class constructor {n} cannot be invoked without 'new'"))
     }
 
-    pub fn is_constructor(&self, v: Value) -> bool {
-        let Some(o) = v.as_object() else { return false };
-        match &self.heap[o].kind {
-            Kind::Closure(c) => c.func.is_ctor(),
-            Kind::Native(n) => n.ctor,
-            Kind::Bound(b) => self.is_constructor(b.target),
-            Kind::Proxy(p) => p.ctor,
-            _ => false,
+    pub fn is_constructor(&self, mut v: Value) -> bool {
+        while let Some(o) = v.as_object() {
+            return match &self.heap[o].kind {
+                Kind::Closure(c) => c.func.is_ctor(),
+                Kind::Native(n) => n.ctor,
+                Kind::Bound(b) => {
+                    v = b.target;
+                    continue;
+                }
+                Kind::Proxy(p) => p.ctor,
+                _ => false,
+            };
         }
+        false
     }
 
     /// `new f(...args)`; collection is held off meanwhile.
@@ -201,6 +208,7 @@ impl Vm {
                 self.push_frame(c, base, argc, base - 1, ENTRY | CONSTRUCT, new_target)?;
                 self.run_nested(None)
             }
+            _ if crate::stack::is_low() => self.stack_overflow(),
             Kind::Native(n) => {
                 let func = n.func;
                 func(self, Args { base: base as u32, argc: argc as u32, new_target })

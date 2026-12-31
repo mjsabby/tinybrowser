@@ -20,6 +20,9 @@ type PResult<T> = Result<T, SyntaxError>;
 
 /// Nesting limit, chosen so deeply nested input fails cleanly on small stacks.
 const MAX_DEPTH: u32 = 400;
+/// How many operators or calls can follow one another, as in `a + b + c`. These make high trees
+/// too.
+const MAX_CHAIN: u32 = 2000;
 
 /// Hidden name for the active constructor, used by `super()`.
 pub const CTOR: StrId = names::CALLEE;
@@ -151,6 +154,8 @@ pub struct Parser<'s, 'h> {
     await_ident: Option<u32>,
     privates: Vec<PrivateEnv>,
     depth: u32,
+    /// The longest chain in what has been parsed since this was set to 0.
+    chain: u32,
     hidden: u32,
 }
 
@@ -199,6 +204,7 @@ pub fn parse_program(src: &str, heap: &mut Heap, opts: Options) -> PResult<Progr
         await_ident: None,
         privates: Vec::new(),
         depth: 0,
+        chain: 0,
         hidden: 0,
     };
     let mut body = Vec::new();
@@ -285,7 +291,16 @@ impl Parser<'_, '_> {
     }
     fn enter(&mut self) -> PResult<()> {
         self.depth += 1;
-        if self.depth > MAX_DEPTH {
+        if self.depth > MAX_DEPTH || crate::stack::is_low() {
+            return self.fail("Code is nested too deeply", self.tok.start);
+        }
+        Ok(())
+    }
+
+    /// Puts something around an expression with a chain of the given length.
+    fn grow(&mut self, before: u32) -> PResult<()> {
+        self.chain = self.chain.max(before) + 1;
+        if self.chain > MAX_CHAIN {
             return self.fail("Code is nested too deeply", self.tok.start);
         }
         Ok(())
@@ -1848,6 +1863,13 @@ impl Parser<'_, '_> {
     }
 
     fn binary(&mut self, min: u8) -> PResult<Expr> {
+        let before = std::mem::take(&mut self.chain);
+        let e = self.binary_chain(min);
+        self.chain = self.chain.max(before);
+        e
+    }
+
+    fn binary_chain(&mut self, min: u8) -> PResult<Expr> {
         let paren = self.at(Tok::LParen);
         // Whether the left operand starts with a unary operator; constants such
         // as `-1` lose theirs to folding.
@@ -1915,10 +1937,19 @@ impl Parser<'_, '_> {
                 );
             }
             self.advance()?;
+            let chain = self.chain;
             let right_paren = self.at(Tok::LParen);
             // Exponentiation is right associative.
-            let right = self.binary(if op == Ok(Exp) { prec - 1 } else { prec })?;
+            let right = if op == Ok(Exp) {
+                self.enter()?;
+                let right = self.binary(prec - 1)?;
+                self.depth -= 1;
+                right
+            } else {
+                self.binary(prec)?
+            };
             self.check_cover()?;
+            self.grow(chain)?;
             if let Err(l) = op {
                 let mixes = |e: &Expr, paren: bool| {
                     !paren
@@ -2043,6 +2074,13 @@ impl Parser<'_, '_> {
 
     /// LeftHandSideExpression: primary followed by calls and member accesses.
     fn unary_postfix(&mut self) -> PResult<Expr> {
+        let before = std::mem::take(&mut self.chain);
+        let e = self.postfix_chain();
+        self.chain = self.chain.max(before);
+        e
+    }
+
+    fn postfix_chain(&mut self) -> PResult<Expr> {
         let pos = self.tok.start;
         let mut e = if self.at(Tok::New) { self.new_expr()? } else { self.primary()? };
         // An arrow function is not a member expression.
@@ -2051,6 +2089,7 @@ impl Parser<'_, '_> {
         }
         let mut chained = false;
         loop {
+            let chain = self.chain;
             let kind = match self.tok.kind {
                 Tok::Dot | Tok::QuestionDot => {
                     self.check_cover()?;
@@ -2097,6 +2136,7 @@ impl Parser<'_, '_> {
                 }
                 _ => break,
             };
+            self.grow(chain)?;
             e = Expr { pos, end: self.prev_end, kind };
         }
         if chained {
@@ -2153,6 +2193,7 @@ impl Parser<'_, '_> {
         let cpos = self.tok.start;
         let mut callee = if self.at(Tok::New) { self.new_expr()? } else { self.primary()? };
         loop {
+            let chain = self.chain;
             let kind = match self.tok.kind {
                 Tok::Dot => {
                     self.advance()?;
@@ -2174,6 +2215,7 @@ impl Parser<'_, '_> {
                 }
                 _ => break,
             };
+            self.grow(chain)?;
             callee = Expr { pos: cpos, end: self.prev_end, kind };
         }
         self.depth -= 1;

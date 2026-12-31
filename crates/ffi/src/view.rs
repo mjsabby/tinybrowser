@@ -1,7 +1,7 @@
 //! Views, what the user does with them, and what they tell.
 
 use crate::guard;
-use crate::loader::{Load, Own, User, secure};
+use crate::loader::{Load, Own, Owned, User, secure};
 use crate::text::{give, items, sized, terminated, text};
 use crate::value::tb_value;
 use engine::{Button, Color, Config, Event, File, IRect, Key, Modifiers, Network, PointerEvent, PointerKind};
@@ -82,6 +82,7 @@ pub struct tb_config {
     user: *mut c_void,
     wake: Option<unsafe extern "C" fn(*mut c_void)>,
     load: Option<Load>,
+    release: Option<unsafe extern "C" fn(*mut c_void)>,
 }
 
 #[repr(C)]
@@ -174,6 +175,7 @@ pub unsafe extern "C" fn tb_config_init(config: *mut tb_config) {
         user: null_mut(),
         wake: None,
         load: None,
+        release: None,
     };
     // SAFETY: As described in the header.
     unsafe { config.write(new) };
@@ -186,12 +188,12 @@ pub unsafe extern "C" fn tb_config_init(config: *mut tb_config) {
 pub unsafe fn settings(c: &tb_config) -> Config {
     let d = Config::default();
     let rest = secure(if c.read_files { Network::with_files() } else { Network::default() });
-    let user = User(c.user);
+    let user = Arc::new(Owned { user: User(c.user), release: c.release });
+    let own = user.clone();
     let wake = c.wake.map(|f| -> Arc<dyn Fn() + Send + Sync> {
         Arc::new(move || {
-            let user = user;
             // SAFETY: The program is ready to be called from any thread, as the header says.
-            unsafe { f(user.0) }
+            unsafe { f(own.user.0) }
         })
     });
     // SAFETY: Promised by the caller.
@@ -259,7 +261,9 @@ pub unsafe extern "C" fn tb_view_new(config: *const tb_config) -> *mut tb_view {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tb_view_free(view: *mut tb_view) {
-    if !view.is_null() {
+    // SAFETY: As described in the header.
+    let is_busy = unsafe { view.as_ref() }.is_none_or(|v| v.view.try_borrow_mut().is_err());
+    if !is_busy {
         // SAFETY: As described in the header.
         let v = unsafe { Box::from_raw(view) };
         guard((), || drop(v));

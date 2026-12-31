@@ -207,6 +207,7 @@ pub(crate) fn frame(vm: &mut Vm) -> Vec<IRect> {
     if std::mem::take(&mut p.is_resized) {
         window::resized(vm);
         checkpoint(vm);
+        crate::input::stay_at_field(page(vm));
     }
     window::send_scroll_events(vm);
     window::run_frames(vm);

@@ -143,6 +143,8 @@ struct Layer<'a> {
 }
 
 const INLINE: u32 = u32::MAX;
+/// How many custom properties can refer to one another in a row.
+const MAX_REFERENCES: usize = 200;
 
 impl Default for Styler {
     fn default() -> Self {
@@ -1374,6 +1376,9 @@ impl Cascade<'_> {
         }
         if names.binary_search(&name).is_err() {
             return parent.get(name).cloned();
+        }
+        if open.len() > MAX_REFERENCES {
+            return None;
         }
         if open.contains(&name) {
             // All in the circle have no value.

@@ -507,17 +507,28 @@ pub(crate) fn to_xml(d: &Document, top: NodeId) -> String {
             }
         }
     };
-    fn walk(
-        d: &Document,
-        n: NodeId,
-        around: Option<Namespace>,
-        out: &mut String,
-        escape: &dyn Fn(&str, bool, &mut String),
-    ) {
-        match &d.node(n).data {
-            Data::Text(t) => escape(t, false, out),
-            Data::Comment(t) => out.push_str(&format!("<!--{t}-->")),
-            Data::Doctype => out.push_str("<!DOCTYPE html>"),
+    let mut out = String::new();
+    // What is still to be written, the next last: a node and the namespace around it, or an end.
+    // There is no recursion, since trees can be deep.
+    let mut todo = vec![(top, None, false)];
+    while let Some((n, around, is_end)) = todo.pop() {
+        let (top, inner) = match &d.node(n).data {
+            Data::Element(e) if is_end => {
+                out.push_str(&format!("</{}>", e.name.as_str()));
+                continue;
+            }
+            Data::Text(t) => {
+                escape(t, false, &mut out);
+                continue;
+            }
+            Data::Comment(t) => {
+                out.push_str(&format!("<!--{t}-->"));
+                continue;
+            }
+            Data::Doctype => {
+                out.push_str("<!DOCTYPE html>");
+                continue;
+            }
             Data::Element(e) => {
                 out.push('<');
                 out.push_str(e.name.as_str());
@@ -530,29 +541,24 @@ pub(crate) fn to_xml(d: &Document, top: NodeId) -> String {
                 }
                 for tb_dom::Attribute { name: k, value: v } in &e.attributes {
                     out.push_str(&format!(" {}=\"", k.as_str()));
-                    escape(v, true, out);
+                    escape(v, true, &mut out);
                     out.push('"');
                 }
                 let top = e.content.unwrap_or(n);
                 if d.node(top).first_child.is_none() && e.namespace != Namespace::Html {
                     out.push_str("/>");
-                    return;
+                    continue;
                 }
                 out.push('>');
-                for c in d.children(top) {
-                    walk(d, c, Some(e.namespace), out, escape);
-                }
-                out.push_str(&format!("</{}>", e.name.as_str()));
+                todo.push((n, around, true));
+                (top, Some(e.namespace))
             }
-            _ => {
-                for c in d.children(n) {
-                    walk(d, c, around, out, escape);
-                }
-            }
-        }
+            _ => (n, around),
+        };
+        let start = todo.len();
+        todo.extend(d.children(top).map(|c| (c, inner, false)));
+        todo[start..].reverse();
     }
-    let mut out = String::new();
-    walk(d, top, None, &mut out, &escape);
     out
 }
 

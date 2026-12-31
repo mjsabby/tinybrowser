@@ -102,3 +102,106 @@ fn animation() {
     assert_eq!(number(&mut view, "steps"), 20.0);
     assert_eq!(run(&mut view, 100), 0);
 }
+
+/// A keyboard on the screen takes space from the page.
+#[test]
+fn field_stays_visible() {
+    let config = Config { width: 300, height: 300, touch: true, ..Config::default() };
+    let mut view = View::new(config);
+    view.load_html(
+        "<!DOCTYPE html><p style='height:200px'>a</p><input id=i><p style='height:900px'>b</p>",
+        "about:blank",
+    );
+    assert!(view.settle(Duration::from_secs(5)));
+    view.focus(true);
+    view.eval("i.focus()").expect("no error");
+    view.settle(Duration::from_secs(1));
+    assert_eq!(number(&mut view, "scrollY"), 0.0);
+    view.resize(300, 120, 1.0);
+    view.settle(Duration::from_secs(1));
+    let bottom = number(&mut view, "i.getBoundingClientRect().bottom");
+    assert!(bottom <= 120.5 && bottom > 60.0, "{bottom}");
+}
+
+/// Runs something on a thread with as little stack as those of Java or the main thread of iOS
+/// and Windows have.
+fn on_small_stack(f: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new().stack_size(1 << 20).spawn(f).expect("a thread").join().expect("no panic");
+}
+
+#[test]
+fn deep_pages_on_small_stacks() {
+    on_small_stack(|| {
+        for kind in ["div", "span", "b", "ul", "table><tr><td"] {
+            let last = kind.split(['>', '<']).next().unwrap_or(kind);
+            let n = if last == "table" { 300 } else { 3000 };
+            let html = format!("<{kind}>").repeat(n) + "text";
+            let mut view = show(&html);
+            view.frame();
+            number(&mut view, "document.body.textContent.length");
+            number(&mut view, "document.documentElement.outerHTML.length");
+            view.eval("document.body.cloneNode(true).normalize(); document.body.innerHTML = ''").expect("no error");
+            view.settle(Duration::from_secs(1));
+        }
+    });
+}
+
+#[test]
+fn deep_scripts_on_small_stacks() {
+    on_small_stack(|| {
+        let mut view = show("<p>a</p>");
+        let mut run = |code: &str| view.eval(code).map(|v| v.to_json()).unwrap_or_else(|e| e.to_string());
+        for code in [
+            "(function f() { return f() + 1 })()",
+            "(function f() { return [1].map(f) })()",
+            "const o = { get a() { return this.a } }; o.a",
+            "const p = new Proxy({}, { get: (t, k, r) => r[k] }); p.a",
+            "const s = { toString() { return `${this}` } }; `${s}`",
+            "JSON.parse('['.repeat(1e5) + ']'.repeat(1e5))",
+            "let a = []; for (let i = 0; i < 1e5; i++) a = [a]; JSON.stringify(a)",
+            "let b = []; for (let i = 0; i < 1e5; i++) b = [b]; structuredClone(b)",
+            "let c = []; for (let i = 0; i < 1e5; i++) c = [c]; c.flat(Infinity).length",
+            "let d = []; for (let i = 0; i < 1e5; i++) d = [d]; String(d).length",
+            "let e = {}; for (let i = 0; i < 1e5; i++) e = { e }; console.log(e); host.postMessage(e)",
+            "let l = []; l[0] = l; l.flat(Infinity)",
+            "let m = null; for (let i = 0; i < 1e6; i++) m = { m }; m = 0",
+            "let r = ''; for (let i = 0; i < 1e6; i++) r = 'a' + r + 'b'; r.charCodeAt(7)",
+            "let q = Promise.resolve(); for (let i = 0; i < 1e5; i++) { const o = q; q = new Promise((r) => r(o)) }",
+            "let f = function () {}; for (let i = 0; i < 1e5; i++) f = f.bind(null); f()",
+            "new f()",
+            "({}) instanceof f",
+            "let g = {}; for (let i = 0; i < 1e5; i++) g = Object.create(g); g.missing; g instanceof Array",
+            "let h = {}; for (let i = 0; i < 1e5; i++) h = new Proxy(h, {}); h.missing",
+            "eval('('.repeat(1e5))",
+            "eval('1' + '+1'.repeat(1e5))",
+            "eval('[' .repeat(1e5))",
+            "eval('a=>'.repeat(1e5) + '1')",
+            "new RegExp('(?:'.repeat(1e5) + ')'.repeat(1e5))",
+            "/(a*)*b/.test('a'.repeat(1e5))",
+            "document.body.dispatchEvent(new Event('a')); document.body.addEventListener('b', function f() { document.body.dispatchEvent(new Event('b')) }); document.body.dispatchEvent(new Event('b'))",
+            "eval('1' + '**1'.repeat(1e5))",
+            "eval('x' + '.x'.repeat(1e5))",
+            "eval('x' + '?.x'.repeat(1e5))",
+            "eval('x=>{'.repeat(1e4) + '}'.repeat(1e4))",
+            "eval('if(1);else '.repeat(1e5) + ';')",
+            "eval('!'.repeat(1e5) + '1')",
+            "eval('`${'.repeat(1e5))",
+            "eval('var a' + ',a'.repeat(1e5))",
+            "eval('1' + ',1'.repeat(1e5))",
+            "eval('1' + '&&1'.repeat(1e5))",
+            "eval('1' + '?1:1'.repeat(1e5))",
+            "document.body.innerHTML = '<p>'; let t = document.body; for (let i = 0; i < 2e4; i++) { const n = document.createElement('i'); t.append(n); t = n } document.body.querySelectorAll('i i i').length",
+            "document.body.textContent.length + new XMLSerializer().serializeToString(document.body).length",
+            "document.body.style.setProperty('--a', '('.repeat(1e5)); document.body.style.width = 'calc('.repeat(1e4) + '1px' + ')'.repeat(1e4)",
+            "document.querySelector(':not('.repeat(1e4) + 'a' + ')'.repeat(1e4))",
+            "document.body.style.cssText = '--b: ' + '{'.repeat(1e4); document.body.innerHTML = '<style>' + 'a{'.repeat(1e4) + '</style>'",
+            "document.body.innerHTML = '<svg>' + '<g>'.repeat(1e4) + '<path d=\"M0 0\"/>'",
+            "class A { constructor() { new A() } } new A()",
+            "[3, 2, 1].sort(function f() { return [3, 2, 1].sort(f) })",
+            "'a'.replace(/a/, function f() { return 'a'.replace(/a/, f) })",
+        ] {
+            println!("{code}: {}", run(code).chars().take(80).collect::<String>());
+            assert_eq!(run("1 + 1"), "2");
+        }
+    });
+}

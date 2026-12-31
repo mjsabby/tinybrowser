@@ -4,6 +4,7 @@ use crate::guard;
 use crate::text::{items, terminated, text};
 use engine::{Loader, Network, Reply, Request, Response};
 use std::ffi::{c_char, c_int, c_void};
+use std::sync::Arc;
 
 /// What C gets to know about a request.
 #[repr(C)]
@@ -32,12 +33,28 @@ unsafe impl Send for User {}
 // SAFETY: As above.
 unsafe impl Sync for User {}
 
+/// What the functions in the settings are called with. The program is told when nothing calls
+/// them any more.
+pub struct Owned {
+    pub user: User,
+    pub release: Option<unsafe extern "C" fn(*mut c_void)>,
+}
+
+impl Drop for Owned {
+    fn drop(&mut self) {
+        if let Some(f) = self.release {
+            // SAFETY: The program has given both, and this happens only once.
+            unsafe { f(self.user.0) };
+        }
+    }
+}
+
 pub type Load = unsafe extern "C" fn(*mut c_void, *const tb_request, *mut tb_reply) -> bool;
 
 /// Asks a function of the program first.
 pub struct Own {
     pub load: Option<Load>,
-    pub user: User,
+    pub user: Arc<Owned>,
     pub rest: Network,
 }
 
@@ -58,7 +75,7 @@ impl Loader for Own {
         let handle = Box::into_raw(Box::new(tb_reply { reply, url, has_head: false }));
         // SAFETY: Everything in `told` lives until the end of this function, and the handle
         // belongs to the program if it returns true.
-        let is_taken = unsafe { load(self.user.0, &told, handle) };
+        let is_taken = unsafe { load(self.user.user.0, &told, handle) };
         if !is_taken {
             // SAFETY: The program does not want it.
             let handle = unsafe { Box::from_raw(handle) };

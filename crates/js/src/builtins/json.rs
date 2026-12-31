@@ -405,7 +405,7 @@ fn too_deep<T>(vm: &mut Vm) -> JsResult<T> {
 }
 
 fn revive(vm: &mut Vm, holder: ObjId, key: PropKey, f: Value, depth: usize) -> JsResult<Value> {
-    if depth > MAX_DEPTH {
+    if depth > MAX_DEPTH || crate::stack::is_low() {
         return too_deep(vm);
     }
     let v = vm.get(Value::object(holder), key)?;
@@ -596,7 +596,7 @@ impl Writer {
             let message = self.circular(vm, o, key);
             return vm.type_error(message);
         }
-        if self.stack.len() >= MAX_DEPTH {
+        if self.stack.len() >= MAX_DEPTH || crate::stack::is_low() {
             return too_deep(vm);
         }
         self.stack.push(o);

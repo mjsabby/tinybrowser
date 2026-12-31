@@ -18,6 +18,7 @@ pub mod object;
 pub mod ordered;
 pub mod regexp;
 pub mod shape;
+pub mod stack;
 pub mod string;
 pub mod syntax;
 pub mod value;

@@ -153,6 +153,9 @@ typedef struct tb_config {
      * program curl on Linux and macOS, if that is installed; elsewhere, this function has to load
      * it. The request is valid during the call. */
     bool (*load)(void *user, const tb_request *request, tb_reply *reply);
+    /* Called on any thread when neither of these two is called any more, which can be some time
+     * after tb_view_free(). Can be NULL. */
+    void (*release)(void *user);
 } tb_config;
 
 void tb_config_init(tb_config *config);

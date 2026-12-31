@@ -28,7 +28,7 @@ use tb_paint::{Handle, Spot};
 
 pub(crate) use clicks::{click, click_with, report_validity, send_form, submit};
 pub(crate) use drag::paint_carried;
-pub(crate) use focus::{focus, focus_by_script, focus_window};
+pub(crate) use focus::{focus, focus_by_script, focus_window, stay_at_field};
 pub(crate) use keys::{choose, command, compose, fill, insert, key, paste, put_value, text, today};
 pub(crate) use mouse::pointer;
 pub(crate) use scroll::{inner_scroll, set_inner_scroll, wheel};

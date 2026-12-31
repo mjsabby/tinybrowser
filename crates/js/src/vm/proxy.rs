@@ -5,6 +5,9 @@ use crate::names;
 
 impl Vm {
     fn proxy_parts(&mut self, p: ObjId, trap: StrId) -> JsResult<(Value, ObjId, Value)> {
+        if crate::stack::is_low() {
+            return self.stack_overflow();
+        }
         let (target, handler) = match &self.heap[p].kind {
             Kind::Proxy(d) => (d.target, d.handler),
             _ => (Value::NULL, Value::NULL),

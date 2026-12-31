@@ -30,6 +30,7 @@ impl Compiler<'_> {
     }
 
     pub(super) fn statement(&mut self, s: &Stmt) -> CResult<()> {
+        self.check_stack(s.pos)?;
         self.at(s.pos);
         let labels = std::mem::take(&mut self.f().labels);
         let mark = self.mark();
@@ -729,10 +730,10 @@ impl Compiler<'_> {
 
 /// An integer literal that fits an immediate operand.
 pub(super) fn small_int(e: &Expr) -> Option<i16> {
-    match e.kind {
-        ExprKind::Num(n) if n.fract() == 0.0 && n.abs() < 32767.0 && (n != 0.0 || n.is_sign_positive()) => {
-            Some(n as i16)
-        }
-        _ => None,
-    }
+    if let ExprKind::Num(n) = e.kind { small_num(n) } else { None }
+}
+
+pub(super) fn small_num(n: f64) -> Option<i16> {
+    let fits = n.fract() == 0.0 && n.abs() < 32767.0 && (n != 0.0 || n.is_sign_positive());
+    fits.then_some(n as i16)
 }

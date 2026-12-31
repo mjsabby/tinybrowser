@@ -39,7 +39,13 @@ pub struct Parser<'a> {
     src: &'a str,
     pos: usize,
     end: usize,
+    /// How many blocks are around it.
+    depth: u16,
 }
+
+/// Blocks deeper than this are taken as empty, which makes them invalid in most places. Everything
+/// that reads blocks calls itself for those inside.
+const MAX_DEPTH: u16 = 60;
 
 fn is_name_start(b: u8) -> bool {
     b.is_ascii_alphabetic() || b == b'_' || b >= 0x80
@@ -53,7 +59,7 @@ fn is_space(b: u8) -> bool {
 
 impl<'a> Parser<'a> {
     pub fn new(src: &'a str) -> Parser<'a> {
-        Parser { src, pos: 0, end: src.len() }
+        Parser { src, pos: 0, end: src.len(), depth: 0 }
     }
 
     pub fn position(&self) -> usize {
@@ -369,7 +375,10 @@ impl<'a> Parser<'a> {
             match self.next_raw() {
                 Token::Function(_) | Token::Open(_) => depth += 1,
                 Token::Close(_) if depth > 0 => depth -= 1,
-                Token::Close(_) | Token::End => return Parser { src: self.src, pos: start, end: at },
+                Token::Close(_) | Token::End => {
+                    let start = if self.depth < MAX_DEPTH { start } else { at };
+                    return Parser { src: self.src, pos: start, end: at, depth: self.depth + 1 };
+                }
                 _ => {}
             }
         }
@@ -393,7 +402,7 @@ impl<'a> Parser<'a> {
             let t = p.next_raw();
             if t == Token::End || stop(&t) {
                 self.pos = at;
-                return Parser { src: self.src, pos: start, end: at };
+                return Parser { src: self.src, pos: start, end: at, depth: self.depth };
             }
             self.skip();
         }

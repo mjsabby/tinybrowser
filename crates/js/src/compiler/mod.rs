@@ -238,6 +238,10 @@ impl<'h> Compiler<'h> {
         Err(SyntaxError { message: message.into(), pos })
     }
 
+    fn check_stack(&self, pos: u32) -> CResult<()> {
+        if crate::stack::is_low() { self.fail("Code is nested too deeply", pos) } else { Ok(()) }
+    }
+
     // ---- registers -----------------------------------------------------
 
     fn tmp(&mut self) -> R {

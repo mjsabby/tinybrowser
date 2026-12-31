@@ -521,19 +521,28 @@ fn flat_map(vm: &mut Vm, a: Args) -> JsResult<Value> {
 }
 
 fn flatten(vm: &mut Vm, o: ObjId, depth: f64, out: &mut Vec<Value>) -> JsResult<()> {
-    let len = checked_len(vm, o)?;
-    for i in 0..len {
-        let Some(v) = elem_if_present(vm, o, i)? else { continue };
-        match v.as_object().filter(|_| depth >= 1.0 && is_array(vm, v)) {
+    // Where it is in each of the arrays around the current one.
+    let mut open = vec![(o, 0, checked_len(vm, o)?)];
+    while let Some((o, i, len)) = open.last_mut() {
+        if *i >= *len {
+            open.pop();
+            continue;
+        }
+        let (o, at) = (*o, *i);
+        *i += 1;
+        vm.tick()?;
+        let Some(v) = elem_if_present(vm, o, at)? else { continue };
+        match v.as_object().filter(|_| depth >= open.len() as f64 && is_array(vm, v)) {
             Some(inner) => {
-                if out.len() > 100_000_000 || depth.is_infinite() && inner == o {
+                // One that contains itself has no end.
+                if out.len() > 100_000_000 || open.len() > 1_000_000 {
                     return vm.range_error("Maximum call stack size exceeded");
                 }
-                flatten(vm, inner, depth - 1.0, out)?
+                let len = checked_len(vm, inner)?;
+                open.push((inner, 0, len));
             }
             None => out.push(v),
         }
-        vm.tick()?;
     }
     Ok(())
 }

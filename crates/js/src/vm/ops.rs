@@ -598,6 +598,9 @@ impl Vm {
         let Some(c) = class.as_object() else { return Ok(false) };
         if let Kind::Bound(b) = &self.heap[c].kind {
             let target = b.target;
+            if crate::stack::is_low() {
+                return self.stack_overflow();
+            }
             return self.instance_of(v, target);
         }
         let Some(mut o) = v.as_object() else { return Ok(false) };

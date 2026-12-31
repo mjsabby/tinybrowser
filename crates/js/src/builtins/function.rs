@@ -77,13 +77,16 @@ fn bind(vm: &mut Vm, a: Args) -> JsResult<Value> {
     let len = if own.is_some() { vm.get(f, names::LENGTH.into())? } else { Value::ZERO };
     let len = if len.is_number() { vm.to_integer(len)? } else { 0.0 };
     let name = vm.get(f, names::NAME.into())?;
-    let name = if name.is_string() { vm.to_text(name)? } else { String::new() };
     let proto = vm.proto_of(id)?;
     let bound = Bound { target: f, this_val: a.get(vm, 0), args: a.collect(vm, 1) };
     let bound_args = bound.args.len() as f64;
     let o = vm.heap.new_object(proto, Kind::Bound(Box::new(bound)));
     vm.heap.define(o, names::LENGTH.into(), Value::num((len - bound_args).max(0.0)), attr::C);
-    let name = vm.str(&format!("bound {name}"));
+    let prefix = vm.str("bound ");
+    let name = match (prefix.as_string(), name.as_string()) {
+        (Some(a), Some(b)) => vm.concat(a, b)?,
+        _ => prefix,
+    };
     vm.heap.define(o, names::NAME.into(), name, attr::C);
     Ok(Value::object(o))
 }

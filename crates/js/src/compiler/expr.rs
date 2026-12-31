@@ -1,14 +1,25 @@
 //! Expressions.
 
-use super::stmt::small_int;
+use super::stmt::{small_int, small_num};
 use super::*;
 use crate::bigint::BigInt;
 use crate::numconv;
 
 /// Whether evaluating the expression can assign to a local variable directly
 /// (closures cannot: variables they assign to live in boxes).
-pub(super) fn assigns(e: &Expr) -> bool {
+pub(super) fn assigns(mut e: &Expr) -> bool {
     use ExprKind::*;
+    loop {
+        // Goes on with the first part, of which there can be long chains.
+        e = match &e.kind {
+            Binary(_, a, b) | Logical(_, a, b) if !assigns(b) => a,
+            Call { callee, args, .. } if !args.iter().any(assigns) => callee,
+            Member { object, .. } | Private { object, .. } => object,
+            Index { object, index, .. } if !assigns(index) => object,
+            Chain(a) => a,
+            _ => break,
+        };
+    }
     match &e.kind {
         Assign(..) | AssignOp(..) | AssignLogical(..) | Update { .. } => true,
         Null | Bool(_) | Num(_) | Str(_) | BigInt(_) | RegExp(..) | Ident(_) | This | NewTarget | ImportMeta
@@ -26,16 +37,14 @@ pub(super) fn assigns(e: &Expr) -> bool {
             | Property::Setter(PropName::Computed(k), _) => assigns(k),
             _ => false,
         }),
-        Unary(_, a) | Spread(a) | Await(a) | YieldStar(a) | Import(a) | Chain(a) | PrivateIn(_, a) | SuperIndex(a) => {
-            assigns(a)
-        }
+        Unary(_, a) | Spread(a) | Await(a) | YieldStar(a) | Import(a) | PrivateIn(_, a) | SuperIndex(a) => assigns(a),
         Yield(a) => a.as_deref().is_some_and(assigns),
-        Binary(_, a, b) | Logical(_, a, b) => assigns(a) || assigns(b),
         Cond(a, b, c) => assigns(a) || assigns(b) || assigns(c),
-        Call { callee, args, .. } | New(callee, args) => assigns(callee) || args.iter().any(assigns),
+        New(callee, args) => assigns(callee) || args.iter().any(assigns),
+        // Something inside has been found above.
+        Binary(..) | Logical(..) | Call { .. } | Index { .. } => true,
         SuperCall(args) | Seq(args) => args.iter().any(assigns),
-        Member { object, .. } | Private { object, .. } => assigns(object),
-        Index { object, index, .. } => assigns(object) || assigns(index),
+        Member { .. } | Private { .. } | Chain(_) => unreachable!("these go on above"),
     }
 }
 
@@ -66,11 +75,40 @@ fn fold(op: BinOp, a: f64, b: f64) -> Option<f64> {
     })
 }
 
+/// `a + b * c - d` as `+ b * c` and `- d`, the last first, and the value of `a`. Operations at the
+/// beginning that only have literals are done already, and are part of the value.
+///
+/// Programs can have long chains, so nothing here calls itself for each operator.
+fn chain(e: &Expr) -> (Vec<Step<'_>>, Option<f64>) {
+    let (mut all, mut e) = (Vec::new(), e);
+    while let ExprKind::Binary(op, a, b) = &e.kind {
+        all.push(Step { op: *op, a, b, pos: e.pos });
+        e = a;
+    }
+    let mut value = const_num(e);
+    while let (Some(v), Some(s)) = (value, all.last()) {
+        let Some(n) = const_num(s.b).and_then(|b| fold(s.op, v, b)) else { break };
+        value = Some(n);
+        all.pop();
+    }
+    (all, value)
+}
+
+struct Step<'a> {
+    op: BinOp,
+    a: &'a Expr,
+    b: &'a Expr,
+    pos: u32,
+}
+
 /// The value of an expression made of numeric literals only.
 fn const_num(e: &Expr) -> Option<f64> {
     match &e.kind {
         ExprKind::Num(n) => Some(*n),
-        ExprKind::Binary(op, a, b) => fold(*op, const_num(a)?, const_num(b)?),
+        ExprKind::Binary(..) => {
+            let (chain, n) = chain(e);
+            n.filter(|_| chain.is_empty())
+        }
         ExprKind::Unary(UnaryOp::Neg, a) => const_num(a).map(|n| -n),
         _ => None,
     }
@@ -143,6 +181,7 @@ impl Compiler<'_> {
     /// Compiles an expression. The result is in the returned register, which is
     /// `want` if given; otherwise it may be a variable's own register.
     pub(super) fn expr(&mut self, e: &Expr, want: Option<R>) -> CResult<R> {
+        self.check_stack(e.pos)?;
         self.at(e.pos);
         Ok(match &e.kind {
             ExprKind::Null => {
@@ -240,7 +279,7 @@ impl Compiler<'_> {
             ExprKind::Class(c) => self.class(c, want, None)?,
             ExprKind::Unary(op, a) => self.unary(*op, a, e, want)?,
             ExprKind::Update { inc, prefix, target } => self.update(*inc, *prefix, target, want)?,
-            ExprKind::Binary(op, a, b) => self.binary(*op, a, b, e, want)?,
+            ExprKind::Binary(..) => self.binary(e, want)?,
             ExprKind::Logical(op, a, b) => {
                 let d = self.scratch(want);
                 self.expr(a, Some(d))?;
@@ -987,46 +1026,58 @@ impl Compiler<'_> {
         Ok(())
     }
 
-    fn binary(&mut self, op: BinOp, a: &Expr, b: &Expr, e: &Expr, want: Option<R>) -> CResult<R> {
+    fn binary(&mut self, e: &Expr, want: Option<R>) -> CResult<R> {
         let d = self.dst(want);
-        if let Some(n) = const_num(e) {
-            self.load_const(d, Value::num(n));
-            return Ok(d);
-        }
         let mark = self.mark();
-        // Put a literal operand of a commutative operation on the right.
-        let commutes = matches!(op, BinOp::Mul | BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor);
-        let (a, b) = if commutes && small_int(a).is_some() { (b, a) } else { (a, b) };
-        let l = self.operand(a, &[b])?;
-        if let Some(i) = small_int(b) {
-            let imm = match op {
-                BinOp::Add => Some(Op::AddI(d, l, i)),
-                BinOp::Sub => Some(Op::SubI(d, l, i)),
-                BinOp::Mul => Some(Op::MulI(d, l, i)),
-                BinOp::Div => Some(Op::DivI(d, l, i)),
-                BinOp::Mod => Some(Op::ModI(d, l, i)),
-                BinOp::BitAnd => Some(Op::AndI(d, l, i)),
-                BinOp::BitOr => Some(Op::OrI(d, l, i)),
-                BinOp::Shl => Some(Op::ShlI(d, l, i)),
-                BinOp::Shr => Some(Op::ShrI(d, l, i)),
-                BinOp::UShr => Some(Op::UShrI(d, l, i)),
-                _ => None,
-            };
-            if let Some(op) = imm {
-                self.at(e.pos);
-                self.emit(op);
-                self.free_to(mark);
-                return Ok(d);
+        let (mut steps, value) = chain(e);
+        let Some(first) = steps.pop() else {
+            self.load_const(d, Value::num(value.unwrap_or(f64::NAN)));
+            return Ok(d);
+        };
+        // The results on the way to the last one.
+        let between = if steps.is_empty() { d } else { self.tmp() };
+        let inner = self.mark();
+        let commutes = matches!(first.op, BinOp::Mul | BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor);
+        match (value, value.filter(|_| commutes).and_then(small_num).and_then(|i| Self::immediate(first.op, i))) {
+            (_, Some(f)) => {
+                let l = self.operand(first.b, &[])?;
+                self.at(first.pos);
+                self.emit(f(between, l));
+            }
+            (Some(v), None) => {
+                let l = self.tmp();
+                self.load_const(l, Value::num(v));
+                self.step(first.op, between, l, first.b, first.pos)?;
+            }
+            (None, None) => {
+                let l = self.operand(first.a, &[first.b])?;
+                self.step(first.op, between, l, first.b, first.pos)?;
             }
         }
-        let r = self.expr(b, None)?;
-        self.at(e.pos);
-        let pc = self.emit_binary(op, d, l, r);
-        if op == BinOp::InstanceOf || op == BinOp::In {
-            self.span(pc, b);
+        self.free_to(inner);
+        while let Some(s) = steps.pop() {
+            let to = if steps.is_empty() { d } else { between };
+            self.step(s.op, to, between, s.b, s.pos)?;
+            self.free_to(inner);
         }
         self.free_to(mark);
         Ok(d)
+    }
+
+    /// One operation, for which the left side is there already.
+    fn step(&mut self, op: BinOp, d: R, l: R, right: &Expr, pos: u32) -> CResult<()> {
+        if let Some(f) = small_int(right).and_then(|i| Self::immediate(op, i)) {
+            self.at(pos);
+            self.emit(f(d, l));
+            return Ok(());
+        }
+        let r = self.expr(right, None)?;
+        self.at(pos);
+        let pc = self.emit_binary(op, d, l, r);
+        if op == BinOp::InstanceOf || op == BinOp::In {
+            self.span(pc, right);
+        }
+        Ok(())
     }
 
     fn emit_binary(&mut self, op: BinOp, d: R, a: R, b: R) -> usize {
@@ -1063,6 +1114,7 @@ impl Compiler<'_> {
     /// Jumps if the truthiness of `e` equals `when`, otherwise falls through.
     /// The jumps are added to `jumps` for the caller to patch.
     pub(super) fn branch(&mut self, e: &Expr, when: bool, jumps: &mut Vec<usize>) -> CResult<()> {
+        self.check_stack(e.pos)?;
         let mark = self.mark();
         match &e.kind {
             ExprKind::Bool(b) => {
@@ -1410,7 +1462,10 @@ impl Compiler<'_> {
             let b = self.resolve(*n);
             let assignable = !matches!(b.kind, VarKind::Const | VarKind::Import | VarKind::Pseudo);
             if let (Loc::Reg(r), false, true) = (b.loc, b.tdz, assignable) {
-                self.binary(op, target, value, e, Some(r))?;
+                let mark = self.mark();
+                let l = self.operand(target, &[value])?;
+                self.step(op, r, l, value, e.pos)?;
+                self.free_to(mark);
                 return Ok(match want {
                     Some(w) if w != r => {
                         self.emit(Op::Move(w, r));
@@ -1425,21 +1480,15 @@ impl Compiler<'_> {
         let place = self.place(target)?;
         let old = self.tmp();
         self.read_place(&place, target, old)?;
-        if let (Some(i), Some(f)) = (small_int(value), Self::immediate(op)) {
-            self.at(e.pos);
-            self.emit(f(d, old, i));
-        } else {
-            let v = self.expr(value, None)?;
-            self.at(e.pos);
-            self.emit_binary(op, d, old, v);
-        }
+        self.step(op, d, old, value, e.pos)?;
         self.write_place(&place, target, d)?;
         self.free_to(mark);
         Ok(self.finish(d, want))
     }
 
-    fn immediate(op: BinOp) -> Option<fn(R, R, i16) -> Op> {
-        Some(match op {
+    /// The instruction for a small number on the right, if there is one.
+    fn immediate(op: BinOp, i: i16) -> Option<impl Fn(R, R) -> Op> {
+        let f: fn(R, R, i16) -> Op = match op {
             BinOp::Add => Op::AddI,
             BinOp::Sub => Op::SubI,
             BinOp::Mul => Op::MulI,
@@ -1451,7 +1500,8 @@ impl Compiler<'_> {
             BinOp::Shr => Op::ShrI,
             BinOp::UShr => Op::UShrI,
             _ => return None,
-        })
+        };
+        Some(move |d, l| f(d, l, i))
     }
 
     fn assign_logical(&mut self, op: LogicalOp, target: &Expr, value: &Expr, want: Option<R>) -> CResult<R> {

@@ -294,3 +294,12 @@ pub(super) fn focusable_at(p: &Page, n: NodeId) -> Option<NodeId> {
 pub(super) fn form_here(p: &Page) -> Option<NodeId> {
     forms::form_of(&p.doc, p.input.focus?)
 }
+
+/// With a keyboard on the screen there is less space for the page. The field for its text should
+/// not end up behind it.
+pub(crate) fn stay_at_field(p: &mut Page) {
+    let n = p.input.focus.filter(|n| Kind::of(&p.doc, *n).is_some_and(Kind::is_text));
+    if let Some(n) = n.filter(|_| p.shared.config.touch && !p.input.is_away) {
+        p.scroll_into_view(n, None, (Align::Nearest, Align::Nearest), false);
+    }
+}

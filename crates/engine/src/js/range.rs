@@ -357,6 +357,24 @@ enum Take {
 
 /// Takes what lies in `n` between two positions to the end of another node.
 fn take(p: &mut Page, n: NodeId, from: Option<Edge>, to: Option<Edge>, how: Take, out: NodeId) {
+    // Without recursion, since trees can be deep.
+    let mut todo = vec![(n, from, to, out)];
+    while let Some((n, from, to, out)) = todo.pop() {
+        take_from(p, n, (from, to), how, out, &mut todo);
+    }
+}
+
+type Part = (NodeId, Option<Edge>, Option<Edge>, NodeId);
+
+/// Adds the nodes that are only taken in part to `later`.
+fn take_from(
+    p: &mut Page,
+    n: NodeId,
+    (from, to): (Option<Edge>, Option<Edge>),
+    how: Take,
+    out: NodeId,
+    later: &mut Vec<Part>,
+) {
     if let Some(text) = p.doc.node(n).text().map(str::to_string) {
         let (a, b) = (from.map_or(0, |e| e.byte), to.map_or(text.len(), |e| e.byte));
         if how != Take::Delete {
@@ -374,14 +392,15 @@ fn take(p: &mut Page, n: NodeId, from: Option<Edge>, to: Option<Edge>, how: Take
         let begins = from.filter(|e| d.contains(c, e.node));
         let ends = to.filter(|e| d.contains(c, e.node));
         if begins.is_some() || ends.is_some() {
-            let copy = if how == Take::Delete || d.node(c).text().is_some() {
-                out
+            if d.node(c).text().is_some() {
+                take_from(p, c, (begins, ends), how, out, later);
+            } else if how == Take::Delete {
+                later.push((c, begins, ends, out));
             } else {
                 let copy = p.doc.clone_node(c, false);
                 let _ = p.doc.append(out, copy);
-                copy
-            };
-            take(p, c, begins, ends, how, copy);
+                later.push((c, begins, ends, copy));
+            }
             continue;
         }
         let (Some(a), Some(b)) = (Edge::before(d, c), Edge::after(d, c)) else { continue };

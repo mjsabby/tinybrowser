@@ -1,0 +1,97 @@
+# Builds and tests everything on the systems that it is for.
+name: Check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: What tests use besides the engine
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends \
+            xvfb xdotool imagemagick mingw-w64 \
+            fonts-dejavu-core fonts-dejavu-extra fonts-freefont-ttf fonts-liberation fonts-noto-color-emoji \
+            fonts-crosextra-caladea fonts-crosextra-carlito fonts-inter fonts-jetbrains-mono fonts-roboto-unhinted \
+            fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf fonts-unifont
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          rustup target add x86_64-pc-windows-gnu
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy --target x86_64-pc-windows-gnu -p tb-win32 -p tb-shell -p tb-net -p tb-ffi --all-targets -- -D warnings
+      - run: cargo test --workspace --profile fast --no-fail-fast
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal; rustup default stable
+      - run: cargo test --profile fast --no-fail-fast -p tb-js -p tb-net -p tb-win32 -p tb-shell -p tb-ffi
+      # The other tests of the engine compare places of text, which depend on the fonts.
+      - run: cargo test --profile fast -p tinybrowser --lib --test real_time
+      - run: cargo build --release -p tb-shell -p tb-ffi
+      - name: The control in a C program
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /W3 /std:c11 /I crates\ffi\include crates\ffi\tests\window.c /Fe:target\release\window-test.exe /Fo:target\release\ /link target\release\tinybrowser.dll.lib user32.lib gdi32.lib
+          target\release\window-test.exe
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" platforms/android/build-native.sh
+      # For the tests, which run on this machine.
+      - run: cargo build --release -p tb-jni
+      - run: gradle -q --version && gradle --no-daemon :tinybrowser:assembleRelease :tinybrowser:testReleaseUnitTest :sample:assembleDebug
+        working-directory: platforms/android
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+      - run: platforms/ios/build-native.sh
+      - name: For devices
+        run: xcodebuild build -scheme TinyBrowser -destination 'generic/platform=iOS'
+        working-directory: platforms/ios
+      - name: Tests in the simulator
+        run: |
+          id=$(xcrun simctl list devices available --json | python3 -c 'import json, sys; print([d["udid"] for k, l in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in l if d["name"].startswith("iPhone")][-1])')
+          xcodebuild test -scheme TinyBrowser -destination "id=$id"
+        working-directory: platforms/ios
+      - run: cargo test --profile fast -p tb-js -p tb-net -p tb-shell

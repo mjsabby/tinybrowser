@@ -26,7 +26,7 @@ fn clone(vm: &mut Vm, v: Value, seen: &mut HashMap<ObjId, ObjId>, depth: usize) 
     if let Some(&c) = seen.get(&o) {
         return Ok(Value::object(c));
     }
-    if depth > MAX_DEPTH {
+    if depth > MAX_DEPTH || crate::stack::is_low() {
         return vm.range_error("Maximum call stack size exceeded");
     }
     let object = vm.realm.object_proto;
