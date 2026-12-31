@@ -28,16 +28,31 @@ fn library() -> PathBuf {
 #[cfg(unix)]
 fn c_program() {
     let dir = library();
-    let to = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("c-test");
-    let mut c = Command::new(std::env::var("CC").unwrap_or_else(|_| "cc".into()));
-    c.args(["-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O1", "-I"]).arg(here().join("include"));
-    c.arg(here().join("tests/test.c")).arg(dir.join("libtinybrowser.a")).arg("-o").arg(&to);
-    c.args(["-lpthread", "-ldl", "-lm"]);
-    assert!(c.status().expect("a C compiler").success());
-    let out = Command::new(&to).output().expect("runs");
+    let compile = |source: &Path, name: &str| {
+        let to = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let mut c = Command::new(std::env::var("CC").unwrap_or_else(|_| "cc".into()));
+        c.args(["-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O1", "-I"]).arg(here().join("include"));
+        c.arg(source).arg(dir.join("libtinybrowser.a")).arg("-o").arg(&to);
+        c.args(["-lpthread", "-ldl", "-lm"]);
+        assert!(c.status().expect("a C compiler").success());
+        to
+    };
+    let out = Command::new(compile(&here().join("tests/test.c"), "c-test")).output().expect("runs");
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{text}{}", String::from_utf8_lossy(&out.stderr));
     assert!(text.contains("all is well"));
+
+    // The example draws a page with its own numbers.
+    let examples = here().join("../../examples");
+    let picture = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("embed.bmp");
+    let mut c = Command::new(compile(&examples.join("embed.c"), "embed"));
+    let out = c.arg(examples.join("dashboard/index.html")).arg(&picture).output().expect("runs");
+    assert!(out.status.success() && out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
+    let bmp = std::fs::read(&picture).expect("a picture");
+    assert_eq!(bmp.len(), 54 + 1000 * 1200 * 4);
+    // Both lines of the chart are there.
+    let count = |bgr: [u8; 3]| bmp[54..].chunks(4).filter(|p| p[..3] == bgr).count();
+    assert!(count([0xe0, 0x7d, 0x25]) > 1000 && count([0x30, 0x72, 0xf4]) > 300);
 }
 
 /// Every function in the header is there, and every function is in the header.

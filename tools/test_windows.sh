@@ -1,9 +1,13 @@
 #!/bin/sh
 # Builds for Windows on another system and runs the tests with Wine.
 #
-# Needs: rustup target add x86_64-pc-windows-gnu, the C compiler of MinGW, and Wine. Windows need a
-# screen, for which Xvfb is started. Tests of texts expect the fonts of the system, which are copied
-# into a folder of Wine that belongs to this script.
+# Needs: rustup target add x86_64-pc-windows-gnu, the C compiler of MinGW, clang, lld and Wine.
+# Windows need a screen, for which Xvfb is started. Tests of texts expect the fonts of the system,
+# which are copied into a folder of Wine that belongs to this script.
+#
+# lld is used as older linkers of MinGW (such as 2.41 in Ubuntu 24.04) make programs whose
+# thread-local variables, which the standard library of Rust has, are broken as soon as Windows
+# loads them to another place than they were made for.
 #
 # usage: tools/test_windows.sh [crate…]
 set -e
@@ -26,6 +30,9 @@ if [ ! -e "$WINEPREFIX/fonts-copied" ]; then
     find /usr/share/fonts \( -name '*.ttf' -o -name '*.otf' \) -exec cp -f {} "$WINEPREFIX/drive_c/windows/Fonts/" \;
     touch "$WINEPREFIX/fonts-copied"
 fi
+export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="$PWD/target/windows-linker"
+printf '#!/bin/sh\nexec clang --target=x86_64-w64-mingw32 -fuse-ld=lld "$@"\n' > "$CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER"
+chmod +x "$CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER"
 [ $# -gt 0 ] || set -- tb-win32 tb-net tinybrowser tb-shell tb-js
 for c in "$@"; do packages="$packages -p $c"; done
 cargo test --target $target --profile fast --no-fail-fast $packages
@@ -34,3 +41,7 @@ cargo build --target $target --profile fast -p tb-ffi
 x86_64-w64-mingw32-gcc -Wall -Wextra -Werror -I crates/ffi/include crates/ffi/tests/window.c \
     -o $out/window-test.exe -L $out -l:tinybrowser.dll -lgdi32
 wine $out/window-test.exe
+x86_64-w64-mingw32-gcc -Wall -Wextra -Werror -I crates/ffi/include examples/embed.c \
+    -o $out/embed.exe -L $out -l:tinybrowser.dll
+wine $out/embed.exe examples/dashboard/index.html $out/embed.bmp
+ls -l $out/embed.bmp

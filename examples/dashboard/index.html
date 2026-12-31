@@ -98,7 +98,7 @@
     <select name="days">
       <option value="30">Last 30 days</option>
       <option value="90" selected>Last 90 days</option>
-      <option value="365">Whole year</option>
+      <option value="364">52 weeks</option>
     </select>
   </label>
   <label>Region <select name="region"><option value="-1">All regions</option></select></label>
@@ -281,7 +281,7 @@ function trend({ from, step, steps, series }) {
     make('span', {}, make('span', { class: 'key', style: `background: ${color(s)}` }), s.name))));
 
   const marks = ticks(Math.max(...series.flatMap((s) => [...s.values]))), top = marks.at(-1);
-  const left = 44, right = width - 52, bottom = height - 24;
+  const left = 50, right = width - 52, bottom = height - 24;
   const x = (i) => left + ((right - left) * i) / Math.max(1, steps - 1), y = (v) => bottom - ((bottom - 10) * v) / top;
   const root = draw('svg', { height, viewBox: `0 0 ${width} ${height}` });
   for (const v of marks) {

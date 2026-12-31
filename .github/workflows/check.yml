@@ -56,6 +56,11 @@ jobs:
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
           cl /nologo /W3 /std:c11 /I crates\ffi\include crates\ffi\tests\window.c /Fe:target\release\window-test.exe /Fo:target\release\ /link target\release\tinybrowser.dll.lib user32.lib gdi32.lib
           target\release\window-test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /W3 /std:c11 /I crates\ffi\include examples\embed.c /Fe:target\release\embed.exe /Fo:target\release\ /link target\release\tinybrowser.dll.lib
+          target\release\embed.exe examples\dashboard\index.html target\release\embed.bmp
+          if errorlevel 1 exit /b 1
+          dir target\release\embed.bmp
 
   android:
     runs-on: ubuntu-24.04
