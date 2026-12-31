@@ -435,6 +435,10 @@ pub(super) fn go_on(vm: &mut Vm) {
     let p = page(vm);
     let Some(f) = &mut p.input.fling else { return };
     let time = (now - f.time) as f32;
+    // Steps that are too small would not move anything, which looks like the end of the way.
+    if time < 4.0 {
+        return;
+    }
     f.time = now;
     // It gets slower as if it were rubbing on something.
     let slower = (-time / 325.0).exp();
@@ -442,12 +446,12 @@ pub(super) fn go_on(vm: &mut Vm) {
     f.speed = (f.speed.0 * slower, f.speed.1 * slower);
     let (id, speed) = (f.id, f.speed);
     let is_over = speed.0.abs().max(speed.1.abs()) < 0.02 || !p.layout.tree.exists(id);
-    let moved = !is_over && time > 0.0 && {
+    let moved = !is_over && {
         let a = by.0 != 0.0 && scroll::from_box(p, id, (by.0, 0.0), false).is_some();
         let b = by.1 != 0.0 && scroll::from_box(p, id, (0.0, by.1), false).is_some();
         a || b
     };
-    if is_over || time > 0.0 && !moved {
+    if !moved {
         p.input.fling = None;
     }
 }

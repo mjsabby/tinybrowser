@@ -197,6 +197,8 @@ pub(crate) struct Input {
     fingers: Vec<touch::Finger>,
     next_finger: i32,
     fling: Option<touch::Fling>,
+    /// When something was last scrolled by a mouse that is held outside of it.
+    pulled: f64,
     latch: Option<scroll::Latch>,
 
     /// When the caret was last shown.
@@ -263,9 +265,8 @@ impl Input {
         }
     }
 
-    /// When something changes by itself.
-    pub fn next_change(&self, p: &Page) -> Option<f64> {
-        let now = p.time();
+    /// When something changes by itself, seen from a time. That is `now` if it is due.
+    pub fn next_change(&self, p: &Page, now: f64) -> Option<f64> {
         if self.fling.is_some() || self.drag.scrolls(p) {
             return Some(now);
         }

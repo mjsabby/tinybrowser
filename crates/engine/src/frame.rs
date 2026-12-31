@@ -240,7 +240,7 @@ pub(crate) fn wait(vm: &mut Vm) -> Wait {
     };
     if shows {
         at(p.styler.animations.next_change(p.now / 1000.0).map(|t| t * 1000.0));
-        at(p.input.next_change(p));
+        at(p.input.next_change(p, now));
         let (t, moved) = p.res.advance(now);
         p.needs_paint |= moved;
         at(t);

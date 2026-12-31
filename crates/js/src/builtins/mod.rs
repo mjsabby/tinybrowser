@@ -20,6 +20,7 @@ mod regexp;
 mod string;
 mod symbol;
 mod typed;
+mod zones;
 
 pub use clone::structured_clone;
 pub(crate) use intl::Service as IntlService;

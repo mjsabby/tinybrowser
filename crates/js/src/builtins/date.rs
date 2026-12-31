@@ -92,18 +92,18 @@ enum Rule {
 }
 
 #[derive(Clone, Debug)]
-struct Posix {
+pub(super) struct Posix {
     std: (i64, String),
     dst: Option<(i64, String, Rule, Rule)>,
 }
 
 #[derive(Default, Debug)]
-struct Table {
+pub(super) struct Table {
     /// UTC seconds at which each period starts, with an index into `types`.
-    transitions: Vec<(i64, u8)>,
+    pub transitions: Vec<(i64, u8)>,
     /// Offset from UTC in seconds, and abbreviation.
-    types: Vec<(i64, String)>,
-    tail: Option<Posix>,
+    pub types: Vec<(i64, String)>,
+    pub tail: Option<Posix>,
 }
 
 #[derive(Clone)]
@@ -217,6 +217,15 @@ impl TimeZone {
         Some(TimeZone { name: name.into(), zone: Zone::Table(Rc::new(parse_tzif(data)?)) })
     }
 
+    pub(super) fn from_table(name: &str, table: Table) -> TimeZone {
+        TimeZone { name: name.into(), zone: Zone::Table(Rc::new(table)) }
+    }
+
+    /// The IANA name for what Windows calls a time zone, such as `W. Europe Standard Time`.
+    pub fn name_from_windows(name: &str) -> Option<&'static str> {
+        zones::from_windows(name)
+    }
+
     /// The zone the operating system is set to, or UTC if that is unknown.
     pub fn system() -> TimeZone {
         if let Ok(tz) = std::env::var("TZ") {
@@ -231,6 +240,10 @@ impl TimeZone {
                 let t = Table { types: vec![p.std.clone()], tail: Some(p), ..Table::default() };
                 return TimeZone { name: tz.into(), zone: Zone::Table(Rc::new(t)) };
             }
+        }
+        #[cfg(windows)]
+        if let Some(z) = windows_zone().and_then(|n| TimeZone::load(&n)) {
+            return z;
         }
         let link = std::fs::read_link("/etc/localtime").ok();
         let linked = link.as_ref().and_then(|p| p.to_str()?.split_once("zoneinfo/").map(|n| n.1.to_owned()));
@@ -256,8 +269,11 @@ impl TimeZone {
         if name.contains("..") || !name.chars().all(|c| c.is_ascii_alphanumeric() || "/_+-".contains(c)) {
             return None;
         }
+        let name = zones::find(name).unwrap_or(name);
+        // What the system has can be newer.
         let dirs = ["/usr/share/zoneinfo", "/var/db/timezone/zoneinfo", "/usr/share/lib/zoneinfo"];
-        dirs.iter().find_map(|d| TimeZone::from_tzif(name, &std::fs::read(format!("{d}/{name}")).ok()?))
+        let own = || zones::load(name).map(|t| TimeZone::from_table(name, t));
+        dirs.iter().find_map(|d| TimeZone::from_tzif(name, &std::fs::read(format!("{d}/{name}")).ok()?)).or_else(own)
     }
 
     pub fn name(&self) -> &str {
@@ -325,6 +341,21 @@ impl TimeZone {
     }
 }
 
+/// The time zone of Windows. Asking the system itself would need unsafe code, so that a program
+/// that comes with it is asked. Applications can avoid this by setting a time zone.
+#[cfg(windows)]
+fn windows_zone() -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    static NAME: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    let ask = || {
+        const NO_WINDOW: u32 = 0x0800_0000;
+        let out = std::process::Command::new("tzutil").arg("/g").creation_flags(NO_WINDOW).output().ok()?;
+        let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        zones::from_windows(text.trim_end_matches("_dstoff")).map(|n| n.to_string())
+    };
+    NAME.get_or_init(ask).clone()
+}
+
 impl Posix {
     fn at(&self, secs: i64) -> (i64, Option<&str>) {
         let std = (self.std.0, Some(self.std.1.as_str()));
@@ -358,7 +389,7 @@ impl Rule {
     }
 }
 
-fn parse_posix(s: &str) -> Option<Posix> {
+pub(super) fn parse_posix(s: &str) -> Option<Posix> {
     fn name(s: &str) -> Option<(String, &str)> {
         if let Some(r) = s.strip_prefix('<') {
             let (n, r) = r.split_once('>')?;

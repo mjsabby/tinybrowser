@@ -126,4 +126,4 @@ macro_rules! cases {
     };
 }
 
-cases! { language classes generators_async builtins data regexp dates_intl engine }
+cases! { language classes generators_async builtins data regexp dates_intl dates_zones engine }

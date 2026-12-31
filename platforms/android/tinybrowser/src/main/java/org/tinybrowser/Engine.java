@@ -48,6 +48,16 @@ public final class Engine implements AutoCloseable {
             return this;
         }
 
+        /** Takes over everything that another configuration has set. */
+        Config with(Config other) {
+            values.putAll(other.values);
+            return this;
+        }
+
+        Loader loader() {
+            return loader;
+        }
+
         /** The size in pixels of the device and how many of them are a pixel in CSS. */
         public Config size(int width, int height, float scale) {
             return set("width", width).set("height", height).set("scale", scale);

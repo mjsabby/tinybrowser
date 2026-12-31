@@ -383,6 +383,8 @@ fn unit_names(unit: &str) -> Option<(&'static str, &'static str, &'static str)> 
         "kilobit" => ("kb", "kilobit", "kilobits"),
         "megabit" => ("Mb", "megabit", "megabits"),
         "gigabit" => ("Gb", "gigabit", "gigabits"),
+        "terabit" => ("Tb", "terabit", "terabits"),
+        "nanosecond" => ("ns", "nanosecond", "nanoseconds"),
         "microsecond" => ("μs", "microsecond", "microseconds"),
         "millisecond" => ("ms", "millisecond", "milliseconds"),
         "second" => ("sec", "second", "seconds"),
@@ -400,12 +402,15 @@ fn unit_names(unit: &str) -> Option<(&'static str, &'static str, &'static str)> 
         "foot" => ("ft", "foot", "feet"),
         "yard" => ("yd", "yard", "yards"),
         "mile" => ("mi", "mile", "miles"),
+        "mile-scandinavian" => ("smi", "mile-scandinavian", "miles-scandinavian"),
         "gram" => ("g", "gram", "grams"),
         "kilogram" => ("kg", "kilogram", "kilograms"),
         "ounce" => ("oz", "ounce", "ounces"),
         "pound" => ("lb", "pound", "pounds"),
         "liter" => ("L", "liter", "liters"),
         "milliliter" => ("mL", "milliliter", "milliliters"),
+        "fluid-ounce" => ("fl oz", "fluid ounce", "fluid ounces"),
+        "stone" => ("st", "stone", "stones"),
         "gallon" => ("gal", "gallon", "gallons"),
         "celsius" => ("°C", "degree Celsius", "degrees Celsius"),
         "fahrenheit" => ("°F", "degree Fahrenheit", "degrees Fahrenheit"),
@@ -1091,31 +1096,12 @@ impl DateFormat {
             if !out.is_empty() {
                 out.push(("literal", gap.into()));
             }
-            let minutes = (zone.offset(t) / 60_000.0) as i64;
-            let gmt = |long: bool| {
-                let (h, m) = (minutes.abs() / 60, minutes.abs() % 60);
-                let sign = if minutes < 0 { '-' } else { '+' };
-                if minutes == 0 {
-                    "GMT".to_owned()
-                } else if long {
-                    format!("GMT{sign}{h:02}:{m:02}")
-                } else if m == 0 {
-                    format!("GMT{sign}{h}")
-                } else {
-                    format!("GMT{sign}{h}:{m:02}")
-                }
-            };
+            let tag = LOCALES[self.locale].tag;
             let text = match style.as_str() {
-                "longOffset" => gmt(true),
-                "shortOffset" => gmt(false),
-                "long" | "longGeneric" => zone.long_name(t).unwrap_or_else(|| gmt(true)),
-                _ if zone.name() == "UTC" => "UTC".into(),
-                // Only North American abbreviations are familiar enough.
-                _ if zone.name().starts_with("America/") || zone.name() == "Pacific/Honolulu" => {
-                    let short = zone.abbreviation(t).filter(|a| a.len() <= 4 && a.ends_with('T'));
-                    short.map_or_else(|| gmt(false), str::to_owned)
-                }
-                _ => gmt(false),
+                "longOffset" => zone_offset(zone, t, "GMT", true),
+                "shortOffset" => zone_offset(zone, t, "GMT", false),
+                "long" | "longGeneric" => zone.long_name(t).unwrap_or_else(|| zone_offset(zone, t, "GMT", true)),
+                _ => zone_name(zone, t, tag),
             };
             out.push(("timeZoneName", text));
         }
@@ -1578,10 +1564,96 @@ fn options_object(vm: &mut Vm, list: &[(&str, Option<Value>)]) -> Value {
     Value::object(o)
 }
 
+/// The difference of a zone to UTC in words.
+fn zone_offset(zone: &TimeZone, t: f64, base: &str, long: bool) -> String {
+    let seconds = (zone.offset(t) / 1000.0) as i64;
+    let (h, m, s) = (seconds.abs() / 3600, seconds.abs() / 60 % 60, seconds.abs() % 60);
+    if seconds == 0 {
+        return base.to_owned();
+    }
+    let sign = if seconds < 0 { '-' } else { '+' };
+    let mut out = if long { format!("{base}{sign}{h:02}:{m:02}") } else { format!("{base}{sign}{h}") };
+    if !long && m + s != 0 {
+        out += &format!(":{m:02}");
+    }
+    if s != 0 {
+        out += &format!(":{s:02}");
+    }
+    out
+}
+
+/// The short name of a zone. Each language only uses those that are familiar where it is spoken.
+fn zone_name(zone: &TimeZone, t: f64, tag: &str) -> String {
+    let name = zone.name();
+    let short = zone.abbreviation(t).unwrap_or("");
+    if name == "UTC" {
+        return "UTC".into();
+    }
+    let in_america = name.starts_with("America/") || name.starts_with("US/") || name == "Pacific/Honolulu";
+    let is_european = matches!(short, "CET" | "CEST" | "WET" | "WEST" | "EET" | "EEST");
+    let known = match tag {
+        "en-US" | "nl-NL" if in_america => {
+            matches!(
+                &short[..short.len().max(1) - 1],
+                "ES" | "ED" | "CS" | "CD" | "MS" | "MD" | "PS" | "PD" | "AS" | "AD"
+            ) || matches!(short, "AKST" | "AKDT" | "HST")
+        }
+        "en-GB" => is_european || name == "Europe/London" && short == "BST",
+        "es-ES" | "it-IT" | "nl-NL" | "sv-SE" | "pl-PL" => is_european,
+        "de-DE" if is_european => {
+            return short.replace("CE", "ME").replace("EE", "OE").replace("ST", "SZ").replace('T', "Z");
+        }
+        "ja-JP" => short == "JST",
+        _ => false,
+    };
+    if known {
+        return short.to_owned();
+    }
+    let base = if tag == "fr-FR" { "UTC" } else { "GMT" };
+    if zone.offset(t) != 0.0 {
+        let offset = zone_offset(zone, t, base, false);
+        return if matches!(tag, "fr-FR" | "sv-SE") { offset.replace('-', "−") } else { offset };
+    }
+    let is_plain = short == "GMT" && matches!(tag, "en-US" | "en-GB" | "es-ES" | "nl-NL" | "sv-SE");
+    if is_plain { "GMT".into() } else { format!("{base}+0") }
+}
+
+/// Codes of currencies that are in use.
+const CURRENCIES: &str = "AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF \
+     CHF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD \
+     HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD \
+     LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP \
+     PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT \
+     TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XDR XOF XPF XSU YER ZAR ZMW ZWG ZWL";
+
+const UNITS: &str = "acre bit byte celsius centimeter day degree fahrenheit fluid-ounce foot gallon gigabit gigabyte gram hectare \
+     hour inch kilobit kilobyte kilogram kilometer liter megabit megabyte meter microsecond mile \
+     mile-scandinavian milliliter millimeter millisecond minute month nanosecond ounce percent petabyte pound \
+     second stone terabit terabyte week yard year";
+
+/// Names that can be used in options.
+fn supported_values(vm: &mut Vm, a: Args) -> JsResult<Value> {
+    let v = a.get(vm, 0);
+    let what = vm.to_text(v)?;
+    let mut list: Vec<&str> = match &*what {
+        "timeZone" => zones::all().collect(),
+        "calendar" => vec!["gregory", "iso8601"],
+        "collation" => vec!["emoji", "eor"],
+        "numberingSystem" => vec!["latn"],
+        "currency" => CURRENCIES.split(' ').collect(),
+        "unit" => UNITS.split(' ').collect(),
+        _ => return vm.range_error(format!("Invalid key : {what}")),
+    };
+    list.sort_unstable();
+    let list = list.into_iter().map(|s| vm.str(s)).collect();
+    Ok(vm.new_array(list))
+}
+
 pub(super) fn init(vm: &mut Vm) {
     let intl = vm.new_object();
     vm.tag(intl, "Intl");
     vm.set_global("Intl", Value::object(intl));
+    vm.methods(intl, &[("supportedValuesOf", 1, supported_values)]);
     vm.methods(
         intl,
         &[("getCanonicalLocales", 1, |vm, a| {

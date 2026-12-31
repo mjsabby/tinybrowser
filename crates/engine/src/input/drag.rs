@@ -512,10 +512,17 @@ fn beyond(p: &Page) -> (f32, f32) {
 pub(super) fn go_on(vm: &mut Vm) {
     let p = page(vm);
     if !p.input.drag.scrolls(p) {
+        p.input.pulled = p.now;
         return;
     }
+    // The way depends on the time, however often this is called.
+    let part = ((p.now - p.input.pulled) as f32 / 16.0).min(2.0);
+    if part < 0.25 {
+        return;
+    }
+    p.input.pulled = p.now;
     let (dx, dy) = beyond(p);
-    let speed = |v: f32| (v * 0.3).clamp(-40.0, 40.0);
+    let speed = |v: f32| (v * 0.3).clamp(-40.0, 40.0) * part;
     match &p.input.drag {
         Drag::Page { from, .. } => {
             let node = from.0.node;

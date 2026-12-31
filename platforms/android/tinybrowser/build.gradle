@@ -1,0 +1,31 @@
+// The library that applications use. Run ../build-native.sh first.
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'org.tinybrowser'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 24
+        consumerProguardFiles 'proguard.pro'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+    testOptions {
+        // The tests run on this computer, with the engine that was built for it:
+        // cargo build --release -p tb-jni
+        unitTests.all {
+            systemProperty 'java.library.path', "${rootDir}/../../target/release"
+        }
+        unitTests.includeAndroidResources = true
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}
