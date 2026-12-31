@@ -184,6 +184,17 @@ impl Page {
     }
 }
 
+/// Exchanges the red and the blue parts of pixels in an area, for systems that want them the
+/// other way round than [`crate::View::paint`] writes them.
+pub fn swap_red_and_blue(pixels: &mut [u32], stride: usize, area: IRect) {
+    let (x, y) = (area.x0.max(0) as usize..area.x1.max(0) as usize, area.y0.max(0) as usize..area.y1.max(0) as usize);
+    for row in pixels.chunks_mut(stride).take(y.end).skip(y.start) {
+        for p in row.get_mut(x.clone()).unwrap_or_default() {
+            *p = *p & 0xff00_ff00 | (*p & 0xff) << 16 | *p >> 16 & 0xff;
+        }
+    }
+}
+
 /// Brings everything up to date and returns the parts of the window that look different
 /// now.
 pub(crate) fn frame(vm: &mut Vm) -> Vec<IRect> {

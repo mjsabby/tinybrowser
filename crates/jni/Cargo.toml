@@ -1,0 +1,26 @@
+[package]
+name = "tb-jni"
+description = "The browser engine for Android and other users of Java"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "tinybrowser_jni"
+crate-type = ["cdylib"]
+doc = false
+
+[dependencies]
+tinybrowser.workspace = true
+
+# This crate is a boundary to another language and may use `unsafe`. All of it is in
+# `lib.rs` and `java.rs`.
+[lints.rust]
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+missing_safety_doc = "allow"

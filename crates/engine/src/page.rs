@@ -37,6 +37,8 @@ pub struct Shared {
     pub clock: Clock,
     /// `localStorage` and `sessionStorage`.
     pub storages: std::cell::RefCell<crate::js::window::Storages>,
+    /// Ends the script that is running.
+    pub interrupt: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// The time, which can be under control of the application.

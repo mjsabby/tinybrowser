@@ -61,7 +61,14 @@ impl View {
             }
         });
         let clock = Clock::new(config.manual_time);
-        let shared = Rc::new(Shared { config, wake, signal, clock, storages: Default::default() });
+        let shared = Rc::new(Shared {
+            config,
+            wake,
+            signal,
+            clock,
+            storages: Default::default(),
+            interrupt: Default::default(),
+        });
         let bound = hosting::Bound::default();
         let url = Url::parse("about:blank").expect("is a valid address");
         let vm = make_vm(&shared, url, &bound);
@@ -224,22 +231,22 @@ impl View {
         }
     }
 
-    /// Runs until the page has been loaded and nothing is left to be done, or time is up.
+    /// Runs until the page has been loaded, everything that it has asked for has arrived, and
+    /// nothing is left to be done, or time is up. Timers that are far away do not count.
     /// Returns whether it is complete.
     pub fn settle(&mut self, limit: Duration) -> bool {
         let start = std::time::Instant::now();
         loop {
             let wait = self.run();
-            let done = self.page().load.is_complete();
+            let p = self.page();
+            let is_waiting = p.res.decoding > 0 || !p.res.jobs.is_empty() || p.js.calls.is_open();
+            let done = p.load.is_complete() && !is_waiting;
             let left = limit.saturating_sub(start.elapsed());
             match wait {
                 Wait::Idle if done => return true,
                 _ if left.is_zero() => return done,
                 Wait::Frame => {
                     self.frame();
-                    if done && !matches!(self.run(), Wait::Frame) && self.page().res.jobs.is_empty() {
-                        return true;
-                    }
                 }
                 Wait::Until(d) if done && d > Duration::from_millis(50) => return true,
                 Wait::Until(d) => self.wait(d.min(left)),
@@ -304,6 +311,12 @@ impl View {
     }
 
     /// The size of the window in device pixels.
+    pub fn size(&mut self) -> (u32, u32) {
+        let w = self.page().window();
+        (w.width() as u32, w.height() as u32)
+    }
+
+    /// Sets the size of the window in device pixels, and how many of them are a CSS pixel.
     pub fn resize(&mut self, width: u32, height: u32, scale: f32) {
         let p = self.page();
         let old = p.window();
@@ -435,9 +448,10 @@ impl View {
         checkpoint(&mut self.vm);
     }
 
-    /// Something that ends a script that takes too long, from another thread.
+    /// Something that ends a script that takes too long, from another thread: it is set to
+    /// `true` for that. It stays the same for all pages.
     pub fn interrupt_handle(&self) -> Arc<std::sync::atomic::AtomicBool> {
-        self.vm.interrupt_flag()
+        self.shared.interrupt.clone()
     }
 
     /// Frees memory that is not needed any more.
@@ -458,6 +472,7 @@ fn make_vm(shared: &Rc<Shared>, url: Url, bound: &hosting::Bound) -> Vm {
     if let Some(m) = c.memory_limit {
         vm.set_memory_limit(m);
     }
+    vm.set_interrupt_flag(shared.interrupt.clone());
     vm.set_locale(&c.language);
     if let Some(z) = c.timezone.as_deref().and_then(tb_js::TimeZone::load) {
         vm.set_timezone(z);

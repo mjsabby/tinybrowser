@@ -101,6 +101,13 @@ pub(crate) fn define(vm: &mut Vm, bound: &Bound) {
     }
 }
 
+impl Calls {
+    /// Whether the application still owes answers.
+    pub fn is_open(&self) -> bool {
+        !self.open.is_empty()
+    }
+}
+
 /// Settles the promises for calls that have been answered.
 pub(crate) fn take_answers(vm: &mut Vm) {
     while let Ok((id, result)) = page(vm).js.calls.from.try_recv() {

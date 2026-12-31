@@ -1,0 +1,26 @@
+[package]
+name = "tb-ffi"
+description = "The browser engine for C and everything that can call C"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "tinybrowser"
+crate-type = ["cdylib", "staticlib"]
+# The engine has a library of the same name with the documentation.
+doc = false
+
+[dependencies]
+engine = { package = "tinybrowser", path = "../engine" }
+
+# This crate is a boundary to another language and may use `unsafe`.
+[lints.rust]
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+missing_safety_doc = "allow"

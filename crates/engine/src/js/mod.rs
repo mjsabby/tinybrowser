@@ -687,6 +687,7 @@ pub(crate) fn checkpoint(vm: &mut Vm) {
             break;
         }
     }
+    vm.end_interrupt();
     vm.collect_if_needed();
 }
 

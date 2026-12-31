@@ -16,6 +16,13 @@ name = "tb-dom"
 version = "0.1.0"
 
 [[package]]
+name = "tb-ffi"
+version = "0.1.0"
+dependencies = [
+ "tinybrowser",
+]
+
+[[package]]
 name = "tb-gfx"
 version = "0.1.0"
 dependencies = [
@@ -25,6 +32,13 @@ dependencies = [
 [[package]]
 name = "tb-image"
 version = "0.1.0"
+
+[[package]]
+name = "tb-jni"
+version = "0.1.0"
+dependencies = [
+ "tinybrowser",
+]
 
 [[package]]
 name = "tb-js"

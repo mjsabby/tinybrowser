@@ -33,6 +33,7 @@ mod view;
 
 pub use config::{Config, Event, LogLevel, TextInput};
 pub use forms::File;
+pub use frame::swap_red_and_blue;
 pub use input::{Button, Key, Modifiers, PointerEvent, PointerKind, PointerPhase};
 pub use tb_gfx::{Color, IRect};
 pub use tb_net::{Loader, Network, Reply, Request, Response, Url, mime};

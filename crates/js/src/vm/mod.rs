@@ -345,6 +345,17 @@ impl Vm {
         self.interrupt.clone()
     }
 
+    /// Uses a flag that exists already, for example since it belongs to several VMs.
+    pub fn set_interrupt_flag(&mut self, flag: Arc<AtomicBool>) {
+        self.interrupt = flag;
+    }
+
+    /// To be called when a script has ended, so that a request to stop it does not affect
+    /// the next one.
+    pub fn end_interrupt(&mut self) {
+        self.interrupt.store(false, Ordering::Relaxed);
+    }
+
     /// Called at a safe point once the budget is used up.
     #[cold]
     pub(crate) fn poll(&mut self) -> JsResult<()> {
