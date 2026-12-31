@@ -1,7 +1,8 @@
 # Embedding
 
 - [The idea](#the-idea) · [Data](#data) · [Events](#events) · [Loading](#loading)
-- [Rust](#rust) · [C and C++](#c-and-c) · [Windows](#windows) · [Linux](#linux) · [Android](#android) · [iPhone and iPad](#iphone-and-ipad)
+- [Rust](#rust) · [C and C++](#c-and-c) · [Windows](#windows) · [Linux](#linux) · [Android](#android) ·
+  [iPhone and iPad](#iphone-and-ipad)
 - [Security](#security)
 
 ## The idea
@@ -197,7 +198,8 @@ view.setListener((v, name, value) -> false); // see the events above
 view.loadUrl("file:///android_asset/report.html");
 ```
 
-Call `destroy()` when it is not needed any more. The library asks for the permission `INTERNET`. [`platforms/android/sample`](../platforms/android/sample) is a complete application.
+Call `destroy()` when it is not needed any more. The library asks for the permission `INTERNET`.
+[`platforms/android/sample`](../platforms/android/sample) is a complete application.
 
 Missing: a toolbar for selected text, information for screen readers, and nested scrolling with other views.
 

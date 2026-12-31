@@ -18,7 +18,7 @@ them into the application's buffer.
 - **Only what has changed is done again.** Changes to the document mark elements. Styles are computed again for
   those and for what depends on them, layout keeps the results for boxes whose surroundings are the same, and
   the new drawing list is compared with the old one to find the rectangles.
-- **Drawing** is split into tiles for several threads (`Config::threads`). Everything else happens on the
+- **Drawing** is split into strips for several threads (`Config::threads`). Everything else happens on the
   thread of the view.
 - **Lengths** in layout are whole multiples of 1/64 pixel, as in Chromium, so that places agree.
 
@@ -66,6 +66,7 @@ Android, `NSURLSession` on iOS, and the program `curl` on Linux and macOS. An ap
 | `crates/js/examples/test262.rs` | runs a checkout of [test262](https://github.com/tc39/test262) |
 | `crates/css/tests`, `layout/tests`, `paint/tests` | computed styles, places and pictures of pages, recorded with Chromium |
 | `crates/engine/tests/input` | what pages notice when a user does something, recorded with Chromium (`record.js`) |
+| `crates/engine/tests/big.rs` | pages with thousands of the same thing, whose time must not grow with the square |
 | `crates/paint/tests/repaint.rs`, `layout/tests/update.rs` | partial updates have to give the same as doing everything again |
 | `crates/image/tests`, `text/examples`, `unicode/examples` | against pictures of Pillow, HarfBuzz, and the files of the Unicode consortium |
 | `crates/ffi/tests`, `jni/tests`, `win32/tests`, `x11/tests` | from C, from Java, in real windows |
