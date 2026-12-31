@@ -198,6 +198,10 @@ fn attribute(p: &mut Parser, sources: &Sources) -> Option<Option<String>> {
     if let Some(unit) = p.ident() {
         return Some(value.filter(|v| v.trim().parse::<f32>().is_ok()).map(|v| format!("{}{unit}", v.trim())));
     }
+    // Without a type there is always a text.
+    if value.is_none() && p.at_end() {
+        return Some(Some("\"\"".into()));
+    }
     Some(value.map(as_string))
 }
 

@@ -1,0 +1,210 @@
+font-family: initial
+    here      serif
+    chromium  "Times New Roman"
+font-family: serif serif
+    here      valid
+    chromium  invalid
+font-size: 2ex
+    here      17.92px
+    chromium  18.3594px
+font-style: oblique 0deg
+    here      oblique 0deg
+    chromium  normal
+font-style: oblique 100deg
+    here      valid
+    chromium  invalid
+font-feature-settings: "smcp", "ss01" 2
+    here      "smcp" 1, "ss01" 2
+    chromium  "smcp", "ss01" 2
+font-feature-settings: "tnum" on
+    here      "tnum" 1
+    chromium  "tnum"
+color: color-mix(in oklch, red 30%, blue)
+    here      oklch(0.504796 0.296555 301.607)
+    chromium  oklch(0.504777 0.296558 301.606)
+color: oklch(from red calc(l / 2) c h)
+    here      oklch(0.313978 0.257683 29.2339)
+    chromium  oklch(0.313983 0.257704 29.2346)
+color: color-mix(in lab, white 20%, black 20%)
+    here      lab(50 5.55112e-14 0 / 0.4)
+    chromium  lab(49.9994 0.00940263 -0.000554323 / 0.4)
+cursor: url(a.png), move
+    here      move
+    chromium  url("a.png"), move
+cursor: url(a.png) 2 3, auto
+    here      auto
+    chromium  url("a.png") 2 3, auto
+user-select: contain
+    here      valid
+    chromium  invalid
+text-underline-position: under left
+    here      invalid
+    chromium  under left
+paint-order: markers stroke
+    here      stroke
+    chromium  markers stroke
+image-rendering: crisp-edges
+    here      pixelated
+    chromium  crisp-edges
+image-rendering: smooth
+    here      valid
+    chromium  invalid
+text-align: match-parent
+    here      valid
+    chromium  invalid
+text-transform: full-width
+    here      valid
+    chromium  invalid
+word-break: auto-phrase
+    here      invalid
+    chromium  auto-phrase
+list-style-type: cjk-decimal
+    here      invalid
+    chromium  cjk-decimal
+width: fit-content(20px)
+    here      valid
+    chromium  invalid
+width: calc(infinity * 1px)
+    here      34000000px
+    chromium  3.35544e+07px
+min-width: auto
+    here      auto
+    chromium  0px
+text-overflow: "..."
+    here      invalid
+    chromium  "..."
+vertical-align: -10%
+    here      -1.2px
+    chromium  -10%
+vertical-align: 50%
+    here      6px
+    chromium  50%
+appearance: button
+    here      auto
+    chromium  button
+scrollbar-gutter: stable both-edges
+    here      invalid
+    chromium  stable both-edges
+content: none
+    here      none
+    chromium  normal
+content: "a" / "b"
+    here      "a"
+    chromium  "a" / "b"
+align-items: flex-start
+    here      flex-start
+    chromium  flow-start
+align-items: unsafe end
+    here      end
+    chromium  unsafe end
+justify-content: flex-end
+    here      flex-end
+    chromium  flow-end
+justify-items: legacy
+    here      invalid
+    chromium  legacy
+justify-items: legacy left
+    here      left
+    chromium  legacy left
+grid-template-rows: repeat(auto-fill, 1fr)
+    here      valid
+    chromium  invalid
+background-image: conic-gradient(from 90deg at 10% 20%, red 0deg, blue 180deg)
+    here      conic-gradient(from 90deg at 10% 20%, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 50%)
+    chromium  conic-gradient(from 90deg at 10% 20%, rgb(255, 0, 0) 0deg, rgb(0, 0, 255) 180deg)
+transform: translate(10px, 20px)
+    here      translate(10px, 20px)
+    chromium  none
+transform: rotate(45deg)
+    here      rotate(45deg)
+    chromium  none
+transform: scale(2)
+    here      scale(2)
+    chromium  none
+transform: matrix(1,2,3,4,5,6)
+    here      matrix(1, 2, 3, 4, 5, 6)
+    chromium  none
+transform: translateX(5px) scale(2, 3)
+    here      translate(5px, 0px) scale(2, 3)
+    chromium  none
+transform: skew(10deg, 20deg)
+    here      skew(10deg, 20deg)
+    chromium  none
+transform: rotate(0)
+    here      rotate(0deg)
+    chromium  none
+transform-origin: 10px 20px 30px
+    here      10px 20px
+    chromium  10px 20px 30px
+transform-origin: left 10px top 20px
+    here      valid
+    chromium  invalid
+clip-path: circle(50%)
+    here      circle(50% at 50% 50%)
+    chromium  circle(50%)
+clip-path: ellipse(10px 20%)
+    here      ellipse(10px 20% at 50% 50%)
+    chromium  ellipse(10px 20%)
+clip-path: circle(closest-side at 10px 20px)
+    here      circle(closest-side at 10px 20px)
+    chromium  circle(at 10px 20px)
+clip-path: circle()
+    here      circle(closest-side at 50% 50%)
+    chromium  circle()
+clip-path: path("M0 0L10 10")
+    here      path("M0 0L10 10")
+    chromium  path("M 0 0 L 10 10")
+clip-path: content-box
+    here      inset(0px) content-box
+    chromium  content-box
+clip-path: circle(10px) padding-box
+    here      circle(10px at 50% 50%) padding-box
+    chromium  circle(10px) padding-box
+font: menu
+    here      invalid
+    chromium  menu
+background: red
+    here      rgb(255, 0, 0)
+    chromium  rgb(255, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box
+background: none
+    here      rgba(0, 0, 0, 0)
+    chromium  rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box
+grid: none / 1fr 1fr
+    here      none / 1fr 1fr
+    chromium  none / 1fr 1fr / none / row / auto / auto
+grid: "a b" 10px / 1fr 2fr
+    here      
+    chromium  10px / 1fr 2fr / "a b" / row / auto / auto
+grid: auto-flow / 100px
+    here      none / 100px
+    chromium  none / 100px / none / row / auto / auto
+grid: 100px / auto-flow dense 50px
+    here      100px / auto-flow dense 50px
+    chromium  100px / none / none / column dense / auto / 50px
+text-decoration: underline
+    here      underline rgb(0, 128, 0)
+    chromium  underline
+text-decoration: underline wavy red 2px
+    here      underline wavy rgb(255, 0, 0) 2px
+    chromium  underline 2px wavy rgb(255, 0, 0)
+text-decoration: none
+    here      none rgb(0, 128, 0)
+    chromium  none
+text-decoration: line-through dotted
+    here      line-through dotted rgb(0, 128, 0)
+    chromium  line-through dotted
+list-style: none
+    here      none outside none
+    chromium  outside none none
+list-style: square inside
+    here      square inside none
+    chromium  inside none square
+list-style: url(a.png) circle
+    here      circle outside url("a.png")
+    chromium  outside url("a.png") circle
+list-style: inside
+    here      disc inside none
+    chromium  inside none disc
+columns: 2
+    here      invalid
+    chromium  2

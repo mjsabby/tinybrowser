@@ -394,9 +394,17 @@ impl Place {
 
     /// The point around which transforms happen. A third length is ignored.
     pub fn parse_origin(p: &mut Parser) -> Option<Place> {
-        let place = Place::parse(p)?;
-        length::length(p);
-        Some(place)
+        p.attempt(|p| {
+            let start = *p;
+            let place = Place::parse(p);
+            if place.is_some() && (p.at_end() || length::length(p).is_some()) {
+                return place;
+            }
+            *p = start;
+            let two = [Part::parse(p)?, Part::parse(p)?];
+            length::length(p)?;
+            Place::from_parts(&two)
+        })
     }
 }
 
@@ -429,16 +437,10 @@ impl Part {
     }
 }
 
-impl Css for Place {
-    fn parse(p: &mut Parser) -> Option<Self> {
-        let mut parts = Vec::new();
-        while parts.len() < 4
-            && let Some(part) = Part::parse(p)
-        {
-            parts.push(part);
-        }
+impl Place {
+    fn from_parts(parts: &[Part]) -> Option<Self> {
         let center = || Length::Percent(50.0);
-        match &parts[..] {
+        match parts {
             [] => None,
             [y @ Part::Y(_)] => Some(Place(center(), y.plain())),
             [x] => Some(Place(x.plain(), center())),
@@ -472,6 +474,18 @@ impl Css for Place {
                 Some(Place(x.unwrap_or_else(center), y.unwrap_or_else(center)))
             }
         }
+    }
+}
+
+impl Css for Place {
+    fn parse(p: &mut Parser) -> Option<Self> {
+        let mut parts = Vec::new();
+        while parts.len() < 4
+            && let Some(part) = Part::parse(p)
+        {
+            parts.push(part);
+        }
+        Self::from_parts(&parts)
     }
     fn computed(&self, cx: &Context) -> Self {
         Place(self.0.computed(cx), self.1.computed(cx))
@@ -562,7 +576,7 @@ impl Css for BackgroundSize {
             BackgroundSize::Contain => out.push_str("contain"),
             BackgroundSize::Size(w, h) => {
                 w.write(out);
-                if !h.is_auto() {
+                if !(w.is_auto() && h.is_auto()) {
                     out.push(' ');
                     h.write(out);
                 }

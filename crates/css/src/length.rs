@@ -875,17 +875,23 @@ pub fn length(p: &mut Parser) -> Option<Length> {
         _ => None,
     })
 }
-fn not_negative(l: Length) -> Option<Length> {
-    match l {
-        Length::Px(v) | Length::Percent(v) | Length::Unit(v, _) if v < 0.0 => None,
-        l => Some(l),
-    }
+/// Negative results of calculations count as zero, others are mistakes.
+fn not_negative(p: &mut Parser, parse: fn(&mut Parser) -> Option<Length>) -> Option<Length> {
+    p.attempt(|p| {
+        let calculated = matches!(p.peek(), Token::Function(_));
+        match parse(p)? {
+            Length::Percent(v) if v < 0.0 && calculated => Some(Length::Percent(0.0)),
+            Length::Px(v) | Length::Unit(v, _) if v < 0.0 && calculated => Some(Length::Px(0.0)),
+            Length::Px(v) | Length::Percent(v) | Length::Unit(v, _) if v < 0.0 => None,
+            l => Some(l),
+        }
+    })
 }
 pub fn positive_length_percentage(p: &mut Parser) -> Option<Length> {
-    p.attempt(|p| length_percentage(p).and_then(not_negative))
+    not_negative(p, length_percentage)
 }
 pub fn positive_length(p: &mut Parser) -> Option<Length> {
-    p.attempt(|p| length(p).and_then(not_negative))
+    not_negative(p, length)
 }
 
 pub fn number(p: &mut Parser) -> Option<f32> {

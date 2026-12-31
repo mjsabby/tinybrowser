@@ -1,0 +1,868 @@
+font-family|Arial, "Times New Roman", serif|Arial, "Times New Roman", serif|Arial, "Times New Roman", serif
+font-family|system-ui|system-ui|system-ui
+font-family|My Font, sans-serif|"My Font", sans-serif|"My Font", sans-serif
+font-family|"a, b"|"a, b"|"a, b"
+font-family|ui-monospace|ui-monospace|ui-monospace
+font-family|initial|initial|"Times New Roman"
+font-family|serif serif|invalid|invalid
+font-family|123|invalid|invalid
+font-size|12px|12px|12px
+font-size|2em|2em|40px
+font-size|150%|150%|30px
+font-size|larger|larger|24px
+font-size|smaller|smaller|16.6667px
+font-size|xx-large|xx-large|32px
+font-size|medium|medium|16px
+font-size|calc(1em + 2px)|calc(1em + 2px)|22px
+font-size|2rem|2rem|32px
+font-size|-1px|invalid|invalid
+font-size|0|0px|0px
+font-size|1.5|invalid|invalid
+font-size|min(10px, 1em)|min(10px, 1em)|10px
+font-size|clamp(1rem, 2vw, 3rem)|clamp(1rem, 2vw, 3rem)|20px
+font-size|10pt|10pt|13.3333px
+font-size|1in|1in|96px
+font-size|2ex|2ex|18.3594px
+font-size|3ch|3ch|30px
+font-size|1lh|1lh|23px
+font-size|x-small|x-small|10px
+font-size|xxx-large|xxx-large|48px
+font-weight|bold|bold|700
+font-weight|bolder|bolder|700
+font-weight|lighter|lighter|100
+font-weight|450|450|450
+font-weight|1000|1000|1000
+font-weight|0|invalid|invalid
+font-weight|1001|invalid|invalid
+font-weight|calc(100 + 50)|calc(150)|150
+font-weight|normal|normal|400
+font-stretch|condensed|condensed|75%
+font-stretch|75%|75%|75%
+font-stretch|ultra-expanded|ultra-expanded|200%
+font-stretch|-5%|invalid|invalid
+font-stretch|normal|normal|100%
+font-stretch|110.5%|110.5%|110.5%
+font-style|italic|italic|italic
+font-style|oblique|oblique|oblique
+font-style|oblique 20deg|oblique 20deg|oblique 20deg
+font-style|oblique 0deg|normal|normal
+font-style|normal|normal|normal
+font-style|oblique 100deg|invalid|invalid
+font-style|slanted|invalid|invalid
+font-feature-settings|"liga" 0|"liga" 0|"liga" 0
+font-feature-settings|"smcp", "ss01" 2|"smcp", "ss01" 2|"smcp", "ss01" 2
+font-feature-settings|"tnum" on|"tnum"|"tnum"
+font-feature-settings|normal|normal|normal
+font-feature-settings|"abcde"|invalid|invalid
+font-feature-settings|liga|invalid|invalid
+font-variation-settings|"wght" 450|"wght" 450|"wght" 450
+font-variation-settings|"wdth" 80, "wght" 300.5|"wdth" 80, "wght" 300.5|"wdth" 80, "wght" 300.5
+font-variation-settings|normal|normal|normal
+font-variant-ligatures|none|none|none
+font-variant-ligatures|no-common-ligatures|no-common-ligatures|no-common-ligatures
+font-variant-ligatures|common-ligatures discretionary-ligatures|common-ligatures discretionary-ligatures|common-ligatures discretionary-ligatures
+font-variant-ligatures|normal|normal|normal
+font-variant-numeric|tabular-nums|tabular-nums|tabular-nums
+font-variant-numeric|lining-nums tabular-nums slashed-zero|lining-nums tabular-nums slashed-zero|lining-nums tabular-nums slashed-zero
+font-variant-numeric|ordinal|ordinal|ordinal
+font-variant-numeric|tabular-nums proportional-nums|invalid|invalid
+font-variant-caps|small-caps|small-caps|small-caps
+font-variant-caps|all-small-caps|all-small-caps|all-small-caps
+font-variant-caps|titling-caps|titling-caps|titling-caps
+font-variant-position|sub|sub|sub
+font-variant-position|super|super|super
+font-kerning|none|none|none
+font-kerning|normal|normal|normal
+font-kerning|auto|auto|auto
+font-optical-sizing|none|none|none
+font-optical-sizing|auto|auto|auto
+line-height|1.5|1.5|15px
+line-height|normal|normal|normal
+line-height|20px|20px|20px
+line-height|150%|150%|15px
+line-height|2em|2em|20px
+line-height|0|0|0px
+line-height|-1|invalid|invalid
+line-height|calc(1em + 4px)|calc(1em + 4px)|14px
+line-height|1.23456789|1.23457|12.3457px
+letter-spacing|1px|1px|1px
+letter-spacing|normal|normal|normal
+letter-spacing|0.1em|0.1em|1px
+letter-spacing|-2px|-2px|-2px
+letter-spacing|0|0px|normal
+letter-spacing|10%|10%|10%
+word-spacing|3px|3px|3px
+word-spacing|normal|normal|0px
+word-spacing|1em|1em|10px
+color|red|red|rgb(255, 0, 0)
+color|#12345680|rgba(18, 52, 86, 0.5)|rgba(18, 52, 86, 0.5)
+color|rgb(10 20 30 / 50%)|rgba(10, 20, 30, 0.5)|rgba(10, 20, 30, 0.5)
+color|hsl(120deg 50% 50%)|rgb(64, 191, 64)|rgb(64, 191, 64)
+color|hsla(0, 100%, 50%, .5)|rgba(255, 0, 0, 0.5)|rgba(255, 0, 0, 0.5)
+color|hwb(90 10% 20%)|rgb(115, 204, 26)|rgb(115, 204, 26)
+color|lab(50% 40 59.5)|lab(50 40 59.5)|lab(50 40 59.5)
+color|lch(52.2345% 72.2 56.2)|lch(52.2345 72.2 56.2)|lch(52.2345 72.2 56.2)
+color|oklch(0.7 0.15 200)|oklch(0.7 0.15 200)|oklch(0.7 0.15 200)
+color|oklab(40.1% 0.1143 0.045)|oklab(0.401 0.1143 0.045)|oklab(0.401 0.1143 0.045)
+color|color(display-p3 1 0 0)|color(display-p3 1 0 0)|color(display-p3 1 0 0)
+color|color(srgb 0.1 none 1 / .5)|color(srgb 0.1 none 1 / 0.5)|color(srgb 0.1 none 1 / 0.5)
+color|currentcolor|currentcolor|rgb(0, 128, 0)
+color|transparent|transparent|rgba(0, 0, 0, 0)
+color|color-mix(in srgb, red, blue)|color-mix(in srgb, red, blue)|color(srgb 0.5 0 0.5)
+color|color-mix(in oklch, red 30%, blue)|color-mix(in oklch, red 30%, blue 70%)|oklch(0.504777 0.296558 301.606)
+color|color-mix(in hsl longer hue, red, lime 25%)|color-mix(in hsl longer hue, red 75%, lime 25%)|color(srgb 1 0 1)
+color|rgb(from green r g b / 50%)|rgb(from green r g b / 50%)|color(srgb 0 0.501961 0 / 0.5)
+color|oklch(from red calc(l / 2) c h)|oklch(from red calc(0.5 * l) c h)|oklch(0.313983 0.257704 29.2346)
+color|hsl(from #123456 h s l)|hsl(from rgb(18, 52, 86) h s l)|color(srgb 0.0705882 0.203922 0.337255)
+color|light-dark(red, blue)|light-dark(red, blue)|rgb(255, 0, 0)
+color|canvastext|canvastext|rgb(0, 0, 0)
+color|rebeccapurple|rebeccapurple|rgb(102, 51, 153)
+color|#fff8|rgba(255, 255, 255, 0.533)|rgba(255, 255, 255, 0.533)
+color|rgb(300, -5, 10.5)|rgb(255, 0, 11)|rgb(255, 0, 11)
+color|rgb(10%, 20%, 30%)|rgb(26, 51, 77)|rgb(26, 51, 77)
+color|rgba(1,2,3,.333)|rgba(1, 2, 3, 0.333)|rgba(1, 2, 3, 0.333)
+color|lch(50 30 none)|lch(50 30 none)|lch(50 30 none)
+color|oklch(none 0.1 100)|oklch(none 0.1 100)|oklch(none 0.1 100)
+color|rgb(1 2)|invalid|invalid
+color|red blue|invalid|invalid
+color|color-mix(in lab, white 20%, black 20%)|color-mix(in lab, white 20%, black 20%)|lab(49.9994 0.00940263 -0.000554323 / 0.4)
+color|color(xyz 0.3 0.4 0.5)|color(xyz-d65 0.3 0.4 0.5)|color(xyz-d65 0.3 0.4 0.5)
+color|color(rec2020 0.5 0.5 0.5)|color(rec2020 0.5 0.5 0.5)|color(rec2020 0.5 0.5 0.5)
+color|color(a98-rgb 0 1 0)|color(a98-rgb 0 1 0)|color(a98-rgb 0 1 0)
+color|color(prophoto-rgb 0 1 0)|color(prophoto-rgb 0 1 0)|color(prophoto-rgb 0 1 0)
+color|LinkText|linktext|rgb(0, 0, 238)
+color|buttonface|buttonface|rgb(239, 239, 239)
+visibility|hidden|hidden|hidden
+visibility|collapse|collapse|collapse
+cursor|pointer|pointer|pointer
+cursor|grab|grab|grab
+cursor|zoom-in|zoom-in|zoom-in
+cursor|url(a.png), move|url("a.png"), move|url("a.png"), move
+cursor|url(a.png) 2 3, auto|url("a.png") 2 3, auto|url("a.png") 2 3, auto
+cursor|foo|invalid|invalid
+pointer-events|none|none|none
+pointer-events|all|all|all
+pointer-events|visiblePainted|visiblepainted|visiblepainted
+user-select|none|none|none
+user-select|all|all|all
+user-select|text|text|text
+user-select|contain|invalid|invalid
+caret-color|red|red|rgb(255, 0, 0)
+caret-color|auto|auto|rgb(0, 128, 0)
+accent-color|red|red|rgb(255, 0, 0)
+accent-color|auto|auto|auto
+text-shadow|1px 2px 3px red|red 1px 2px 3px|rgb(255, 0, 0) 1px 2px 3px
+text-shadow|red 1px 2px, 0 0 10px blue|red 1px 2px, blue 0px 0px 10px|rgb(255, 0, 0) 1px 2px 0px, rgb(0, 0, 255) 0px 0px 10px
+text-shadow|none|none|none
+text-shadow|1px|invalid|invalid
+text-shadow|1px 2px -3px|invalid|invalid
+text-shadow|1px 2px 3px 4px|invalid|invalid
+text-underline-offset|2px|2px|2px
+text-underline-offset|auto|auto|auto
+text-underline-offset|10%|10%|10%
+text-underline-offset|0.1em|0.1em|1px
+text-underline-position|under|under|under
+text-underline-position|auto|auto|auto
+text-underline-position|from-font|from-font|from-font
+text-underline-position|under left|under left|under left
+text-decoration-skip-ink|none|none|none
+text-decoration-skip-ink|auto|auto|auto
+text-decoration-skip-ink|all|all|all
+paint-order|stroke|stroke|stroke
+paint-order|normal|normal|normal
+paint-order|markers stroke|markers stroke|markers stroke
+paint-order|stroke fill|stroke|stroke
+paint-order|fill fill|invalid|invalid
+image-rendering|pixelated|pixelated|pixelated
+image-rendering|auto|auto|auto
+image-rendering|crisp-edges|crisp-edges|crisp-edges
+image-rendering|smooth|invalid|invalid
+text-align|center|center|center
+text-align|justify|justify|justify
+text-align|start|start|start
+text-align|end|end|end
+text-align|left|left|left
+text-align|match-parent|invalid|invalid
+text-align-last|center|center|center
+text-align-last|auto|auto|auto
+text-align-last|justify|justify|justify
+text-indent|2em|2em|20px
+text-indent|10%|10%|10%
+text-indent|-5px|-5px|-5px
+text-indent|calc(10% + 1em)|calc(10% + 1em)|calc(10% + 10px)
+text-transform|uppercase|uppercase|uppercase
+text-transform|capitalize|capitalize|capitalize
+text-transform|none|none|none
+text-transform|full-width|invalid|invalid
+white-space-collapse|preserve|preserve|preserve
+white-space-collapse|break-spaces|break-spaces|break-spaces
+white-space-collapse|preserve-breaks|preserve-breaks|preserve-breaks
+white-space-collapse|collapse|collapse|collapse
+text-wrap-mode|nowrap|nowrap|nowrap
+text-wrap-mode|wrap|wrap|wrap
+text-wrap-style|balance|balance|balance
+text-wrap-style|pretty|pretty|pretty
+text-wrap-style|stable|stable|stable
+text-wrap-style|auto|auto|auto
+word-break|break-all|break-all|break-all
+word-break|keep-all|keep-all|keep-all
+word-break|break-word|break-word|break-word
+word-break|auto-phrase|auto-phrase|auto-phrase
+overflow-wrap|anywhere|anywhere|anywhere
+overflow-wrap|break-word|break-word|break-word
+line-break|anywhere|anywhere|anywhere
+line-break|strict|strict|strict
+line-break|loose|loose|loose
+hyphens|auto|auto|auto
+hyphens|none|none|none
+hyphens|manual|manual|manual
+tab-size|4|4|4
+tab-size|20px|20px|20px
+tab-size|1.5|1.5|1.5
+tab-size|-1|invalid|invalid
+list-style-type|disc|disc|disc
+list-style-type|decimal|decimal|decimal
+list-style-type|"- "|"- "|"- "
+list-style-type|none|none|none
+list-style-type|lower-roman|lower-roman|lower-roman
+list-style-type|upper-alpha|upper-alpha|upper-alpha
+list-style-type|cjk-decimal|cjk-decimal|cjk-decimal
+list-style-type|disclosure-open|disclosure-open|disclosure-open
+list-style-type|lower-greek|lower-greek|lower-greek
+list-style-position|inside|inside|inside
+list-style-position|outside|outside|outside
+list-style-image|url(a.png)|url("a.png")|url("a.png")
+list-style-image|none|none|none
+list-style-image|linear-gradient(red, blue)|linear-gradient(red, blue)|linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
+quotes|"a" "b"|"a" "b"|"a" "b"
+quotes|none|none|none
+quotes|auto|auto|auto
+quotes|"a" "b" "c" "d"|"a" "b" "c" "d"|"a" "b" "c" "d"
+quotes|"a"|invalid|invalid
+border-collapse|collapse|collapse|collapse
+border-spacing|1px 2px|1px 2px|1px 2px
+border-spacing|3px|3px|3px
+border-spacing|-1px|invalid|invalid
+border-spacing|1em|1em|10px
+caption-side|bottom|bottom|bottom
+caption-side|top|top|top
+empty-cells|hide|hide|hide
+fill|red|red|rgb(255, 0, 0)
+fill|none|none|none
+fill|url(#a)|url("#a")|url("#a")
+fill|url(#a) red|url("#a") red|url("#a") rgb(255, 0, 0)
+fill|currentcolor|currentcolor|rgb(0, 128, 0)
+fill|context-fill|context-fill|context-fill
+fill-opacity|0.5|0.5|0.5
+fill-opacity|50%|0.5|0.5
+fill-opacity|2|2|1
+fill-opacity|-1|-1|0
+fill-rule|evenodd|evenodd|evenodd
+stroke|blue|blue|rgb(0, 0, 255)
+stroke-width|2|2|2px
+stroke-width|3px|3px|3px
+stroke-width|10%|10%|10%
+stroke-width|1em|1em|10px
+stroke-width|-1|invalid|invalid
+stroke-linecap|round|round|round
+stroke-linecap|square|square|square
+stroke-linejoin|round|round|round
+stroke-linejoin|bevel|bevel|bevel
+stroke-linejoin|miter|miter|miter
+stroke-miterlimit|10|10|10
+stroke-miterlimit|0.5|0.5|0.5
+stroke-dasharray|1 2|1, 2|1px, 2px
+stroke-dasharray|5, 10|5, 10|5px, 10px
+stroke-dasharray|3|3|3px
+stroke-dasharray|none|none|none
+stroke-dasharray|10% 5px|10%, 5px|10%, 5px
+stroke-dasharray|0|0|0px
+stroke-dashoffset|5|5|5px
+stroke-dashoffset|-3px|-3px|-3px
+stroke-dashoffset|10%|10%|10%
+text-anchor|middle|middle|middle
+text-anchor|end|end|end
+dominant-baseline|middle|middle|middle
+dominant-baseline|central|central|central
+dominant-baseline|hanging|hanging|hanging
+marker-start|url(#m)|url("#m")|url("#m")
+marker-start|none|none|none
+display|block|block|block
+display|inline-block|inline-block|inline-block
+display|flex|flex|flex
+display|inline-flex|inline-flex|inline-flex
+display|grid|grid|grid
+display|inline-grid|inline-grid|inline-grid
+display|none|none|none
+display|contents|contents|contents
+display|table|table|table
+display|table-cell|table-cell|table-cell
+display|flow-root|flow-root|flow-root
+display|list-item|list-item|list-item
+display|inline flex|inline-flex|inline-flex
+display|block flow|block|block
+display|inline-table|inline-table|inline-table
+display|foo|invalid|invalid
+position|relative|relative|relative
+position|absolute|absolute|absolute
+position|fixed|fixed|fixed
+position|sticky|sticky|sticky
+position|static|static|static
+top|10px|10px|10px
+top|-5%|-5%|-5%
+top|auto|auto|auto
+top|calc(50% - 10px)|calc(50% - 10px)|calc(50% - 10px)
+top|1e3px|1000px|1000px
+top|5|invalid|invalid
+inset-inline-start|5px|5px|5px
+width|10px|10px|10px
+width|50%|50%|50%
+width|auto|auto|auto
+width|min-content|min-content|min-content
+width|max-content|max-content|max-content
+width|fit-content|fit-content|fit-content
+width|fit-content(20px)|invalid|invalid
+width|calc(100% - 2em)|calc(100% - 2em)|calc(100% - 20px)
+width|-1px|invalid|invalid
+width|stretch|stretch|stretch
+width|calc(10px + 20px)|calc(30px)|30px
+width|max(10px, 5%)|max(10px, 5%)|max(10px, 5%)
+width|calc(1px * 2 + 3 * 4px)|calc(14px)|14px
+width|calc(100px / 3)|calc(33.3333px)|33.3333px
+width|round(17px, 5px)|calc(15px)|15px
+width|calc(infinity * 1px)|calc(infinity * 1px)|3.35544e+07px
+width|calc(50% + 0px)|calc(50% + 0px)|50%
+width|hypot(3px, 4px)|calc(5px)|5px
+width|calc(1px + 1)|invalid|invalid
+width|abs(-5px)|calc(5px)|5px
+width|calc(-1 * 10px)|calc(-10px)|0px
+width|mod(18px, 5px)|calc(3px)|3px
+width|calc(10% * 2 - 5%)|calc(15%)|15%
+width|calc(min(1em, 10%) + 2px)|calc(2px + min(1em, 10%))|calc(2px + min(10px, 10%))
+width|100vw|100vw|1000px
+width|50dvh|50dvh|300px
+min-width|auto|auto|0px
+min-width|0|0px|0px
+min-width|10px|10px|10px
+min-width|min-content|min-content|min-content
+min-width|none|invalid|invalid
+max-width|none|none|none
+max-width|10px|10px|10px
+max-width|50%|50%|50%
+max-width|auto|invalid|invalid
+max-width|0|0px|0px
+box-sizing|border-box|border-box|border-box
+aspect-ratio|16 / 9|16 / 9|16 / 9
+aspect-ratio|auto|auto|auto
+aspect-ratio|auto 1 / 2|auto 1 / 2|auto 1 / 2
+aspect-ratio|1.5|1.5 / 1|1.5 / 1
+aspect-ratio|0 / 1|0 / 1|0 / 1
+aspect-ratio|2 / 0|2 / 0|2 / 0
+margin-top|1em|1em|10px
+margin-top|auto|auto|auto
+margin-top|-5px|-5px|-5px
+margin-top|10%|10%|10%
+margin-top|calc(1em + 5%)|calc(5% + 1em)|calc(5% + 10px)
+padding-left|1em|1em|10px
+padding-left|10%|10%|10%
+padding-left|-1px|invalid|invalid
+padding-left|auto|invalid|invalid
+overflow-x|hidden|hidden|hidden
+overflow-x|auto|auto|auto
+overflow-x|clip|clip|clip
+overflow-x|scroll|scroll|scroll
+overflow-x|overlay|overlay|auto
+overflow-y|hidden|hidden|hidden
+text-overflow|ellipsis|ellipsis|ellipsis
+text-overflow|"..."|"..."|"..."
+-webkit-line-clamp|3|3|3
+-webkit-line-clamp|none|none|none
+-webkit-line-clamp|0|invalid|invalid
+vertical-align|middle|middle|middle
+vertical-align|top|top|top
+vertical-align|text-bottom|text-bottom|text-bottom
+vertical-align|5px|5px|5px
+vertical-align|-10%|-10%|-10%
+vertical-align|sub|sub|sub
+vertical-align|super|super|super
+vertical-align|baseline|baseline|baseline
+vertical-align|50%|50%|50%
+unicode-bidi|isolate|isolate|isolate
+unicode-bidi|plaintext|plaintext|plaintext
+unicode-bidi|bidi-override|bidi-override|bidi-override
+table-layout|fixed|fixed|fixed
+contain|layout paint|layout paint|layout paint
+contain|strict|strict|strict
+contain|content|content|content
+contain|size|size|size
+contain|none|none|none
+contain|inline-size layout|inline-size layout|inline-size layout
+contain|size size|invalid|invalid
+content-visibility|auto|auto|auto
+content-visibility|hidden|hidden|hidden
+container-type|inline-size|inline-size|inline-size
+container-type|size|size|size
+container-type|normal|normal|normal
+container-name|a|a|a
+container-name|a b|a b|a b
+container-name|none|none|none
+field-sizing|content|content|content
+appearance|none|none|none
+appearance|auto|auto|auto
+appearance|button|button|button
+scrollbar-width|thin|thin|thin
+scrollbar-width|none|none|none
+scrollbar-color|red blue|red blue|rgb(255, 0, 0) rgb(0, 0, 255)
+scrollbar-color|auto|auto|auto
+scrollbar-gutter|stable|stable|stable
+scrollbar-gutter|stable both-edges|stable both-edges|stable both-edges
+content|none|none|normal
+content|normal|normal|normal
+content|"a"|"a"|"a"
+content|counter(x)|counter(x)|counter(x)
+content|counters(x, ".")|counters(x, ".")|counters(x, ".")
+content|attr(title)|attr(title)|""
+content|open-quote "x"|open-quote "x"|open-quote "x"
+content|url(a.png)|url("a.png")|url("a.png")
+content|counter(x, upper-roman) ". "|counter(x, upper-roman) ". "|counter(x, upper-roman) ". "
+content|"a" / "b"|"a" / "b"|"a" / "b"
+counter-reset|a|a 0|a 0
+counter-reset|a 2|a 2|a 2
+counter-reset|a b 3|a 0 b 3|a 0 b 3
+counter-reset|none|none|none
+counter-reset|a 1 a 2|a 1 a 2|a 1 a 2
+counter-increment|a|a 1|a 1
+counter-increment|a -1|a -1|a -1
+counter-set|a 5|a 5|a 5
+flex-direction|column|column|column
+flex-direction|row-reverse|row-reverse|row-reverse
+flex-direction|column-reverse|column-reverse|column-reverse
+flex-wrap|wrap|wrap|wrap
+flex-wrap|wrap-reverse|wrap-reverse|wrap-reverse
+flex-grow|1|1|1
+flex-grow|0.5|0.5|0.5
+flex-grow|-1|invalid|invalid
+flex-shrink|0|0|0
+flex-shrink|2|2|2
+flex-basis|10px|10px|10px
+flex-basis|content|content|content
+flex-basis|auto|auto|auto
+flex-basis|50%|50%|50%
+flex-basis|0|0px|0px
+order|3|3|3
+order|-1|-1|-1
+order|1.5|invalid|invalid
+align-content|center|center|center
+align-content|space-between|space-between|space-between
+align-content|stretch|stretch|stretch
+align-content|first baseline|baseline|baseline
+align-content|safe center|safe center|safe center
+align-content|normal|normal|normal
+align-content|baseline|baseline|baseline
+align-items|center|center|center
+align-items|stretch|stretch|stretch
+align-items|flex-start|flex-start|flow-start
+align-items|self-end|self-end|self-end
+align-items|last baseline|last baseline|last baseline
+align-items|anchor-center|invalid|invalid
+align-items|unsafe end|unsafe end|unsafe end
+align-self|auto|auto|auto
+align-self|center|center|center
+align-self|end|end|end
+justify-content|center|center|center
+justify-content|space-evenly|space-evenly|space-evenly
+justify-content|left|left|left
+justify-content|flex-end|flex-end|flow-end
+justify-content|normal|normal|normal
+justify-content|start|start|start
+justify-items|center|center|center
+justify-items|legacy|legacy|normal
+justify-items|legacy left|legacy left|legacy left
+justify-items|normal|normal|normal
+justify-items|stretch|stretch|stretch
+justify-self|auto|auto|auto
+justify-self|center|center|center
+justify-self|right|right|right
+row-gap|10px|10px|10px
+row-gap|normal|normal|normal
+row-gap|5%|5%|5%
+row-gap|-1px|invalid|invalid
+column-gap|1em|1em|10px
+grid-template-rows|10px 1fr|10px 1fr|10px 1fr
+grid-template-rows|auto|auto|auto
+grid-template-rows|none|none|none
+grid-template-rows|[a] 10px [b c] 1fr|[a] 10px [b c] 1fr|[a] 10px [b c] 1fr
+grid-template-rows|repeat(2, 1fr 2fr)|repeat(2, 1fr 2fr)|repeat(2, 1fr 2fr)
+grid-template-rows|minmax(10px, 1fr)|minmax(10px, 1fr)|minmax(10px, 1fr)
+grid-template-rows|fit-content(100px)|fit-content(100px)|fit-content(100px)
+grid-template-rows|repeat(auto-fill, 100px)|repeat(auto-fill, 100px)|repeat(auto-fill, 100px)
+grid-template-rows|repeat(auto-fit, minmax(100px, 1fr))|repeat(auto-fit, minmax(100px, 1fr))|repeat(auto-fit, minmax(100px, 1fr))
+grid-template-rows|min-content max-content|min-content max-content|min-content max-content
+grid-template-rows|subgrid|subgrid|subgrid
+grid-template-rows|1fr 0.5fr|1fr 0.5fr|1fr 0.5fr
+grid-template-rows|-1fr|invalid|invalid
+grid-template-rows|minmax(1fr, 10px)|invalid|invalid
+grid-template-rows|repeat(auto-fill, 1fr)|invalid|invalid
+grid-template-rows|repeat(2, [x] 10px [y])|repeat(2, [x] 10px [y])|repeat(2, [x] 10px [y])
+grid-template-columns|repeat(3, minmax(0, 1fr))|repeat(3, minmax(0px, 1fr))|repeat(3, minmax(0px, 1fr))
+grid-template-columns|10% calc(1em + 5px)|10% calc(1em + 5px)|10% 15px
+grid-template-columns|[full-start] 1fr [full-end]|[full-start] 1fr [full-end]|[full-start] 1fr [full-end]
+grid-template-areas|"a b" "c c"|"a b" "c c"|"a b" "c c"
+grid-template-areas|none|none|none
+grid-template-areas|"a . b"|"a . b"|"a . b"
+grid-template-areas|"a b" "b a"|invalid|invalid
+grid-template-areas|"a" "b c"|invalid|invalid
+grid-template-areas|"a ... b"|"a . b"|"a . b"
+grid-auto-rows|10px|10px|10px
+grid-auto-rows|minmax(10px, auto)|minmax(10px, auto)|minmax(10px, auto)
+grid-auto-rows|10px 20px|10px 20px|10px 20px
+grid-auto-rows|1fr|1fr|1fr
+grid-auto-columns|min-content|min-content|min-content
+grid-auto-flow|column|column|column
+grid-auto-flow|dense|dense|dense
+grid-auto-flow|row dense|dense|dense
+grid-auto-flow|column dense|column dense|column dense
+grid-row-start|2|2|2
+grid-row-start|-1|-1|-1
+grid-row-start|span 2|span 2|span 2
+grid-row-start|a|a|a
+grid-row-start|span a|span a|span a
+grid-row-start|2 a|2 a|2 a
+grid-row-start|span 2 a|span 2 a|span 2 a
+grid-row-start|0|invalid|invalid
+grid-row-start|auto|auto|auto
+grid-row-start|a 3|3 a|3 a
+grid-column-end|3|3|3
+border-top-style|solid|solid|solid
+border-top-style|dashed|dashed|dashed
+border-top-style|double|double|double
+border-top-style|hidden|hidden|hidden
+border-top-style|wavy|invalid|invalid
+border-top-width|2px|2px|0px
+border-top-width|thin|thin|0px
+border-top-width|medium|medium|0px
+border-top-width|thick|thick|0px
+border-top-width|0.4px|0.4px|0px
+border-top-width|1.7px|1.7px|0px
+border-top-width|1em|1em|0px
+border-top-width|-1px|invalid|invalid
+border-top-color|red|red|rgb(255, 0, 0)
+border-top-left-radius|5px|5px|5px
+border-top-left-radius|10%|10%|10%
+border-top-left-radius|5px 10px|5px 10px|5px 10px
+border-top-left-radius|1em 50%|1em 50%|10px 50%
+border-top-left-radius|-1px|invalid|invalid
+outline-style|auto|auto|auto
+outline-style|dotted|dotted|dotted
+outline-style|hidden|invalid|invalid
+outline-width|3px|3px|3px
+outline-color|red|red|rgb(255, 0, 0)
+outline-offset|2px|2px|2px
+outline-offset|-2px|-2px|-2px
+background-color|red|red|rgb(255, 0, 0)
+background-color|transparent|transparent|rgba(0, 0, 0, 0)
+background-image|url(a.png)|url("a.png")|url("a.png")
+background-image|none, url(b.png)|none, url("b.png")|none, url("b.png")
+background-image|linear-gradient(red, blue)|linear-gradient(red, blue)|linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|linear-gradient(to right, red 10%, blue 20px 30%)|linear-gradient(to right, red 10%, blue 20px, blue 30%)|linear-gradient(to right, rgb(255, 0, 0) 10%, rgb(0, 0, 255) 20px, rgb(0, 0, 255) 30%)
+background-image|linear-gradient(45deg, red, 30%, blue)|linear-gradient(45deg, red, 30%, blue)|linear-gradient(45deg, rgb(255, 0, 0), 30%, rgb(0, 0, 255))
+background-image|radial-gradient(red, blue)|radial-gradient(red, blue)|radial-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|radial-gradient(circle, red, blue)|radial-gradient(circle, red, blue)|radial-gradient(circle, rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|radial-gradient(circle at 10px 20%, red, blue)|radial-gradient(circle at 10px 20%, red, blue)|radial-gradient(circle at 10px 20%, rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|radial-gradient(closest-side, red, blue)|radial-gradient(closest-side, red, blue)|radial-gradient(closest-side, rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|radial-gradient(10px 20px at top left, red, blue)|radial-gradient(10px 20px at left top, red, blue)|radial-gradient(10px 20px at 0% 0%, rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|radial-gradient(30px, red, blue)|radial-gradient(30px, red, blue)|radial-gradient(30px, rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|conic-gradient(red, blue)|conic-gradient(red, blue)|conic-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|conic-gradient(from 90deg at 10% 20%, red 0deg, blue 180deg)|conic-gradient(from 90deg at 10% 20%, red 0deg, blue 180deg)|conic-gradient(from 90deg at 10% 20%, rgb(255, 0, 0) 0deg, rgb(0, 0, 255) 180deg)
+background-image|repeating-linear-gradient(red 0, blue 10px)|repeating-linear-gradient(red 0px, blue 10px)|repeating-linear-gradient(rgb(255, 0, 0) 0px, rgb(0, 0, 255) 10px)
+background-image|linear-gradient(in oklch, red, blue)|linear-gradient(in oklch, red, blue)|linear-gradient(in oklch, rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|linear-gradient(in hsl longer hue to left, red, blue)|linear-gradient(to left in hsl longer hue, red, blue)|linear-gradient(to left in hsl longer hue, rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|linear-gradient(to top left, red, blue)|linear-gradient(to left top, red, blue)|linear-gradient(to left top, rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|linear-gradient(red)|linear-gradient(red)|linear-gradient(rgb(255, 0, 0))
+background-image|linear-gradient(0.25turn, red, blue)|linear-gradient(0.25turn, red, blue)|linear-gradient(90deg, rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|linear-gradient(180deg, red, blue)|linear-gradient(red, blue)|linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|linear-gradient(to bottom, red, blue)|linear-gradient(red, blue)|linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
+background-image|linear-gradient(red 50%)|linear-gradient(red 50%)|linear-gradient(rgb(255, 0, 0) 50%)
+background-image|linear-gradient(to middle, red, blue)|invalid|invalid
+background-position-x|left|left|0%
+background-position-x|right 10px|right 10px|calc(100% - 10px)
+background-position-x|center|center|50%
+background-position-x|10%|10%|10%
+background-position-x|left 5%|left 5%|5%
+background-position-x|10px, 20px|10px, 20px|10px, 20px
+background-position-y|top|top|0%
+background-position-y|bottom 10%|bottom 10%|90%
+background-size|cover|cover|cover
+background-size|contain|contain|contain
+background-size|10px|10px auto|10px auto
+background-size|10px auto|10px auto|10px auto
+background-size|auto|auto|auto
+background-size|auto 5px|auto 5px|auto 5px
+background-size|50% 50%, cover|50% 50%, cover|50% 50%, cover
+background-repeat|no-repeat|no-repeat|no-repeat
+background-repeat|repeat-x|repeat-x|repeat-x
+background-repeat|round space|round space|round space
+background-repeat|repeat|repeat|repeat
+background-repeat|repeat no-repeat, space|repeat-x, space|repeat-x, space
+background-origin|content-box|content-box|content-box
+background-origin|border-box, padding-box|border-box, padding-box|border-box, padding-box
+background-clip|text|text|text
+background-clip|padding-box|padding-box|padding-box
+background-attachment|fixed|fixed|fixed
+background-attachment|local, scroll|local, scroll|local, scroll
+background-blend-mode|multiply|multiply|multiply
+background-blend-mode|screen, overlay|screen, overlay|screen, overlay
+opacity|0.5|0.5|0.5
+opacity|50%|0.5|0.5
+opacity|2|2|1
+opacity|-1|-1|0
+opacity|1e-3|0.001|0.001
+z-index|3|3|3
+z-index|auto|auto|auto
+z-index|-1|-1|-1
+z-index|1.5|invalid|invalid
+transform|translate(10px, 20px)|translate(10px, 20px)|none
+transform|rotate(45deg)|rotate(45deg)|none
+transform|none|none|none
+transform|scale(2)|scale(2)|none
+transform|matrix(1,2,3,4,5,6)|matrix(1, 2, 3, 4, 5, 6)|none
+transform|translateX(5px) scale(2, 3)|translateX(5px) scale(2, 3)|none
+transform|skew(10deg, 20deg)|skew(10deg, 20deg)|none
+transform|foo(1)|invalid|invalid
+transform|rotate(45)|invalid|invalid
+transform|rotate(0)|rotate(0deg)|none
+translate|10px|10px|10px
+translate|10px 20%|10px 20%|10px 20%
+translate|none|none|none
+translate|0 5px|0px 5px|0px 5px
+rotate|45deg|45deg|45deg
+rotate|none|none|none
+rotate|z 45deg|45deg|45deg
+rotate|0.5turn|0.5turn|180deg
+scale|2|2|2
+scale|1 2|1 2|1 2
+scale|none|none|none
+scale|50%|0.5|0.5
+transform-origin|top left|left top|0% 0%
+transform-origin|10px|10px center|10px 50%
+transform-origin|center|center center|50% 50%
+transform-origin|10px 20px 30px|10px 20px 30px|10px 20px 30px
+transform-origin|right 20%|right 20%|100% 20%
+transform-origin|bottom|center bottom|50% 100%
+transform-origin|left 10px top 20px|invalid|invalid
+transform-box|fill-box|fill-box|fill-box
+transform-box|view-box|view-box|view-box
+filter|blur(2px)|blur(2px)|blur(2px)
+filter|none|none|none
+filter|brightness(50%)|brightness(50%)|brightness(0.5)
+filter|contrast(2) saturate(0.5)|contrast(2) saturate(0.5)|contrast(2) saturate(0.5)
+filter|drop-shadow(1px 2px 3px red)|drop-shadow(red 1px 2px 3px)|drop-shadow(rgb(255, 0, 0) 1px 2px 3px)
+filter|hue-rotate(90deg)|hue-rotate(90deg)|hue-rotate(90deg)
+filter|opacity(200%)|opacity(100%)|opacity(1)
+filter|grayscale()|grayscale()|grayscale(1)
+filter|sepia(1) invert(30%)|sepia(1) invert(30%)|sepia(1) invert(0.3)
+filter|blur(-1px)|invalid|invalid
+filter|drop-shadow(red 1px 2px)|drop-shadow(red 1px 2px)|drop-shadow(rgb(255, 0, 0) 1px 2px 0px)
+backdrop-filter|blur(5px)|blur(5px)|blur(5px)
+box-shadow|1px 2px 3px 4px red|red 1px 2px 3px 4px|rgb(255, 0, 0) 1px 2px 3px 4px
+box-shadow|inset 0 0 5px|0px 0px 5px inset|rgb(0, 128, 0) 0px 0px 5px 0px inset
+box-shadow|none|none|none
+box-shadow|1px 2px, 3px 4px blue inset|1px 2px, blue 3px 4px inset|rgb(0, 128, 0) 1px 2px 0px 0px, rgb(0, 0, 255) 3px 4px 0px 0px inset
+box-shadow|red 1px 2px|red 1px 2px|rgb(255, 0, 0) 1px 2px 0px 0px
+box-shadow|1em 1em|1em 1em|rgb(0, 128, 0) 10px 10px 0px 0px
+box-shadow|0 0 0 1px rgb(0 0 0 / 10%)|rgba(0, 0, 0, 0.1) 0px 0px 0px 1px|rgba(0, 0, 0, 0.1) 0px 0px 0px 1px
+clip-path|circle(50%)|circle(50%)|circle(50%)
+clip-path|inset(10px)|inset(10px)|inset(10px)
+clip-path|inset(10px 20px round 5px)|inset(10px 20px round 5px)|inset(10px 20px round 5px)
+clip-path|polygon(0 0, 100% 0, 50% 100%)|polygon(0px 0px, 100% 0px, 50% 100%)|polygon(0px 0px, 100% 0px, 50% 100%)
+clip-path|none|none|none
+clip-path|url(#c)|url("#c")|url("#c")
+clip-path|ellipse(10px 20%)|ellipse(10px 20%)|ellipse(10px 20%)
+clip-path|circle(closest-side at 10px 20px)|circle(at 10px 20px)|circle(at 10px 20px)
+clip-path|circle()|circle()|circle()
+clip-path|path("M0 0L10 10")|path("M 0 0 L 10 10")|path("M 0 0 L 10 10")
+clip-path|polygon(evenodd, 0 0, 1px 1px, 2px 0)|polygon(evenodd, 0px 0px, 1px 1px, 2px 0px)|polygon(evenodd, 0px 0px, 1px 1px, 2px 0px)
+clip-path|inset(1px 2px 3px 4px)|inset(1px 2px 3px 4px)|inset(1px 2px 3px 4px)
+clip-path|content-box|content-box|content-box
+clip-path|circle(10px) padding-box|circle(10px) padding-box|circle(10px) padding-box
+clip-path|rect(1px 10px 10px 2px)|rect(1px 10px 10px 2px)|inset(1px calc(100% - 10px) calc(100% - 10px) 2px)
+clip-path|xywh(1px 2px 3px 4px)|xywh(1px 2px 3px 4px)|inset(2px calc(100% - 4px) calc(100% - 6px) 1px)
+mix-blend-mode|multiply|multiply|multiply
+mix-blend-mode|plus-lighter|plus-lighter|plus-lighter
+mix-blend-mode|normal|normal|normal
+isolation|isolate|isolate|isolate
+will-change|transform|transform|transform
+will-change|auto|auto|auto
+will-change|transform, opacity|transform, opacity|transform, opacity
+mask-image|url(#m)|url("#m")|url("#m")
+mask-image|linear-gradient(black, transparent)|linear-gradient(black, transparent)|linear-gradient(rgb(0, 0, 0), rgba(0, 0, 0, 0))
+mask-size|cover|cover|cover
+mask-repeat|no-repeat|no-repeat|no-repeat
+mask-mode|luminance|luminance|luminance
+mask-composite|exclude|exclude|exclude
+object-fit|cover|cover|cover
+object-fit|scale-down|scale-down|scale-down
+object-position|left top|left top|0% 0%
+object-position|10px 20%|10px 20%|10px 20%
+object-position|center|center center|50% 50%
+text-decoration-line|underline|underline|underline
+text-decoration-line|underline overline|underline overline|underline overline
+text-decoration-line|none|none|none
+text-decoration-line|line-through|line-through|line-through
+text-decoration-style|wavy|wavy|wavy
+text-decoration-style|dashed|dashed|dashed
+text-decoration-color|red|red|rgb(255, 0, 0)
+text-decoration-thickness|2px|2px|2px
+text-decoration-thickness|from-font|from-font|from-font
+text-decoration-thickness|auto|auto|auto
+text-decoration-thickness|10%|10%|10%
+stop-color|red|red|rgb(255, 0, 0)
+stop-opacity|0.5|0.5|0.5
+vector-effect|non-scaling-stroke|non-scaling-stroke|non-scaling-stroke
+resize|both|both|both
+resize|horizontal|horizontal|horizontal
+touch-action|none|none|none
+touch-action|pan-x|pan-x|pan-x
+touch-action|manipulation|manipulation|manipulation
+touch-action|pan-x pan-y|pan-x pan-y|pan-x pan-y
+scroll-behavior|smooth|smooth|smooth
+overscroll-behavior-x|contain|contain|contain
+overscroll-behavior-x|none|none|none
+scroll-margin-top|5px|5px|5px
+scroll-margin-top|-5px|-5px|-5px
+scroll-padding-top|5px|5px|5px
+scroll-padding-top|auto|auto|auto
+scroll-padding-top|10%|10%|10%
+animation-name|a|a|a
+animation-name|none|none|none
+animation-name|a, b|a, b|a, b
+animation-name|"x y"|x\ y|x\ y
+animation-duration|1s|1s|1s
+animation-duration|100ms, 2s|100ms, 2s|0.1s, 2s
+animation-duration|-1s|invalid|invalid
+animation-duration|0|invalid|invalid
+animation-timing-function|ease-in|ease-in|ease-in
+animation-timing-function|linear|linear|linear
+animation-timing-function|cubic-bezier(0.1, 0.2, 0.3, 0.4)|cubic-bezier(0.1, 0.2, 0.3, 0.4)|cubic-bezier(0.1, 0.2, 0.3, 0.4)
+animation-timing-function|steps(3)|steps(3)|steps(3)
+animation-timing-function|steps(4, start)|steps(4, start)|steps(4, start)
+animation-timing-function|steps(2, jump-both)|steps(2, jump-both)|steps(2, jump-both)
+animation-timing-function|step-end|step-end|steps(1)
+animation-timing-function|linear(0, 0.5 50%, 1)|linear(0 0%, 0.5 50%, 1 100%)|linear(0 0%, 0.5 50%, 1 100%)
+animation-timing-function|ease-in-out|ease-in-out|ease-in-out
+animation-delay|-1s|-1s|-1s
+animation-delay|500ms|500ms|0.5s
+animation-iteration-count|infinite|infinite|infinite
+animation-iteration-count|2.5|2.5|2.5
+animation-iteration-count|-1|invalid|invalid
+animation-direction|alternate|alternate|alternate
+animation-direction|reverse, normal|reverse, normal|reverse, normal
+animation-fill-mode|both|both|both
+animation-fill-mode|forwards|forwards|forwards
+animation-play-state|paused|paused|paused
+animation-composition|add|add|add
+transition-property|all|all|all
+transition-property|opacity, width|opacity, width|opacity, width
+transition-property|none|none|none
+transition-property|--x|--x|--x
+transition-property|foo|foo|foo
+transition-duration|1s|1s|1s
+transition-timing-function|ease-out|ease-out|ease-out
+transition-delay|2s|2s|2s
+transition-behavior|allow-discrete|allow-discrete|allow-discrete
+direction|rtl|rtl|rtl
+color-scheme|dark|dark|dark
+color-scheme|light dark|light dark|light dark
+color-scheme|normal|normal|normal
+color-scheme|only light|light only|light only
+margin|1px 2px|1px 2px|1px 2px
+margin|auto|auto|auto
+margin|1px 2px 3px 4px|1px 2px 3px 4px|1px 2px 3px 4px
+margin|1px 2px 3px 4px 5px|invalid|invalid
+margin|0 auto|0px auto|0px auto
+border|1px solid red|1px solid red|1px solid rgb(255, 0, 0)
+border|solid|solid|3px solid rgb(0, 128, 0)
+border|none||0px none rgb(0, 128, 0)
+border|2px dashed|2px dashed|2px dashed rgb(0, 128, 0)
+border|red 1px|1px red|0px none rgb(255, 0, 0)
+border-radius|10px|10px|10px
+border-radius|1px 2px 3px 4px / 5px 6px|1px 2px 3px 4px / 5px 6px|1px 2px 3px 4px / 5px 6px
+border-radius|50%|50%|50%
+font|12px Arial|12px Arial|12px Arial
+font|italic bold 12px/2 Arial, serif|italic bold 12px / 2 Arial, serif|italic 700 12px / 24px Arial, serif
+font|small-caps 1em serif|small-caps 1em serif|small-caps 20px serif
+font|12px|invalid|invalid
+font|bold 1.2em/1.4 "A B"|bold 1.2em / 1.4 "A B"|700 24px / 33.6px "A B"
+font|menu|menu|16px Arial
+flex|1|1 1 0%|1 1 0%
+flex|1 1 0|1 1 0px|1 1 0px
+flex|none|0 0 auto|0 0 auto
+flex|auto|1 1 auto|1 1 auto
+flex|0 0 10px|0 0 10px|0 0 10px
+flex|1 10px|1 1 10px|1 1 10px
+flex|2 3|2 3 0%|2 3 0%
+flex|initial|initial|0 1 auto
+flex|0 auto|0 1 auto|0 1 auto
+background|red|red|rgb(255, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box
+background|url(a.png) no-repeat center / cover red|url("a.png") center center / cover no-repeat red|rgb(255, 0, 0) url("a.png") no-repeat scroll 50% 50% / cover padding-box border-box
+background|none|none|rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box
+background|linear-gradient(red, blue) fixed|linear-gradient(red, blue) fixed|rgba(0, 0, 0, 0) linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255)) repeat fixed 0% 0% / auto padding-box border-box
+background|url(a) , url(b)|url("a"), url("b")|url("a") repeat scroll 0% 0% / auto padding-box border-box, rgba(0, 0, 0, 0) url("b") repeat scroll 0% 0% / auto padding-box border-box
+background|red url(a) padding-box content-box|url("a") padding-box content-box red|rgb(255, 0, 0) url("a") repeat scroll 0% 0% / auto padding-box content-box
+grid-area|1 / 2 / 3 / 4|1 / 2 / 3 / 4|1 / 2 / 3 / 4
+grid-area|a|a|a
+grid-area|2 / span 3|2 / span 3|2 / span 3
+grid|none / 1fr 1fr|none / 1fr 1fr|none / 1fr 1fr / none / row / auto / auto
+grid|"a b" 10px / 1fr 2fr|"a b" 10px / 1fr 2fr|10px / 1fr 2fr / "a b" / row / auto / auto
+grid|auto-flow / 100px|none / 100px|none / 100px / none / row / auto / auto
+grid|100px / auto-flow dense 50px|100px / auto-flow dense 50px|100px / none / none / column dense / auto / 50px
+gap|10px|10px|10px
+gap|10px 20px|10px 20px|10px 20px
+gap|normal|normal|normal
+overflow|hidden|hidden|hidden
+overflow|hidden auto|hidden auto|hidden auto
+overflow|clip visible|clip visible|clip visible
+overflow|scroll|scroll|scroll
+text-decoration|underline|underline|underline
+text-decoration|underline wavy red 2px|underline 2px wavy red|underline 2px wavy rgb(255, 0, 0)
+text-decoration|none|none|none
+text-decoration|line-through dotted|line-through dotted|line-through dotted
+transition|opacity 1s|opacity 1s|opacity 1s
+transition|all .3s ease-in-out|0.3s ease-in-out|0.3s ease-in-out
+transition|width 1s linear 2s, height 3s|width 1s linear 2s, height 3s|width 1s linear 2s, height 3s
+transition|none|none|none
+transition|display 1s allow-discrete|display 1s allow-discrete|display 1s allow-discrete
+animation|a 1s|1s ease 0s 1 normal none running a|1s a
+animation|a 2s ease-in 1s infinite alternate both paused|2s ease-in 1s infinite alternate both paused a|2s ease-in 1s infinite alternate both paused a
+animation|none|auto ease 0s 1 normal none running none|none
+animation|1s linear a, b 2s|1s linear 0s 1 normal none running a, 2s ease 0s 1 normal none running b|1s linear a, 2s b
+list-style|none|none|outside none none
+list-style|square inside|inside square|inside none square
+list-style|url(a.png) circle|url("a.png") circle|outside url("a.png") circle
+list-style|inside|inside|inside none disc
+inset|0|0px|0px
+inset|1px 2px|1px 2px|1px 2px
+inset|auto|auto|auto
+place-items|center|center|center
+place-items|start end|start end|start end
+place-items|center stretch|center stretch|center stretch
+place-content|center|center|center
+place-content|space-between start|space-between start|space-between start
+white-space|nowrap|nowrap|nowrap
+white-space|pre|pre|pre
+white-space|pre-wrap|pre-wrap|pre-wrap
+white-space|pre-line|pre-line|pre-line
+white-space|normal|normal|normal
+white-space|break-spaces|break-spaces|break-spaces
+text-wrap|balance|balance|balance
+text-wrap|nowrap|nowrap|nowrap
+text-wrap|pretty|pretty|pretty
+text-wrap|wrap|wrap|wrap
+outline|1px solid red|1px solid red|1px solid rgb(255, 0, 0)
+outline|none|none|3px none rgb(0, 128, 0)
+outline|auto|auto|3px auto rgb(0, 128, 0)
+outline|2px dotted|2px dotted|2px dotted rgb(0, 128, 0)
+container|a / inline-size|a / inline-size|a / inline-size
+container|b|b|b
+container|none|none|none
+columns|2|2|2

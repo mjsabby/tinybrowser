@@ -1319,7 +1319,7 @@ impl Css for GridFlow {
     fn write(&self, out: &mut String) {
         out.push_str(match (self.column, self.dense) {
             (false, false) => "row",
-            (false, true) => "row dense",
+            (false, true) => "dense",
             (true, false) => "column",
             (true, true) => "column dense",
         });

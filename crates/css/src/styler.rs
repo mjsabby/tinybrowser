@@ -13,7 +13,7 @@ use crate::selector::{Cache, Matcher, Pseudo, depends};
 use crate::sheet::Sheet;
 use crate::shorthand::Shorthand;
 use crate::tokens::Parser;
-use crate::types::{text::Content, time::Easing, *};
+use crate::types::{text::*, time::Easing, *};
 use crate::vars::{Sources, Vars, substitute};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -1144,6 +1144,45 @@ fn inherits_differently(old: &Style, new: &Style) -> bool {
         && same(&old.vars, &new.vars))
         || makes_blocks(old) != makes_blocks(new)
         || old.boxes.display == Display::None
+}
+
+/// The text of a computed value as scripts see it, except for those that depend on the
+/// layout. `line` is the used height of lines.
+pub fn resolved(s: &Style, p: Property, line: f32) -> String {
+    let mut out = String::new();
+    let none = |s: BorderStyle| matches!(s, BorderStyle::None | BorderStyle::Hidden);
+    let e = &s.border;
+    match p {
+        Property::LineHeight if s.font.line_height != LineHeight::Normal => return format_px(line),
+        Property::LetterSpacing if s.font.letter_spacing.is_zero() => return "normal".into(),
+        Property::BorderTopWidth if none(e.top_style) => return "0px".into(),
+        Property::BorderRightWidth if none(e.right_style) => return "0px".into(),
+        Property::BorderBottomWidth if none(e.bottom_style) => return "0px".into(),
+        Property::BorderLeftWidth if none(e.left_style) => return "0px".into(),
+        Property::WillChange if s.effects.will_change.0.is_empty() => return "auto".into(),
+        Property::WillChange => {
+            s.write(p, &mut out);
+            return out.replace(' ', ", ");
+        }
+        _ => {}
+    }
+    s.write(p, &mut out);
+    let current = |out: &str| {
+        let mut color = String::new();
+        CssColor::Absolute(s.color().into()).write(&mut color);
+        out.replace("currentcolor", &color)
+    };
+    match p {
+        Property::CaretColor | Property::OutlineColor if out == "auto" => current("currentcolor"),
+        _ if out.contains("currentcolor") && !out.contains("url(") => current(&out),
+        _ => out,
+    }
+}
+
+fn format_px(v: f32) -> String {
+    let mut out = String::new();
+    Length::Px(v).write(&mut out);
+    out
 }
 
 /// What has to be done if the style of an element changes.

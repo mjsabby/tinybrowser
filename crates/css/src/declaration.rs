@@ -531,7 +531,7 @@ mod tests {
             ("border: 1px solid", "border: 1px solid currentcolor;"),
             (
                 "background: url(a.png)",
-                "background: rgba(0, 0, 0, 0) url(\"base/a.png\") 0% 0% / auto repeat scroll padding-box border-box;",
+                "background: rgba(0, 0, 0, 0) url(\"base/a.png\") repeat scroll 0% 0% / auto padding-box border-box;",
             ),
             ("padding: inherit", "padding: inherit;"),
             ("margin-inline: 1px 2px", "margin-inline: 1px 2px;"),

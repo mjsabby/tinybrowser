@@ -1261,8 +1261,11 @@ pub fn write(s: &Shorthand, get: &dyn Fn(Property) -> Option<String>) -> Option<
         }
         "font" => {
             // Style, weight, size/height and family; the rest has to be normal.
-            let mut parts: Vec<String> =
-                [(&l[0], "normal"), (&l[1], "400")].iter().filter(|v| v.0 != v.1).map(|v| v.0.clone()).collect();
+            let mut parts: Vec<String> = [(&l[0], "normal"), (&l[3], "normal"), (&l[1], "400")]
+                .iter()
+                .filter(|v| v.0 != v.1)
+                .map(|v| v.0.clone())
+                .collect();
             parts.push(if l[5] == "normal" { l[4].clone() } else { format!("{} / {}", l[4], l[5]) });
             parts.push(l[6].clone());
             parts.join(" ")
@@ -1275,29 +1278,103 @@ pub fn write(s: &Shorthand, get: &dyn Fn(Property) -> Option<String>) -> Option<
             }
         }
         "background" => {
-            let initial = Style::initial();
-            let plain = s.longhands[1..].iter().zip(&l[1..]).all(|(p, v)| {
-                let mut i = String::new();
-                initial.write(*p, &mut i);
-                i == *v
-            });
-            if plain {
+            if s.longhands[1..].iter().zip(&l[1..]).all(|(p, v)| initial_text(*p) == *v) {
                 return Some(l[0].clone());
             }
-            if l[1..].iter().any(|v| v.contains(", ") && !v.contains('(')) {
-                return None;
-            }
-            format!("{} {} {} / {} {} {} {} {}", l[0], l[1], [&*l[2], &*l[3]].join(" "), l[4], l[5], l[8], l[6], l[7])
+            let layers = written_layers(&l[1..])?;
+            let last = layers.len() - 1;
+            let write = |(i, v): (usize, &Vec<&str>)| {
+                let color = if i == last { format!("{} ", l[0]) } else { String::new() };
+                format!("{color}{} {} {} {} {} / {} {} {}", v[0], v[4], v[7], v[1], v[2], v[3], v[5], v[6])
+            };
+            layers.iter().enumerate().map(write).collect::<Vec<_>>().join(", ")
         }
-        "grid-area" | "grid-template" => l.join(" / "),
-        "transition" | "animation" | "mask" | "-webkit-mask" | "grid" => {
-            if l.iter().any(|v| v.contains(',') && !v.contains('(')) {
-                return None;
+        "grid" => {
+            let plain = l[3] == "auto" && l[4] == "auto" && l[5] == "row";
+            match (&*l[0], &*l[1], &*l[2]) {
+                ("none", "none", "none") if plain => "none".into(),
+                (rows, columns, "none") if plain => format!("{rows} / {columns}"),
+                ("none", columns, "none") if l[4] == "auto" && !l[5].starts_with("column") => {
+                    format!(
+                        "{} {} / {columns}",
+                        l[5].replace("row", "auto-flow").replace("dense", "auto-flow dense"),
+                        l[3]
+                    )
+                }
+                (rows, "none", "none") if l[3] == "auto" && l[5].starts_with("column") => {
+                    format!("{rows} / {} {}", l[5].replace("column", "auto-flow"), l[4])
+                }
+                _ => return None,
             }
-            l.join(" ")
+        }
+        "grid-area" => {
+            // An end that is the default for its start is left out.
+            let implied = |start: &str| match start.starts_with(|c: char| c.is_ascii_digit() || c == '-') {
+                false if start != "auto" && !start.starts_with("span") => start.to_string(),
+                _ => "auto".to_string(),
+            };
+            let mut n = 4;
+            if l[3] == implied(&l[1]) {
+                n = 3;
+                if l[2] == implied(&l[0]) {
+                    n = if l[1] == implied(&l[0]) { 1 } else { 2 };
+                }
+            }
+            l[..n].join(" / ")
+        }
+        "grid-template" => l.join(" / "),
+        // Only what differs from the initial value.
+        "transition" | "animation" | "mask" | "-webkit-mask" => {
+            let first = s.longhands.iter().map(|p| initial_text(*p)).collect::<Vec<_>>();
+            // The name of an animation comes last, as it could be any word.
+            let order: Vec<usize> = match s.name {
+                "animation" => (1..l.len()).chain([0]).collect(),
+                _ => (0..l.len()).collect(),
+            };
+            let write = |v: &Vec<&str>| {
+                let duration = |i: usize| s.name != "mask" && i == 1 && v[3] != first[3];
+                let parts = order.iter().filter(|i| v[**i] != first[**i] || duration(**i)).map(|i| v[*i]);
+                let text = parts.collect::<Vec<_>>().join(" ");
+                if text.is_empty() { first[0].clone() } else { text }
+            };
+            written_layers(&l)?.iter().map(write).collect::<Vec<_>>().join(", ")
         }
         _ => l.join(" "),
     })
+}
+
+fn initial_text(p: Property) -> String {
+    let mut out = String::new();
+    Style::initial().write(p, &mut out);
+    out
+}
+
+/// The values of longhands that are lists, put together for each layer.
+fn written_layers(l: &[String]) -> Option<Vec<Vec<&str>>> {
+    let lists: Vec<Vec<&str>> = l.iter().map(|v| split_list(v)).collect();
+    let n = lists[0].len();
+    (0..n).map(|i| lists.iter().map(|v| Some(v[i % v.len()])).collect()).collect()
+}
+
+/// Splits a text at the commas that are not inside of brackets or quotes.
+fn split_list(s: &str) -> Vec<&str> {
+    let (mut depth, mut start, mut quoted) = (0, 0, false);
+    let mut out = Vec::new();
+    for (i, c) in s.bytes().enumerate() {
+        match c {
+            b'"' => quoted = !quoted,
+            _ if quoted => {}
+            b'(' => depth += 1,
+            b')' => depth -= 1,
+            b',' if depth == 0 => {
+                out.push(s[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(s[start..].trim());
+    out
 }
 
 #[cfg(test)]
@@ -1347,7 +1424,7 @@ mod tests {
             (
                 "grid",
                 "auto-flow dense 10px / 1fr",
-                "grid-template-columns:1fr; grid-auto-rows:10px; grid-auto-flow:row dense",
+                "grid-template-columns:1fr; grid-auto-rows:10px; grid-auto-flow:dense",
             ),
             ("grid", "none / 1fr 2fr", "grid-template-columns:1fr 2fr"),
             (
