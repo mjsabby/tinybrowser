@@ -49,7 +49,7 @@ impl Source for PageSource<'_> {
                 p.fitted(&natural, area, &n.style, |w, h| i.image(w, h));
             }
             names::CANVAS => {
-                if let Some(i) = self.0.js.canvases.image(node) {
+                if let Some(i) = js::canvas::image(&self.0.js, node) {
                     let (w, h) = (i.width() as f32, i.height() as f32);
                     let natural = Natural { width: Some(w), height: Some(h), ratio: Some(w / h), baseline: None };
                     p.fitted(&natural, area, &n.style, |_, _| Some(i));
@@ -112,6 +112,16 @@ impl Page {
             out = vec![all];
         }
         out
+    }
+
+    /// Brings the list of what is where in the window up to date, for finding out what is at
+    /// a point.
+    pub fn refresh_scene(&mut self) {
+        self.update_layout();
+        if self.needs_paint {
+            // The parts that have changed are still to be drawn.
+            self.stale = self.make_scene();
+        }
     }
 
     /// Whether something waits for the next picture.
@@ -196,7 +206,7 @@ pub(crate) fn wait(vm: &mut Vm) -> Wait {
         }
     };
     if shows {
-        at(p.styler.animations.next_change(p.now));
+        at(p.styler.animations.next_change(p.now / 1000.0).map(|t| t * 1000.0));
         at(p.input.next_change(p));
         let (t, moved) = p.res.advance(now);
         p.needs_paint |= moved;

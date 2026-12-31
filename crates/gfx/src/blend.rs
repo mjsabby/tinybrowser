@@ -109,6 +109,39 @@ impl BlendMode {
         })
     }
 
+    /// The name that a canvas uses.
+    pub fn name(self) -> &'static str {
+        use BlendMode::*;
+        match self {
+            SourceOver => "source-over",
+            Multiply => "multiply",
+            Screen => "screen",
+            Overlay => "overlay",
+            Darken => "darken",
+            Lighten => "lighten",
+            ColorDodge => "color-dodge",
+            ColorBurn => "color-burn",
+            HardLight => "hard-light",
+            SoftLight => "soft-light",
+            Difference => "difference",
+            Exclusion => "exclusion",
+            Hue => "hue",
+            Saturation => "saturation",
+            Color => "color",
+            Luminosity => "luminosity",
+            Plus => "lighter",
+            SourceIn => "source-in",
+            SourceOut => "source-out",
+            SourceAtop => "source-atop",
+            DestinationOver => "destination-over",
+            DestinationIn => "destination-in",
+            DestinationOut => "destination-out",
+            DestinationAtop => "destination-atop",
+            Xor => "xor",
+            Copy => "copy",
+        }
+    }
+
     /// Whether pixels that the source leaves transparent change nonetheless.
     pub fn affects_everything(self) -> bool {
         use BlendMode::*;

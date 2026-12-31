@@ -106,6 +106,41 @@ impl Layout {
         }
     }
 
+    /// The box whose lines a text is in.
+    pub fn box_of_text(&self, doc: &Document, text: NodeId) -> Option<BoxId> {
+        let has = |b: &BoxId| self.tree.get(*b).inline.as_ref().is_some_and(|i| i.nodes.contains(&text));
+        let block = doc.ancestors(text).find_map(|a| match self.tree.place(a) {
+            Place::Box(b) | Place::Inline(b, _) => Some(b),
+            _ => None,
+        })?;
+        if has(&block) {
+            return Some(block);
+        }
+        let n = self.tree.get(block);
+        let outer = if n.part == crate::Part::Anonymous { n.parent? } else { block };
+        self.tree.get(outer).children.iter().copied().find(has)
+    }
+
+    /// The areas of a part of a text, by its bytes, relative to a box.
+    pub fn text_areas(&self, doc: &Document, text: NodeId, from: usize, to: usize) -> Vec<(BoxId, Area)> {
+        let Some(b) = self.box_of_text(doc, text) else { return Vec::new() };
+        let n = self.tree.get(b);
+        let (Some(inline), Some(placed)) = (&n.inline, &n.placed) else { return Vec::new() };
+        let (Some(a), Some(z)) = (inline.offset_of(text, from), inline.offset_of(text, to)) else { return Vec::new() };
+        if a == z {
+            return crate::caret::caret(inline, &placed.fragment, a, from == 0).map(|a| (b, a)).into_iter().collect();
+        }
+        crate::caret::areas(inline, &placed.fragment, a, z).into_iter().map(|a| (b, a)).collect()
+    }
+
+    /// The text and the position in it, in bytes, that is nearest to a point in a box.
+    pub fn text_at(&self, b: BoxId, x: f32, y: f32) -> Option<(NodeId, usize)> {
+        let n = self.tree.get(b);
+        let (inline, placed) = (n.inline.as_ref()?, n.placed.as_ref()?);
+        let (offset, _) = crate::caret::offset_at(inline, &placed.fragment, x, y)?;
+        inline.node_at(offset)
+    }
+
     /// The area of a block for an inline element around it: the whole width that is there,
     /// and without a position of its own.
     fn strip(&self, b: BoxId) -> Area {

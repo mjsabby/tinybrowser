@@ -145,6 +145,12 @@ impl Vm {
             self.jobs.push_back(Job::React { reaction, rejected, value });
         }
     }
+    /// Nobody has to be told if this promise is rejected.
+    pub fn ignore_rejection(&mut self, p: ObjId) {
+        if let Some(d) = self.promise_data(p) {
+            d.handled = true;
+        }
+    }
     pub fn reject_promise(&mut self, p: ObjId, reason: Value) {
         self.settle(p, PromiseState::Rejected, reason);
     }

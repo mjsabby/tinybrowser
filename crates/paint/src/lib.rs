@@ -17,8 +17,8 @@ mod text;
 
 pub use geometry::{Bar, Geometry, Local};
 pub use gradient::gradient;
-pub use painter::{Cache, Handle, Painter, Source, paint, paint_over, snap};
+pub use painter::{Cache, Handle, Painter, Source, paint, paint_over, snap, to_filters};
 pub use scene::{Builder, Draw, Group, Scene, Spot, Target};
 pub use stack::{Stack, Which};
-pub use svg::{Outline, Svg, draw_image};
-pub use text::Lines;
+pub use svg::{Outline, Svg, draw_image, parse_transform as svg_transform};
+pub use text::{Lines, draw_text, shape_line, text_shapes};

@@ -1,6 +1,6 @@
 //! Lines of text with their decorations and selection.
 
-use crate::painter::Painter;
+use crate::painter::{Cache, Painter};
 use crate::scene::{Builder, Draw, Group, Placed, Shape, Spot};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -10,11 +10,11 @@ use tb_css::selector::Pseudo;
 use tb_css::types::text::{DecorationLine, Thickness};
 use tb_css::types::{BorderStyle, BoxArea, DecorationStyle, SkipInk, UnderlinePosition, Visibility};
 use tb_dom::NodeId;
-use tb_gfx::{Color, FillRule, IRect, Paint, Path, Point, RRect, Rect, Stroke, Transform, pt};
+use tb_gfx::{Canvas, Color, FillRule, IRect, Paint, Path, Point, RRect, Rect, Stroke, Transform, pt};
 use tb_layout::content::{Inline, ROOT};
 use tb_layout::fonts::FontInfo;
 use tb_layout::{BoxId, Fragment, LineItem, Place};
-use tb_text::{GlyphCache, GlyphImage, Run, shape_simple};
+use tb_text::{GlyphCache, GlyphImage, Run, TextStyle, shape_directed};
 
 /// Lines to be painted and what they belong to.
 pub struct Lines<'a> {
@@ -542,7 +542,7 @@ impl<'a> Painter<'a> {
     pub fn label(&mut self, text: &str, at: Point, color: Color, style: &Style, font: &FontInfo) -> f32 {
         let k = self.scale();
         let mut x = at.x;
-        for run in shape_simple(text, &font.text) {
+        for run in shape_directed(text, &font.text, false) {
             self.glyphs(&run, pt(x, at.y), &color.into(), style);
             x += run.width * k;
         }
@@ -619,6 +619,42 @@ pub(crate) fn draw_glyphs(out: &mut Builder, cache: &mut GlyphCache, run: &Run, 
     if !placed.is_empty() {
         out.add_pixels(bounds, Draw::Glyphs(Arc::new(placed), paint.clone()));
     }
+}
+
+/// Shapes a line of text on its own and brings the runs into the order in which they are
+/// seen.
+pub fn shape_line(text: &str, style: &TextStyle, rtl: bool) -> Vec<Run> {
+    let mut runs: Vec<Option<Run>> = shape_directed(text, style, rtl).into_iter().map(Some).collect();
+    if runs.iter().flatten().all(|r| r.level == 0) {
+        return runs.into_iter().flatten().collect();
+    }
+    let levels: Vec<u8> = runs.iter().flatten().map(|r| r.level).collect();
+    tb_unicode::visual_order(&levels).into_iter().filter_map(|i| runs[i].take()).collect()
+}
+
+/// Draws runs of text one after the other, starting at a point on the baseline.
+pub fn draw_text(c: &mut Canvas, cache: &mut Cache, runs: &[Run], at: Point, paint: &Paint) {
+    let mut out = Builder::new(c.clip_bounds());
+    out.set_transform(c.transform());
+    let mut x = at.x;
+    for r in runs {
+        draw_glyphs(&mut out, &mut cache.glyphs, r, pt(x, at.y), 1.0, paint);
+        x += r.width;
+    }
+    c.save();
+    c.set_transform(Transform::IDENTITY);
+    out.scene.draw(c);
+    c.restore();
+}
+
+/// The outlines of runs of text.
+pub fn text_shapes(runs: &[Run], at: Point) -> Path {
+    let (mut path, mut x) = (Path::new(), at.x);
+    for r in runs {
+        path.extend(&run_shapes(r, pt(x, at.y), 1.0), &Transform::IDENTITY);
+        x += r.width;
+    }
+    path
 }
 
 /// The outlines of the glyphs of a run, `k` times as large.

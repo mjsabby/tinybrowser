@@ -580,6 +580,7 @@ pub(crate) fn advance(vm: &mut Vm) {
 
 fn set_state(vm: &mut Vm, s: ReadyState) {
     page(vm).load.state = s;
+    js::fonts::settle(vm);
     events::fire_simple(vm, events::Owner::Node(Document::ROOT), "readystatechange");
     checkpoint(vm);
 }

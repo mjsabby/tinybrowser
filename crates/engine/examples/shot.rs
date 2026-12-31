@@ -1,4 +1,4 @@
-//! Makes a picture of a page: `shot page.html out.png [--size WxH] [--scale S] [--eval code]`.
+//! Makes a picture of a page: `shot page.html out.png [--size WxH] [--scale S] [--eval code] [--wait ms]`.
 
 use std::time::{Duration, Instant};
 use tinybrowser::{Config, Event, Network, Url, View};
@@ -6,7 +6,7 @@ use tinybrowser::{Config, Event, Network, Url, View};
 fn main() {
     let mut files = Vec::new();
     let (mut size, mut scale, mut code) = ((800, 600), 1.0, Vec::new());
-    let mut time = false;
+    let (mut time, mut wait) = (false, 0);
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let mut next = || args.next().unwrap_or_default();
@@ -18,6 +18,7 @@ fn main() {
             }
             "--scale" => scale = next().parse().expect("a number"),
             "--eval" => code.push(next()),
+            "--wait" => wait = next().parse().expect("milliseconds"),
             "--time" => time = true,
             _ => files.push(a),
         }
@@ -52,6 +53,7 @@ fn main() {
         }
         view.settle(Duration::from_secs(5));
     }
+    view.run_for(Duration::from_millis(wait));
     let start = Instant::now();
     let (w, h, pixels) = view.picture();
     if time {

@@ -35,6 +35,77 @@ pub struct Sheet {
 pub struct Rule {
     pub kind: RuleKind,
     pub text: Rc<str>,
+    /// Tells rules apart, also after others have been added or removed.
+    pub id: u64,
+}
+
+impl Rule {
+    fn new(kind: RuleKind, text: Rc<str>) -> Rule {
+        thread_local!(static NEXT: Cell<u64> = const { Cell::new(1) });
+        Rule { kind, text, id: NEXT.replace(NEXT.get() + 1) }
+    }
+
+    /// The rules inside.
+    pub fn rules(&self) -> &[Rule] {
+        use RuleKind::*;
+        match &self.kind {
+            Style { rules: r, .. } | Media(_, r) | Supports(_, r) | Container(_, r) => r,
+            Layer(_, r) | Scope(_, r) | StartingStyle(r) => r,
+            _ => &[],
+        }
+    }
+
+    pub fn rules_mut(&mut self) -> Option<&mut Vec<Rule>> {
+        use RuleKind::*;
+        match &mut self.kind {
+            Style { rules: r, .. } | Media(_, r) | Supports(_, r) | Container(_, r) => Some(r),
+            Layer(_, r) | Scope(_, r) | StartingStyle(r) => Some(r),
+            _ => None,
+        }
+    }
+
+    /// The rule as it is now.
+    pub fn write(&self, out: &mut String) {
+        let RuleKind::Style { selectors, block, rules } = &self.kind else {
+            if self.rules().is_empty() {
+                out.push_str(&self.text);
+                return;
+            }
+            // What is before the rules has not been changed.
+            out.push_str(self.text.split('{').next().unwrap_or("").trim_end());
+            out.push_str(" {");
+            for r in self.rules() {
+                out.push_str("\n  ");
+                r.write(out);
+            }
+            out.push_str("\n}");
+            return;
+        };
+        selector::write_list(selectors, out);
+        out.push_str(" { ");
+        let own = block.write();
+        out.push_str(&own);
+        if !own.is_empty() {
+            out.push(' ');
+        }
+        for r in rules {
+            r.write(out);
+            out.push(' ');
+        }
+        out.push('}');
+    }
+}
+
+fn find_rule(rules: &mut [Rule], id: u64) -> Option<&mut Rule> {
+    for r in rules {
+        if r.id == id {
+            return Some(r);
+        }
+        if let Some(r) = r.rules_mut().and_then(|l| find_rule(l, id)) {
+            return Some(r);
+        }
+    }
+    None
 }
 
 #[derive(Clone, Debug)]
@@ -151,8 +222,18 @@ impl Sheet {
         imports.collect()
     }
 
-    /// Adds a rule from a script.
-    pub fn insert(&self, text: &str, at: usize, join: Join) -> Result<(), String> {
+    /// Does something with a rule, which may be inside of others.
+    pub fn with_rule<T>(&self, id: u64, f: impl FnOnce(&mut Rule) -> T) -> Option<T> {
+        find_rule(&mut self.rules.borrow_mut(), id).map(f)
+    }
+
+    /// Has to be called after a rule was changed.
+    pub fn touch(&self) {
+        self.version.set(self.version.get() + 1);
+    }
+
+    /// Adds a rule from a script, to the sheet or to a rule of it.
+    pub fn insert(&self, text: &str, inside: Option<u64>, at: usize, join: Join) -> Result<(), String> {
         let new = Sheet::parse(text, &self.base, join);
         if let Some(m) = new.messages.first() {
             return Err(m.text.clone());
@@ -162,22 +243,28 @@ impl Sheet {
         if new.len() != 1 {
             return Err("expected exactly one rule".into());
         }
-        if at > rules.len() {
+        let Some(rules) = list_in(&mut rules, inside).filter(|r| at <= r.len()) else {
             return Err("there is no such place in the sheet".into());
-        }
+        };
         rules.splice(at..at, new);
-        self.version.set(self.version.get() + 1);
+        self.touch();
         Ok(())
     }
 
-    pub fn remove(&self, at: usize) -> bool {
+    pub fn remove(&self, inside: Option<u64>, at: usize) -> bool {
         let mut rules = self.rules.borrow_mut();
-        let there = at < rules.len();
-        if there {
-            rules.remove(at);
-            self.version.set(self.version.get() + 1);
-        }
-        there
+        let Some(rules) = list_in(&mut rules, inside).filter(|r| at < r.len()) else { return false };
+        rules.remove(at);
+        self.touch();
+        true
+    }
+}
+
+/// The rules of a sheet or those inside of one of its rules.
+fn list_in(rules: &mut Vec<Rule>, inside: Option<u64>) -> Option<&mut Vec<Rule>> {
+    match inside {
+        Some(id) => find_rule(rules, id)?.rules_mut(),
+        None => Some(rules),
     }
 }
 
@@ -211,7 +298,7 @@ impl Reader<'_> {
                     });
                     if let Some(kind) = kind {
                         self.begun |= !matches!(kind, RuleKind::Import(_) | RuleKind::LayerOrder(_));
-                        rules.push(Rule { kind, text: p.since(start).trim().into() });
+                        rules.push(Rule::new(kind, p.since(start).trim().into()));
                     }
                 }
                 _ => {
@@ -245,7 +332,7 @@ impl Reader<'_> {
                             let mut nested = Vec::new();
                             self.items(&mut body, Some(&selectors), &mut inner, &mut nested, false);
                             let kind = RuleKind::Style { selectors, block: Rc::new(inner), rules: nested };
-                            rules.push(Rule { kind, text: p.since(start).trim().into() });
+                            rules.push(Rule::new(kind, p.since(start).trim().into()));
                         }
                         Err(m) => self.messages.push((start, m)),
                     }
@@ -272,7 +359,7 @@ impl Reader<'_> {
         {
             let text = own.write().into();
             let kind = RuleKind::Style { selectors: selectors.clone(), block: Rc::new(own), rules: Vec::new() };
-            rules.push(Rule { kind, text });
+            rules.push(Rule::new(kind, text));
         }
     }
 
@@ -288,7 +375,7 @@ impl Reader<'_> {
         {
             let text = block.write().into();
             let kind = RuleKind::Style { selectors: selectors.clone(), block: Rc::new(block), rules: Vec::new() };
-            rules.insert(0, Rule { kind, text });
+            rules.insert(0, Rule::new(kind, text));
         }
         rules
     }
@@ -416,14 +503,7 @@ impl Reader<'_> {
     }
 
     fn font_face(&mut self, p: &mut Parser) -> Option<FontFace> {
-        let mut f = FontFace {
-            family: "".into(),
-            sources: Vec::new(),
-            weight: (400.0, 400.0),
-            stretch: (100.0, 100.0),
-            style: FaceStyle::Normal,
-            ranges: Vec::new(),
-        };
+        let mut f = FontFace::default();
         while p.peek() != Token::End {
             if p.accept(&Token::Semicolon) {
                 continue;
@@ -438,6 +518,27 @@ impl Reader<'_> {
             }
         }
         (!f.family.is_empty() && !f.sources.is_empty()).then_some(f)
+    }
+}
+
+impl Default for FontFace {
+    fn default() -> FontFace {
+        FontFace {
+            family: "".into(),
+            sources: Vec::new(),
+            weight: (400.0, 400.0),
+            stretch: (100.0, 100.0),
+            style: FaceStyle::Normal,
+            ranges: Vec::new(),
+        }
+    }
+}
+
+impl FontFace {
+    /// Sets a descriptor by its text. Returns whether it is valid.
+    pub fn set(&mut self, name: &str, text: &str, join: Join) -> bool {
+        let mut p = Parser::new(text);
+        descriptor(self, name, &mut p, join).is_some() && p.at_end()
     }
 }
 
@@ -673,8 +774,8 @@ mod tests {
     fn scripts() {
         let s = sheet("a{}");
         let same = |u: &str| u.to_string();
-        assert!(s.insert("b{top:0}", 1, &same).is_ok() && s.insert("c{", 5, &same).is_err());
+        assert!(s.insert("b{top:0}", None, 1, &same).is_ok() && s.insert("c{", None, 5, &same).is_err());
         assert_eq!(&*s.rules.borrow()[1].text, "b{top:0}");
-        assert!(s.remove(0) && !s.remove(1));
+        assert!(s.remove(None, 0) && !s.remove(None, 1));
     }
 }

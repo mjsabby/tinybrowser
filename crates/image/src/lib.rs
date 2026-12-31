@@ -9,6 +9,7 @@ pub mod deflate;
 mod gif;
 pub mod inflate;
 mod jpeg;
+mod jpeg_encode;
 mod png;
 mod vp8;
 mod vp8_tables;
@@ -16,6 +17,7 @@ mod vp8l;
 mod webp;
 
 pub use brotli::unbrotli;
+pub use jpeg_encode::encode_jpeg;
 pub use png::encode_png;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -336,7 +336,18 @@ impl Iterator for Clusters<'_> {
 
 /// Shapes a short text in one style.
 pub fn shape_simple(text: &str, style: &TextStyle) -> Vec<Run> {
-    let base = tb_unicode::first_strong(text).unwrap_or(0);
-    let levels = if tb_unicode::has_rtl(text) { tb_unicode::levels(text, base) } else { vec![(text.len(), 0)] };
+    shape_directed(text, style, tb_unicode::first_strong(text) == Some(1))
+}
+
+/// Shapes a short text in one style with the direction of its paragraph.
+pub fn shape_directed(text: &str, style: &TextStyle, rtl: bool) -> Vec<Run> {
+    let base = rtl as u8;
+    let levels = if rtl {
+        tb_unicode::levels(text, base)
+    } else if tb_unicode::has_rtl(text) {
+        tb_unicode::levels(text, base)
+    } else {
+        vec![(text.len(), 0)]
+    };
     shape_text(text, &[(text.len(), 0)], std::slice::from_ref(style), &levels)
 }

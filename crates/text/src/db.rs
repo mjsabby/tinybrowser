@@ -46,27 +46,20 @@ impl Generic {
         } else if cfg!(target_vendor = "apple") {
             &["helvetica", "helvetica neue", "arial"]
         } else {
-            &[
-                "noto sans",
-                "dejavu sans",
-                "liberation sans",
-                "roboto",
-                "open sans",
-                "ubuntu",
-                "cantarell",
-                "inter",
-                "freesans",
-            ]
+            // As in other browsers, where it stands for Arial.
+            &["arial", "liberation sans", "arimo", "noto sans", "dejavu sans", "roboto", "open sans", "freesans"]
         };
         const SYSTEM: &[&str] = if cfg!(windows) {
             &["segoe ui variable", "segoe ui", "arial"]
         } else if cfg!(target_vendor = "apple") {
             &[".sf ui", ".sf ui text", "system font", ".applesystemuifont", "helvetica neue", "helvetica"]
-        } else {
+        } else if cfg!(target_os = "android") {
             SANS
+        } else {
+            &["noto sans", "cantarell", "ubuntu", "inter", "dejavu sans", "liberation sans", "roboto", "open sans"]
         };
         const SERIF: &[&str] =
-            &["times new roman", "noto serif", "liberation serif", "dejavu serif", "droid serif", "times", "freeserif"];
+            &["times new roman", "liberation serif", "noto serif", "dejavu serif", "droid serif", "times", "freeserif"];
         const MONO: &[&str] = if cfg!(windows) {
             &["consolas", "courier new", "cascadia mono"]
         } else if cfg!(target_vendor = "apple") {

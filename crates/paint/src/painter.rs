@@ -935,7 +935,8 @@ pub fn sampling(style: &Style) -> Sampling {
     }
 }
 
-pub(crate) fn to_filters(ops: &[FilterOp], style: &Style, px: impl Fn(&Length) -> f32) -> Vec<Filter> {
+/// Turns filters of a style into those for drawing.
+pub fn to_filters(ops: &[FilterOp], style: &Style, px: impl Fn(&Length) -> f32) -> Vec<Filter> {
     ops.iter()
         .map(|op| match op {
             FilterOp::Blur(l) => Filter::Blur(px(l)),

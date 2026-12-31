@@ -13,6 +13,7 @@ pub(crate) mod fetch;
 pub(crate) mod fonts;
 pub(crate) mod hosting;
 pub(crate) mod html;
+pub(crate) mod images;
 pub(crate) mod lists;
 pub(crate) mod node;
 pub(crate) mod observers;
@@ -28,6 +29,8 @@ use events::{Listeners, Owner};
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use tb_css::selector;
 use tb_dom::{Atom, Data, Document, Namespace, NodeId};
 use tb_js::{Args, ErrorType, HostClass, HostRef, JsResult, Marker, NativeFn, ObjId, PropKey, Throw, Value, Vm, attr};
 
@@ -50,6 +53,10 @@ pub(crate) mod class {
 /// An object of a script whose data is kept here.
 pub(crate) trait Thing: Any {
     fn trace(&self, _m: &mut Marker) {}
+    /// Whether it can receive events.
+    fn is_target(&self) -> bool {
+        false
+    }
     /// Nodes that must stay as long as the object does.
     fn nodes(&self, _out: &mut Vec<NodeId>) {}
 }
@@ -76,6 +83,25 @@ pub(crate) struct Js {
     owners: RefCell<HashMap<NodeId, NodeId>>,
 
     pub toggled: Vec<NodeId>,
+    /// Events that are sent when the current script is done.
+    pub later: Vec<Later>,
+    /// Parsed selectors by their text.
+    pub selectors: HashMap<String, Rc<selector::List>>,
+    /// Attributes that properties stand for.
+    pub reflected: Vec<(Atom, html::Reflect)>,
+    /// Which element had the focus when a popover or a dialog was opened.
+    pub popover_focus: Vec<(NodeId, Option<NodeId>)>,
+    /// What dialogs were closed with.
+    pub return_values: HashMap<NodeId, String>,
+    pub decoding: html::Decoding,
+    /// Fragments that stand for documents of their own.
+    pub documents: HashSet<NodeId>,
+    pub fullscreen: Option<NodeId>,
+    pub cookies: Vec<(String, String)>,
+    /// Elements that may have reached the end of scrolling.
+    pub scroll_ends: HashSet<NodeId>,
+    /// Promises that wait for the text on the clipboard.
+    pub pastes: Vec<tb_js::Root>,
     pub loaded_images: Vec<NodeId>,
     pub frames: window::Frames,
     pub canvases: canvas::Canvases,
@@ -84,15 +110,35 @@ pub(crate) struct Js {
     pub selection: range::Selection,
     pub classes: events::Classes,
     pub names: style::NameCache,
-    pub storage: window::Storages,
     pub history: window::History,
     pub fetches: fetch::Fetches,
+    /// The files of controls as scripts know them.
+    pub file_lists: HashMap<NodeId, (Vec<crate::forms::File>, Value)>,
     pub calls: hosting::Calls,
+    pub motions: animation::Motions,
+    pub fonts: fonts::Waiting,
+}
+
+/// An event that does not come at once.
+#[derive(Clone, Copy)]
+pub(crate) enum Later {
+    /// A popover, a dialog or details were opened or closed; tells whether they were open.
+    Toggle(NodeId, bool),
+    Simple(NodeId, &'static str),
+    Bubbling(NodeId, &'static str),
+}
+
+impl Later {
+    fn node(&self) -> NodeId {
+        match *self {
+            Later::Toggle(n, _) | Later::Simple(n, _) | Later::Bubbling(n, _) => n,
+        }
+    }
 }
 
 impl Js {
     pub fn canvas_resized(&mut self, doc: &Document, node: NodeId) {
-        self.canvases.resized(doc, node);
+        canvas::resized(self, doc, node);
     }
 
     fn add_thing(&mut self, wrapper: Value, thing: Box<dyn Thing>) -> u32 {
@@ -112,6 +158,47 @@ impl Js {
     pub fn thing<T: Thing>(&mut self, id: u32) -> Option<&mut T> {
         let t: &mut dyn Any = &mut *self.things.get_mut(id as usize)?.as_mut()?.thing;
         t.downcast_mut()
+    }
+
+    pub fn count_things(&self) -> u32 {
+        self.things.len() as u32
+    }
+
+    pub fn look_at<T: Thing>(&self, id: u32) -> Option<&T> {
+        let t: &dyn Any = &*self.things.get(id as usize)?.as_ref()?.thing;
+        t.downcast_ref()
+    }
+
+    /// The number of the first thing of a kind that fits.
+    pub fn find_thing<T: Thing>(&self, fits: impl Fn(&T) -> bool) -> Option<u32> {
+        let is_it = |s: &Option<Slot>| {
+            let Some(s) = s else { return false };
+            let t: &dyn Any = &*s.thing;
+            t.downcast_ref().is_some_and(&fits)
+        };
+        self.things.iter().position(is_it).map(|i| i as u32)
+    }
+
+    /// Everything of a kind.
+    pub fn all_things<T: Thing>(&mut self) -> impl Iterator<Item = &mut T> {
+        self.with_selection::<T>().1
+    }
+
+    /// The selection and all things of a kind.
+    pub fn with_selection<T: Thing>(&mut self) -> (&mut range::Selection, impl Iterator<Item = &mut T>) {
+        let all = self.things.iter_mut().flatten().filter_map(|s| {
+            let t: &mut dyn Any = &mut *s.thing;
+            t.downcast_mut()
+        });
+        (&mut self.selection, all)
+    }
+
+    pub fn is_target(&self, id: u32) -> bool {
+        self.things.get(id as usize).is_some_and(|s| s.as_ref().is_some_and(|s| s.thing.is_target()))
+    }
+
+    pub fn wrapper_of_thing(&self, id: u32) -> Option<Value> {
+        self.things.get(id as usize)?.as_ref().map(|s| s.wrapper)
     }
 }
 
@@ -152,9 +239,19 @@ impl Page {
         self.timers.trace(m);
         js.listeners.trace(Owner::Window, m);
         js.frames.trace(m);
-        js.observers.trace(m);
+        for id in js.observers.active() {
+            if let Some(w) = js.wrapper_of_thing(id) {
+                m.mark(w);
+            }
+        }
         js.custom.trace(m);
         js.history.trace(m);
+        js.fetches.trace(m);
+        for l in js.file_lists.values() {
+            m.mark(l.1);
+        }
+        js.motions.trace(js, m);
+        self.trace_queries(m);
         self.input.trace(m);
         self.trace_tree(Document::ROOT, m);
         for n in self.pinned() {
@@ -167,6 +264,12 @@ impl Page {
         let mut out = self.js.listeners.pinned.clone();
         out.extend(&self.js.loaded_images);
         out.extend(&self.js.toggled);
+        out.extend(self.js.later.iter().map(Later::node));
+        out.extend(self.js.popover_focus.iter().flat_map(|f| [Some(f.0), f.1]).flatten());
+        out.extend(self.js.fullscreen);
+        out.extend(&self.js.scroll_ends);
+        self.js.custom.nodes(&mut out);
+        self.js.decoding.nodes(&mut out);
         out.extend(self.js.selection.nodes());
         out.extend(
             self.res
@@ -179,7 +282,6 @@ impl Page {
                 })
                 .flatten(),
         );
-        self.js.observers.nodes(&mut out);
         out.retain(|n| !matches!(self.doc.node(*n).data, Data::Free));
         out
     }
@@ -199,6 +301,7 @@ impl Page {
                     m.mark(*w);
                 }
                 self.js.listeners.trace(Owner::Node(n), m);
+                self.js.canvases.trace(n, m);
                 if let Some(c) = self.doc.element(n).and_then(|e| e.content) {
                     self.js.seen.borrow_mut().insert(c);
                     stack.push(c);
@@ -224,6 +327,11 @@ impl Page {
                     }
                 }
                 class::STORAGE => {}
+                class::STYLE if r.tag == style::RULE => {
+                    if let Some(Some(s)) = self.js.things.get(r.id as usize) {
+                        s.thing.trace(m);
+                    }
+                }
                 _ => self.trace_tree(self.tree_of(NodeId::from_index(r.id as usize)), m),
             }
         }
@@ -276,6 +384,12 @@ impl Page {
         }
         self.js.listeners.remove_all(Owner::Node(n));
         self.js.canvases.remove(n);
+        observers::forget(&mut self.js, n);
+        self.js.file_lists.remove(&n);
+        self.js.custom.remove(n);
+        self.js.return_values.remove(&n);
+        self.js.documents.remove(&n);
+        self.js.scroll_ends.remove(&n);
         self.forms.remove(n);
         self.load.started.remove(&n);
         if let Some(u) = self.res.shown.remove(&n)
@@ -348,7 +462,10 @@ fn node_proto(vm: &mut Vm, node: NodeId) -> ObjId {
 }
 
 pub(crate) fn proto(vm: &mut Vm, name: &str) -> ObjId {
-    page(vm).js.protos[name]
+    match page(vm).js.protos.get(name) {
+        Some(p) => *p,
+        None => panic!("there is no interface {name}"),
+    }
 }
 
 /// Makes an object that stands for a part of a node.
@@ -556,6 +673,7 @@ pub(crate) fn checkpoint(vm: &mut Vm) {
         for e in vm.take_uncaught() {
             report(vm, Throw(e));
         }
+        style::take_adopted(vm);
         page(vm).absorb();
         let mut more = load::run_found(vm);
         more |= html::upgrade(vm);
@@ -566,6 +684,10 @@ pub(crate) fn checkpoint(vm: &mut Vm) {
         }
     }
     vm.collect_if_needed();
+}
+
+pub(crate) fn fire_later(vm: &mut Vm, event: Later) {
+    page(vm).js.later.push(event);
 }
 
 /// Tells images whether they have been loaded.

@@ -474,6 +474,7 @@ fn pseudo(
                 "target" => Part::State(state::TARGET),
                 "modal" => Part::State(state::MODAL),
                 "popover-open" => Part::State(state::POPOVER_OPEN),
+                "fullscreen" => Part::State(state::FULLSCREEN),
                 "root" => Part::Root,
                 "empty" => Part::Empty,
                 "first-child" => first(false, false),
@@ -492,8 +493,9 @@ fn pseudo(
                 "read-write" => Part::ReadWrite,
                 "open" => Part::Open,
                 "defined" => return Ok(CLASS),
-                "visited" | "fullscreen" | "autofill" | "-webkit-autofill" | "picture-in-picture" | "paused"
-                | "playing" | "muted" => Part::Never,
+                "visited" | "autofill" | "-webkit-autofill" | "picture-in-picture" | "paused" | "playing" | "muted" => {
+                    Part::Never
+                }
                 _ if name.starts_with('-') => {
                     *foreign = true;
                     return Ok(0);
@@ -631,6 +633,7 @@ const STATES: &[(u32, &str)] = &[
     (state::TARGET, "target"),
     (state::MODAL, "modal"),
     (state::POPOVER_OPEN, "popover-open"),
+    (state::FULLSCREEN, "fullscreen"),
 ];
 
 fn write_states(bits: u32, out: &mut String) {

@@ -608,6 +608,47 @@ impl Forms {
         out
     }
 
+    /// Gives a copy of an element the state of the original.
+    pub fn copy(&mut self, doc: &mut Document, from: NodeId, to: NodeId) {
+        if let Some(c) = self.controls.get(&from)
+            && (c.value.is_some() || !c.files.is_empty())
+        {
+            let copy = Control { value: c.value.clone(), files: c.files.clone(), ..Control::default() };
+            self.controls.insert(to, copy);
+        }
+        if self.changed.contains(&from) {
+            self.changed.insert(to);
+        }
+        if self.changed.contains(&from) || Kind::of(doc, from).is_some_and(Kind::is_check) {
+            let on = doc.has_state(from, state::CHECKED);
+            doc.set_state(to, state::CHECKED, on);
+        }
+    }
+
+    /// Brings a control outside of the document up to date, of whose changes nobody tells.
+    pub fn sync(&mut self, doc: &mut Document, node: NodeId) {
+        if doc.node(node).connected {
+            return;
+        }
+        match Kind::of(doc, node) {
+            Some(Kind::Select) => self.options_changed(doc, node),
+            Some(k) if k.is_check() && !self.changed.contains(&node) => {
+                let on = doc.has_attribute(node, names::CHECKED);
+                doc.set_state(node, state::CHECKED, on);
+            }
+            _ => {}
+        }
+    }
+
+    /// Chooses one option of a list or none.
+    pub fn select_only(&mut self, doc: &mut Document, select: NodeId, index: Option<usize>) {
+        for (i, o) in options(doc, select).into_iter().enumerate() {
+            self.changed.insert(o);
+            doc.set_state(o, state::CHECKED, Some(i) == index);
+        }
+        self.refresh(doc, select);
+    }
+
     // ---- validity --------------------------------------------------------------------------
 
     /// Whether a control can be invalid at all.

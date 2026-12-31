@@ -18,6 +18,7 @@ use tb_css::length::Unit;
 use tb_css::properties::Style;
 use tb_css::sheet::Sheet;
 use tb_css::styler::{Damage, Env, Styler};
+use tb_css::types::FieldSizing;
 use tb_css::types::paint::Image as CssImage;
 use tb_dom::{Change, Document, Namespace, NodeId, names, state};
 use tb_gfx::{IRect, Rect};
@@ -34,6 +35,8 @@ pub struct Shared {
     /// Is set when there is news for a view that waits.
     pub signal: Arc<(Mutex<bool>, Condvar)>,
     pub clock: Clock,
+    /// `localStorage` and `sessionStorage`.
+    pub storages: std::cell::RefCell<crate::js::window::Storages>,
 }
 
 /// The time, which can be under control of the application.
@@ -61,6 +64,8 @@ pub(crate) struct Sheets {
     pub all: Vec<(NodeId, Option<Rc<Sheet>>)>,
     /// Sheets that scripts have made.
     pub adopted: Vec<Rc<Sheet>>,
+    /// Custom properties that scripts have registered.
+    pub registered: Vec<Rc<Sheet>>,
     pub changed: bool,
     /// An import has arrived.
     pub rebuild: bool,
@@ -364,7 +369,9 @@ impl Page {
             for c in &changes {
                 self.react(c);
             }
+            self.follow_changes(&changes);
             self.record(&changes);
+            self.js.custom.note(&self.doc, &changes);
             self.forms.settle(&mut self.doc);
             // Those outside of the tree are only for observers.
             let doc = &self.doc;
@@ -754,6 +761,19 @@ impl Page {
         self.needs_layout = true;
     }
 
+    /// The value of a control is another one.
+    pub fn control_changed(&mut self, node: NodeId) {
+        if self.doc.is_element(node, names::SELECT) {
+            // The width can depend on what is shown.
+            self.layout.resized(node);
+            self.needs_layout = true;
+        } else if self.styler.style(node).is_some_and(|s| s.boxes.field_sizing == FieldSizing::Content) {
+            self.layout.resized(node);
+            self.needs_layout = true;
+        }
+        self.needs_paint = true;
+    }
+
     // ---- styles and layout ----------------------------------------------------------------
 
     /// Brings all styles up to date.
@@ -769,7 +789,7 @@ impl Page {
     fn style(&mut self) {
         if std::mem::take(&mut self.sheets.changed) {
             let mut all = self.sheets_in_order();
-            all.extend(self.sheets.adopted.iter().cloned());
+            all.extend(self.sheets.adopted.iter().chain(&self.sheets.registered).cloned());
             self.styler.set_sheets(all);
             self.needs_paint = true;
             if std::mem::take(&mut self.sheets.rebuild) {
@@ -781,11 +801,11 @@ impl Page {
         let env = PageEnv { fonts: &self.fonts, base: &self.base };
         let changes = std::mem::take(&mut self.pending);
         if !changes.is_empty() {
-            self.styler.note(&self.doc, &env, &changes, self.now);
+            self.styler.note(&self.doc, &env, &changes, self.now / 1000.0);
         }
         let mut damage = Vec::new();
         if self.styler.is_dirty() || !self.styler.animations.is_empty() {
-            damage = self.styler.update(&self.doc, &env, self.now);
+            damage = self.styler.update(&self.doc, &env, self.now / 1000.0);
         }
         damage.append(&mut self.damaged);
         if changes.is_empty() && damage.is_empty() {

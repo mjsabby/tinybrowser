@@ -483,7 +483,7 @@ impl Styler {
                         }
                     }
                     // Backdrops are not known to the document.
-                    if bits & (state::MODAL | state::POPOVER_OPEN) != 0 {
+                    if bits & (state::MODAL | state::POPOVER_OPEN | state::FULLSCREEN) != 0 {
                         self.mark(doc, *node, dirty::ITSELF);
                     }
                 }
@@ -854,6 +854,11 @@ impl Styler {
             }
         }
         (values, custom)
+    }
+
+    /// An animation of an element was changed by a script.
+    pub fn note_animation(&mut self, doc: &Document, node: NodeId) {
+        self.mark(doc, node, dirty::ANIMATE);
     }
 
     /// Computes the values of keyframes given by a script.

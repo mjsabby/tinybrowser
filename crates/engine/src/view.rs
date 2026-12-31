@@ -61,7 +61,7 @@ impl View {
             }
         });
         let clock = Clock::new(config.manual_time);
-        let shared = Rc::new(Shared { config, wake, signal, clock });
+        let shared = Rc::new(Shared { config, wake, signal, clock, storages: Default::default() });
         let bound = hosting::Bound::default();
         let url = Url::parse("about:blank").expect("is a valid address");
         let vm = make_vm(&shared, url, &bound);
@@ -180,6 +180,8 @@ impl View {
         if let Ok(mut s) = self.shared.signal.0.lock() {
             *s = false;
         }
+        let p = self.page();
+        p.now = p.time();
         for _ in 0..4 {
             load::receive(&mut self.vm);
             hosting::take_answers(&mut self.vm);
@@ -242,6 +244,24 @@ impl View {
                 Wait::Until(d) if done && d > Duration::from_millis(50) => return true,
                 Wait::Until(d) => self.wait(d.min(left)),
                 Wait::Idle => self.wait(left),
+            }
+        }
+    }
+
+    /// Runs the page for a while, with what moves on it.
+    pub fn run_for(&mut self, time: Duration) {
+        let start = std::time::Instant::now();
+        loop {
+            let left = time.saturating_sub(start.elapsed());
+            if left.is_zero() {
+                return;
+            }
+            match self.run() {
+                Wait::Idle => self.wait(left),
+                Wait::Until(d) => self.wait(d.min(left)),
+                Wait::Frame => {
+                    self.frame();
+                }
             }
         }
     }

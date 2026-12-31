@@ -172,6 +172,7 @@ event_classes! {
     TOGGLE "ToggleEvent" (EVENT) { "oldState" Empty "newState" Empty "source" Null }
     MEDIA_QUERY "MediaQueryListEvent" (EVENT) { "media" Empty "matches" False }
     CLIPBOARD "ClipboardEvent" (EVENT) { "clipboardData" Null }
+    FONTS "FontFaceSetLoadEvent" (EVENT) { "fontfaces" Null }
     CLOSE "CloseEvent" (EVENT) { "wasClean" False "code" Zero "reason" Empty }
 }
 
@@ -381,7 +382,7 @@ pub(crate) fn owner_of(vm: &mut Vm, v: Value) -> Option<Owner> {
         return Some(Owner::Node(n));
     }
     let id = thing_id(vm, v)?;
-    page(vm).js.thing::<Target>(id).is_some().then_some(Owner::Thing(id))
+    page(vm).js.is_target(id).then_some(Owner::Thing(id))
 }
 
 /// Compiles the function in an attribute such as `onclick` unless that has been done.
@@ -556,7 +557,11 @@ pub(crate) fn set_field(vm: &mut Vm, event: Value, name: &str, v: Value) {
 
 /// An object of a script that is nothing but a target for events.
 pub(crate) struct Target;
-impl Thing for Target {}
+impl Thing for Target {
+    fn is_target(&self) -> bool {
+        true
+    }
+}
 
 fn new_target(vm: &mut Vm, args: Args) -> R {
     if !args.is_construct() {

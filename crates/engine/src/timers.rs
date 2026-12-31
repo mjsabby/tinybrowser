@@ -99,6 +99,7 @@ pub(crate) fn run(vm: &mut Vm) {
     loop {
         let p = page(vm);
         let now = p.time();
+        p.now = p.now.max(now);
         let due = p.timers.queue.iter().find(|(k, _)| k.1 <= limit).map(|(k, _)| *k);
         let Some(key) = due.filter(|k| k.0 as f64 / 1000.0 <= now) else { return };
         if now - start > SLICE && count > 0 {

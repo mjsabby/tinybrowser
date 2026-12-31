@@ -436,6 +436,8 @@ pub struct Metrics {
     pub underline_thickness: f32,
     pub strikeout_position: f32,
     pub strikeout_thickness: f32,
+    /// How the square of a letter is divided by the baseline.
+    pub em: (f32, f32),
 }
 
 /// A font with everything decided: position on the axes of a variable font, and
@@ -540,6 +542,7 @@ impl Face {
             underline_thickness: value(post, 10, b"unds"),
             strikeout_position: -value(os2, 28, b"stro"),
             strikeout_thickness: value(os2, 26, b"strs"),
+            em: if typo[0] - typo[1] > 0.0 { (typo[0], -typo[1]) } else { (ascent, -descent) },
         }
     }
 

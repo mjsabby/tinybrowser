@@ -141,7 +141,8 @@ pub struct Frame {
     pub custom: Vec<(Atom, Rc<str>)>,
 }
 
-fn tracks(frames: &[Frame]) -> Vec<Track> {
+/// The values by property. `easing` is for the ends where they are not given.
+fn tracks(frames: &[Frame], easing: &Easing) -> Vec<Track> {
     let mut out: Vec<Track> = Vec::new();
     for f in frames {
         let values = f.values.iter().map(|v| (What::Property(v.property()), Kept::Value(v.clone())));
@@ -154,7 +155,7 @@ fn tracks(frames: &[Frame]) -> Vec<Track> {
             out[i].keys.push((f.offset, f.easing.clone(), Some(value)));
         }
     }
-    let easing_at = |o: f32| frames.iter().find(|f| f.offset == o).map_or(Easing::EASE, |f| f.easing.clone());
+    let easing_at = |o: f32| frames.iter().find(|f| f.offset == o).map_or(easing.clone(), |f| f.easing.clone());
     for t in &mut out {
         if t.keys[0].0 > 0.0 {
             t.keys.insert(0, (0.0, easing_at(0.0), None));
@@ -196,19 +197,48 @@ pub struct Animation {
 
 impl Animation {
     pub fn time(&self, now: f64) -> f64 {
-        self.paused.unwrap_or_else(|| {
-            let t = (now - self.start) * self.rate;
-            if self.rate < 0.0 { t + self.timing.end() } else { t }
-        })
+        self.paused.unwrap_or((now - self.start) * self.rate)
+    }
+    /// How far it is, unless it has no effect.
+    fn progress(&self, now: f64) -> Option<(f64, f32)> {
+        let (time, end) = (self.time(now), self.timing.end());
+        // Backwards it starts with the end.
+        let at_end = self.rate < 0.0 && time >= end && self.phase(now) == Phase::Active;
+        self.timing.progress(if at_end { end - 1e-9 } else { time })
+    }
+    /// Its phase as it goes, which is the other way round for one that runs backwards.
+    fn phase(&self, now: f64) -> Phase {
+        let time = self.time(now);
+        let phase = self.timing.phase(time);
+        if self.rate >= 0.0 {
+            return phase;
+        }
+        match phase {
+            _ if time <= 0.0 => Phase::After,
+            Phase::Before => Phase::Active,
+            _ if time <= self.timing.end() => Phase::Active,
+            _ => Phase::Before,
+        }
     }
     pub fn is_running(&self, now: f64) -> bool {
-        self.paused.is_none() && self.timing.phase(self.time(now)) != Phase::After
+        self.paused.is_none() && self.phase(now) != Phase::After
+    }
+    pub fn is_finished(&self, now: f64) -> bool {
+        self.paused.is_none() && self.phase(now) == Phase::After
+    }
+    /// Whether it has an effect or will have one.
+    pub fn is_relevant(&self, now: f64) -> bool {
+        !self.is_finished(now) || self.progress(now).is_some()
+    }
+    /// Custom properties and others that it changes.
+    pub fn properties(&self) -> Vec<&'static str> {
+        self.tracks.iter().map(|t| t.what.name()).collect()
     }
     pub fn set_time(&mut self, time: f64, now: f64) {
         if self.paused.is_some() {
             self.paused = Some(time);
         } else {
-            self.start = now - time / self.rate;
+            self.start = if self.rate == 0.0 { now } else { now - time / self.rate };
         }
     }
     pub fn pause(&mut self, now: f64) {
@@ -216,7 +246,12 @@ impl Animation {
     }
     pub fn resume(&mut self, now: f64) {
         if let Some(t) = self.paused.take() {
-            let t = if t >= self.timing.end() { 0.0 } else { t };
+            let end = self.timing.end();
+            let t = match self.rate < 0.0 {
+                true if t <= 0.0 => end,
+                false if t >= end => 0.0,
+                _ => t,
+            };
             self.start = now - t / self.rate;
         }
     }
@@ -301,7 +336,7 @@ impl Animations {
 
     /// Starts an animation of a script and returns its number.
     pub fn play(&mut self, target: Target, timing: Timing, frames: &[Frame], now: f64) -> u32 {
-        self.add(target, Source::Script, timing, tracks(frames), now).id
+        self.add(target, Source::Script, timing, tracks(frames, &Easing::Linear), now).id
     }
 
     /// Ends all animations of an element that is gone.
@@ -350,7 +385,7 @@ impl Animations {
     ) -> Vec<(Atom, Option<Rc<str>>)> {
         let mut out: Vec<(Atom, Option<Rc<str>>)> = Vec::new();
         for a in self.of(target) {
-            let Some((_, t)) = a.timing.progress(a.time(now)) else { continue };
+            let Some((_, t)) = a.progress(now) else { continue };
             for track in &a.tracks {
                 let What::Custom(name) = track.what else { continue };
                 let own = base.vars.get(name).cloned();
@@ -378,7 +413,7 @@ impl Animations {
         // Transitions come last so that they win.
         let (first, last): (Vec<_>, Vec<_>) = running.iter().partition(|a| !matches!(a.source, Source::Transition(_)));
         for a in first.into_iter().chain(last) {
-            let Some((_, t)) = a.timing.progress(a.time(now)) else { continue };
+            let Some((_, t)) = a.progress(now) else { continue };
             let is_transition = matches!(a.source, Source::Transition(_));
             for track in &a.tracks {
                 let What::Property(p) = track.what else { continue };
@@ -410,8 +445,22 @@ impl Animations {
     ) {
         if let Some(old) = old
             && !Rc::ptr_eq(old, new)
+            && old.boxes.display != Display::None
         {
             self.transitions(target, old, new, set, now);
+        }
+        let is_display = |a: &Animation| a.source == Source::Transition(Property::Display);
+        if new.boxes.display == Display::None && !self.of(target).iter().any(is_display) {
+            // Without a box nothing goes on except for what scripts have started.
+            let l = self.running.remove(&target).unwrap_or_default();
+            let (keep, gone): (Vec<_>, Vec<_>) = l.into_iter().partition(|a| a.source == Source::Script);
+            for a in &gone {
+                self.cancelled(target, a, now);
+            }
+            if !keep.is_empty() {
+                self.running.insert(target, keep);
+            }
+            return;
         }
         self.css_animations(target, new, set, resolve, now);
         if self.running.get(&target).is_some_and(|l| l.is_empty()) {
@@ -493,7 +542,7 @@ impl Animations {
             let Some(entry) = find(what.name()) else { continue };
             let (mut duration, mut delay, easing, discrete) = at(entry);
             if let Some(r) = &previous {
-                let progress = r.timing.progress(r.time(now)).map_or(0.0, |p| p.1);
+                let progress = r.progress(now).map_or(0.0, |p| p.1);
                 let (a, b, t) = r.tracks[0].at(progress);
                 if let (Some(a), Some(b)) = (a, b) {
                     from = mix_kept(a, b, t, old, set, what);
@@ -598,7 +647,7 @@ impl Animations {
                     };
                     Frame { offset: *offset, easing, values, custom }
                 });
-                animation.tracks = tracks(&frames.collect::<Vec<_>>());
+                animation.tracks = tracks(&frames.collect::<Vec<_>>(), easing);
                 animation.computed_for = Some(new.clone());
             }
             wanted.push(animation);
@@ -621,8 +670,8 @@ impl Animations {
             let mut changes = false;
             l.retain_mut(|a| {
                 let time = a.time(now);
-                let phase = a.timing.phase(time);
-                let iteration = a.timing.progress(time).map_or(0.0, |p| p.0);
+                let phase = a.phase(now);
+                let iteration = a.progress(now).map_or(0.0, |p| p.0);
                 let before = a.seen.replace((phase, iteration));
                 let old = before.map_or(Phase::Before, |b| b.0);
                 changes |= phase == Phase::Active && a.paused.is_none() || before.is_none() || old != phase;
@@ -652,8 +701,9 @@ impl Animations {
                 if phase == Phase::After && old != Phase::After {
                     send(end, a.timing.active_duration());
                 }
-                let is_transition = matches!(a.source, Source::Transition(_) | Source::CustomTransition(_));
-                !(is_transition && phase == Phase::After)
+                // What stays as it is at the end can still be used; others cannot start again.
+                let ends = !matches!(a.source, Source::Css(_)) && a.timing.progress(time).is_none();
+                !(ends && phase == Phase::After)
             });
             if changes {
                 out.push(target.node);
@@ -666,10 +716,12 @@ impl Animations {
     /// When something happens next: now if anything is moving, later if it waits.
     pub fn next_change(&self, now: f64) -> Option<f64> {
         let times = self.running.values().flatten().filter(|a| a.paused.is_none()).filter_map(|a| {
-            match a.timing.phase(a.time(now)) {
+            match a.phase(now) {
                 Phase::Active => Some(now),
-                Phase::Before => Some(now + (a.timing.delay - a.time(now)) / a.rate.abs().max(1e-9)),
-                Phase::After => None,
+                Phase::Before if a.rate < 0.0 => Some(now + (a.time(now) - a.timing.end()) / -a.rate),
+                Phase::Before => Some(now + (a.timing.delay - a.time(now)) / a.rate.max(1e-9)),
+                // Its end is still to be told.
+                Phase::After => a.seen.is_none_or(|s| s.0 != Phase::After).then_some(now),
             }
         });
         times.min_by(f64::total_cmp)

@@ -71,9 +71,10 @@ pub mod state {
     pub const POPOVER_OPEN: u32 = 1 << 12;
     /// Can hold a value, so that `:valid` and `:invalid` apply.
     pub const VALIDATES: u32 = 1 << 13;
+    pub const FULLSCREEN: u32 = 1 << 14;
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Attribute {
     pub name: Atom,
     pub value: Rc<str>,

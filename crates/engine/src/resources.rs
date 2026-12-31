@@ -14,7 +14,7 @@ use tb_dom::{Document, NodeId};
 use tb_gfx::{Image, Size};
 use tb_image::Picture;
 use tb_layout::{Fonts, Natural};
-use tb_net::{Message, Reply, Request, Response, Url};
+use tb_net::{Content, Message, Reply, Request, Response, Url};
 use tb_text::{Slope, WebFont};
 
 /// What something is loaded for.
@@ -75,6 +75,9 @@ pub(crate) struct ImageEntry {
 }
 
 impl ImageEntry {
+    pub fn is_broken(&self) -> bool {
+        matches!(self.look, Look::Failed)
+    }
     pub fn natural(&self) -> Option<Natural> {
         match &self.look {
             Look::Picture { frames, .. } => {
@@ -260,6 +263,14 @@ pub(crate) struct Resources {
     /// Addresses that were needed while there was no way to load them.
     pub wanted: RefCell<HashSet<Rc<str>>>,
     pub faces: Vec<Face>,
+    pub blobs: Blobs,
+}
+
+/// Data that scripts have given an address, with its type.
+#[derive(Default)]
+pub(crate) struct Blobs {
+    pub all: HashMap<String, (String, Rc<[u8]>)>,
+    pub next: u32,
 }
 
 /// Larger images are decoded in the background.
@@ -283,6 +294,7 @@ impl Resources {
             density: HashMap::new(),
             wanted: RefCell::default(),
             faces: Vec::new(),
+            blobs: Blobs::default(),
         }
     }
 
@@ -294,7 +306,20 @@ impl Resources {
         let job = Job { purpose, head: None, data: Vec::new(), cancelled: cancelled.clone() };
         self.jobs.insert(id, job);
         let reply = Reply::new(id, self.outbox.clone(), self.shared.wake.clone(), cancelled);
-        self.shared.config.loader.load(request, reply);
+        match request.url.scheme() {
+            "data" => match tb_net::read_data(&request.url) {
+                Some(c) => reply.content(&request.url, c),
+                None => reply.fail("The address contains no valid data"),
+            },
+            "blob" => match self.blobs.all.get(&request.url.without_fragment().to_string()) {
+                Some((kind, bytes)) => {
+                    let c = Content { kind: kind.clone(), bytes: bytes.to_vec(), headers: Vec::new() };
+                    reply.content(&request.url, c);
+                }
+                None => reply.fail("There is no such object"),
+            },
+            _ => self.shared.config.loader.load(request, reply),
+        }
         id
     }
 
@@ -416,6 +441,12 @@ impl Resources {
                 self.faces.push(Face { face: f.clone(), state: FaceState::Unloaded, source: 0 });
             }
         }
+    }
+
+    /// Adds a face of a script and returns its number. The data may be there already.
+    pub fn add_face(&mut self, face: Rc<FontFace>) -> usize {
+        self.faces.push(Face { face, state: FaceState::Unloaded, source: 0 });
+        self.faces.len() - 1
     }
 
     /// Loads the faces of families that are in use. `uses` tells whether a character of a
