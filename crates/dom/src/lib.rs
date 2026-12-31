@@ -187,6 +187,29 @@ pub struct Document {
     pub version: u64,
     /// Log changes to nodes outside the tree as well, for observers.
     pub log_all: bool,
+    /// `details` elements that have been opened or closed, wherever they are, and whether they were
+    /// open before.
+    pub toggled: Vec<(NodeId, bool)>,
+    control_names: NameFilter,
+}
+
+/// Remembers roughly which names there have been.
+#[derive(Debug)]
+struct NameFilter([u64; 64]);
+
+impl NameFilter {
+    fn place(name: &str) -> (usize, u64) {
+        let h = name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+        ((h >> 58) as usize, 1 << (h >> 52 & 63))
+    }
+    fn add(&mut self, name: &str) {
+        let (i, bit) = Self::place(name);
+        self.0[i] |= bit;
+    }
+    fn has(&self, name: &str) -> bool {
+        let (i, bit) = Self::place(name);
+        self.0[i] & bit != 0
+    }
 }
 
 /// Why a node cannot be put somewhere.
@@ -196,6 +219,12 @@ pub enum TreeError {
     Hierarchy,
     /// The reference is not a child of the parent.
     NotFound,
+}
+
+/// Elements that belong to a form.
+fn is_control(name: Atom) -> bool {
+    use names::*;
+    matches!(name, INPUT | SELECT | TEXTAREA | BUTTON | OUTPUT | FIELDSET | OBJECT)
 }
 
 impl Default for Document {
@@ -215,6 +244,8 @@ impl Document {
             changes: Vec::new(),
             version: 0,
             log_all: false,
+            toggled: Vec::new(),
+            control_names: NameFilter([0; 64]),
         };
         d.create(Data::Document);
         d.nodes[0].connected = true;
@@ -466,6 +497,11 @@ impl Document {
         }
     }
 
+    /// Returns false if no control of a form has ever had this as its name or `id`.
+    pub fn may_name_control(&self, name: &str) -> bool {
+        self.control_names.has(name)
+    }
+
     // ---- changing nodes --------------------------------------------------------
 
     pub fn set_attribute(&mut self, id: NodeId, name: Atom, value: impl Into<Rc<str>>) {
@@ -488,6 +524,15 @@ impl Document {
             }
             (None, None) => return,
         };
+        if name == names::OPEN && e.name == names::DETAILS && old.is_some() != value.is_some() {
+            self.toggled.push((id, old.is_some()));
+        }
+        if matches!(name, names::ID | names::NAME)
+            && is_control(e.name)
+            && let Some(v) = &value
+        {
+            self.control_names.add(v);
+        }
         if name == names::CLASS {
             e.classes = value.as_deref().map(split_classes).unwrap_or_default();
         }

@@ -86,7 +86,7 @@ pub(crate) struct Js {
     /// Which element a tree is the content of.
     owners: RefCell<HashMap<NodeId, NodeId>>,
 
-    pub toggled: Vec<NodeId>,
+    pub toggled: Vec<(NodeId, bool)>,
     /// Events that are sent when the current script is done.
     pub later: Vec<Later>,
     /// Parsed selectors by their text.
@@ -113,6 +113,7 @@ pub(crate) struct Js {
     pub canvases: canvas::Canvases,
     pub observers: observers::Observers,
     pub custom: html::CustomElements,
+    pub recent: lists::Recent,
     pub selection: range::Selection,
     pub classes: events::Classes,
     pub names: style::NameCache,
@@ -269,7 +270,7 @@ impl Page {
     fn pinned(&self) -> Vec<NodeId> {
         let mut out = self.js.listeners.pinned.clone();
         out.extend(&self.js.loaded_images);
-        out.extend(&self.js.toggled);
+        out.extend(self.js.toggled.iter().map(|t| t.0));
         out.extend(self.js.later.iter().map(Later::node));
         out.extend(self.js.popover_focus.iter().flat_map(|f| [Some(f.0), f.1]).flatten());
         out.extend(self.js.fullscreen);
@@ -373,6 +374,8 @@ impl Page {
                 dead.push(n);
             }
         }
+        // Lists for this version could contain nodes whose numbers are given to others now.
+        self.doc.version += u64::from(!dead.is_empty());
         for top in dead {
             if matches!(self.doc.node(top).data, Data::Free) {
                 continue;

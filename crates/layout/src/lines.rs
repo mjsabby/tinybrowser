@@ -677,9 +677,11 @@ impl Pass<'_> {
             g.down = g.down.max(down + s.down);
         };
         let root = Shift { index: ROOT, down: Px::ZERO, group: 0 };
-        let find = |shifts: &[Shift], b: u32| shifts.iter().find(|s| s.index == b).copied().unwrap_or(root);
+        // Boxes have numbers in the order in which they are opened.
+        let find = |shifts: &[Shift], b: u32| shifts.binary_search_by_key(&b, |s| s.index).map_or(root, |i| shifts[i]);
         let mut boxes: Vec<u32> = continued.clone();
         boxes.extend(pieces.iter().filter(|p| matches!(p.what, What::Open)).map(|p| p.parent));
+        debug_assert!(boxes.is_sorted());
         for b in &boxes {
             let own = &inline.boxes[*b as usize];
             let parent = find(&shifts, own.parent);
@@ -755,20 +757,34 @@ impl Pass<'_> {
 
         // Moves by a relative position of the boxes around.
         let mut moves: Vec<(u32, Pos)> = Vec::new();
+        let moved = |moves: &[(u32, Pos)], b: u32| {
+            moves.binary_search_by_key(&b, |m| m.0).map_or(Pos::default(), |i| moves[i].1)
+        };
         for b in &boxes {
             let own = &inline.boxes[*b as usize];
-            let outer = moves.iter().find(|m| m.0 == own.parent).map_or(Pos::default(), |m| m.1);
+            let outer = moved(&moves, own.parent);
             let by = crate::block::relative_offset(&own.style, set.width, set.height, rtl);
             moves.push((*b, outer + by));
         }
-        let moved = |b: u32| moves.iter().find(|m| m.0 == b).map_or(Pos::default(), |m| m.1);
+        let moved = |b: u32| moved(&moves, b);
 
         let area = Area { x0: left, y0: at.y, x1: x, y1: bottom };
         let mut line =
             Line { area, baseline, start: cut.start, end: cut.end, forced: cut.forced || is_last, items: Vec::new() };
         // Parts of inline boxes, from the outside in.
-        for b in &boxes {
-            self.place_box(set, &mut line, *b, &pieces, &order, base_of(find(&shifts, *b)), moved(*b));
+        let mut ranges = vec![(usize::MAX, 0); boxes.len()];
+        for (at, i) in order.iter().enumerate() {
+            let mut b = pieces[*i].parent;
+            while b != ROOT {
+                if let Ok(k) = boxes.binary_search(&b) {
+                    ranges[k] = (at.min(ranges[k].0), at + 1);
+                }
+                b = inline.boxes[b as usize].parent;
+            }
+        }
+        for (b, (from, to)) in boxes.iter().zip(ranges) {
+            let part = order.get(from..to).unwrap_or_default();
+            self.place_box(set, &mut line, *b, &pieces, part, base_of(find(&shifts, *b)), moved(*b));
         }
         line.items.sort_by_key(|i| match i {
             LineItem::Box { index, .. } => *index,
@@ -777,7 +793,11 @@ impl Pass<'_> {
         let mut items: Vec<LineItem> = Vec::with_capacity(pieces.len() + line.items.len());
         let mut own = std::mem::take(&mut line.items).into_iter().peekable();
         let mut child = child_shifts.iter();
-        let is_hidden = |i: usize| hidden.contains(&i);
+        let mut is_hidden = vec![false; if hidden.is_empty() { 0 } else { pieces.len() }];
+        for i in hidden {
+            is_hidden[i] = true;
+        }
+        let is_hidden = |i: usize| is_hidden.get(i) == Some(&true);
         for (i, p) in pieces.into_iter().enumerate() {
             // Boxes come before what is in them.
             let inside = |b: u32| {
@@ -882,7 +902,8 @@ impl Pass<'_> {
         Shift { index, down: outer.down + by, group: outer.group }
     }
 
-    /// Adds the parts of an inline box in a line.
+    /// Adds the parts of an inline box to a line. `order` has the pieces from the first to the last
+    /// that belong to it, from left to right.
     #[allow(clippy::too_many_arguments)]
     fn place_box(&self, set: &Setting, line: &mut Line, b: u32, pieces: &[Piece], order: &[usize], y: Px, by: Pos) {
         let inline = set.inline;

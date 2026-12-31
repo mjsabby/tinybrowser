@@ -426,7 +426,21 @@ impl Parser {
     }
 
     fn add(&mut self, doc: &mut Document, name: Atom, namespace: Namespace) -> NodeId {
+        self.add_with(doc, name, namespace, Vec::new())
+    }
+
+    /// Adds an element that has its attributes from the start, so that nobody sees it without.
+    fn add_with(
+        &mut self,
+        doc: &mut Document,
+        name: Atom,
+        namespace: Namespace,
+        attributes: Vec<(Atom, Rc<str>)>,
+    ) -> NodeId {
         let e = doc.create_element(name, namespace);
+        for (name, value) in attributes {
+            doc.set_attribute(e, name, value);
+        }
         let parent = self.current();
         let parent = doc.element(parent).and_then(|e| e.content).unwrap_or(parent);
         let _ = doc.append(parent, e);
@@ -684,10 +698,7 @@ impl Parser {
                 _ => {}
             }
         }
-        let e = self.add(doc, name, ns);
-        for (name, value) in tag.attributes {
-            doc.set_attribute(e, name, value);
-        }
+        let e = self.add_with(doc, name, ns, tag.attributes);
         self.foreign = self.current_namespace(doc) != Namespace::Html;
         if ns != Namespace::Html {
             if tag.self_closing {

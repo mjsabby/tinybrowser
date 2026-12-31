@@ -39,3 +39,12 @@ pub use tb_gfx::{Color, IRect};
 pub use tb_net::{Content, Curl, Loader, Network, Reply, Request, Response, Url, mime};
 pub use value::Value;
 pub use view::{Answer, View, Wait};
+
+/// Makes sure that the examples in the documents work.
+#[cfg(doctest)]
+mod documents {
+    #[doc = include_str!("../../../README.md")]
+    struct Readme;
+    #[doc = include_str!("../../../docs/EMBEDDING.md")]
+    struct Embedding;
+}

@@ -3,6 +3,8 @@
 use super::{R, Thing, class, interface, key_text, new_thing_of, page, proto, this_thing, wrap, wrap_opt};
 use crate::forms;
 use crate::page::Page;
+use std::collections::VecDeque;
+use std::rc::Rc;
 use tb_dom::{Atom, Data, Document, NodeId, names};
 use tb_js::{Args, HostClass, HostRef, JsResult, PropKey, Value, Vm};
 
@@ -38,8 +40,13 @@ pub(crate) struct List {
     /// Elements must have all of them.
     classes: Vec<Atom>,
     version: u64,
-    nodes: Vec<NodeId>,
+    nodes: Rc<[NodeId]>,
 }
+
+/// Lists that have been needed recently. Scripts often ask for the same one again and again, as in
+/// `for (let i = 0; i < e.children.length; i++) e.children[i]`, and get another object each time.
+#[derive(Default)]
+pub(crate) struct Recent(VecDeque<List>);
 
 impl Thing for List {
     fn nodes(&self, out: &mut Vec<NodeId>) {
@@ -131,7 +138,7 @@ pub(crate) fn live_with(vm: &mut Vm, top: NodeId, members: Members, classes: Vec
         _ => "HTMLCollection",
     };
     let proto = proto(vm, name);
-    new_thing_of(vm, class::LIST, proto, List { top, members, classes, version: u64::MAX, nodes: Vec::new() })
+    new_thing_of(vm, class::LIST, proto, List { top, members, classes, version: u64::MAX, nodes: Rc::default() })
 }
 
 /// Makes a list that does not change.
@@ -145,18 +152,46 @@ pub(crate) fn fixed(vm: &mut Vm, nodes: &[NodeId]) -> Value {
 }
 
 /// The members of a list as they are now.
-fn members(vm: &mut Vm, id: u32) -> &[NodeId] {
+fn members(vm: &mut Vm, id: u32) -> Rc<[NodeId]> {
     let p = page(vm);
     let version = p.doc.version;
-    let Some(l) = p.js.thing::<List>(id) else { return &[] };
-    if l.version != version {
-        let (top, members, classes) = (l.top, l.members, std::mem::take(&mut l.classes));
-        let nodes = find(p, top, members, &classes);
-        if let Some(l) = p.js.thing::<List>(id) {
-            (l.nodes, l.classes, l.version) = (nodes, classes, version);
-        }
+    let Some(l) = p.js.thing::<List>(id) else { return Rc::default() };
+    if l.version == version && l.members != Members::Selected {
+        return l.nodes.clone();
     }
-    page(vm).js.thing::<List>(id).map_or(&[], |l| &l.nodes)
+    let (top, members, classes) = (l.top, l.members, l.classes.clone());
+    let nodes = now(p, top, members, &classes);
+    if let Some(l) = p.js.thing::<List>(id) {
+        (l.nodes, l.version) = (nodes.clone(), version);
+    }
+    nodes
+}
+
+/// Finds the members of a list, unless that has just been done.
+pub(crate) fn now(p: &mut Page, top: NodeId, members: Members, classes: &[Atom]) -> Rc<[NodeId]> {
+    let version = p.doc.version;
+    // The version does not say what is selected.
+    if members == Members::Selected {
+        return find(p, top, members, classes).into();
+    }
+    let recent = &mut p.js.recent.0;
+    if recent.front().is_some_and(|l| l.version != version) {
+        recent.clear();
+    }
+    if let Some(l) = recent.iter().find(|l| l.top == top && l.members == members && *l.classes == *classes) {
+        return l.nodes.clone();
+    }
+    let nodes: Rc<[NodeId]> = find(p, top, members, classes).into();
+    let recent = &mut p.js.recent.0;
+    recent.truncate(7);
+    recent.push_front(List { top, members, classes: classes.to_vec(), version, nodes: nodes.clone() });
+    nodes
+}
+
+/// The controls of a form or the options of a select element.
+fn parts(p: &mut Page, top: NodeId) -> Rc<[NodeId]> {
+    let members = if p.doc.is_element(top, names::FORM) { Members::Controls } else { Members::Options };
+    now(p, top, members, &[])
 }
 
 /// The elements of a collection with a name.
@@ -164,13 +199,13 @@ fn named(vm: &mut Vm, id: u32, name: &str) -> Vec<NodeId> {
     if name.is_empty() {
         return Vec::new();
     }
-    let nodes = members(vm, id).to_vec();
+    let nodes = members(vm, id);
     let d = &page(vm).doc;
     let fits = |n: &NodeId| {
         matches!(&d.node(*n).data, Data::Element(e)
             if e.id().is_some_and(|i| **i == *name) || e.attribute(names::NAME).is_some_and(|i| **i == *name))
     };
-    nodes.into_iter().filter(fits).collect()
+    nodes.iter().copied().filter(fits).collect()
 }
 
 fn get(vm: &mut Vm, r: HostRef, key: PropKey) -> JsResult<Option<Value>> {
@@ -206,20 +241,22 @@ pub(crate) const OWNER: HostClass =
 
 fn owned(vm: &mut Vm, r: HostRef, key: PropKey) -> JsResult<Option<Value>> {
     let top = NodeId::from_index(r.id as usize);
-    let d = &page(vm).doc;
-    let is_form = d.is_element(top, names::FORM);
     match key {
         PropKey::Index(i) => {
-            let n = if is_form { listed(d, top) } else { forms::options(d, top) }.get(i as usize).copied();
+            let n = parts(page(vm), top).get(i as usize).copied();
             Ok(n.map(|n| wrap(vm, n)))
         }
-        _ if !is_form => Ok(None),
+        _ if !page(vm).doc.is_element(top, names::FORM) => Ok(None),
         key => {
             let Some(text) = key_text(vm, key).filter(|t| !t.is_empty()) else { return Ok(None) };
+            if !page(vm).doc.may_name_control(&text) {
+                return Ok(None);
+            }
+            let all = parts(page(vm), top);
             let d = &page(vm).doc;
             let fits =
                 |n: &NodeId| [names::ID, names::NAME].iter().any(|a| d.attribute(*n, *a).is_some_and(|v| **v == *text));
-            let found: Vec<_> = listed(d, top).into_iter().filter(fits).collect();
+            let found: Vec<_> = all.iter().copied().filter(fits).collect();
             Ok(match found[..] {
                 [] => None,
                 [n] => Some(wrap(vm, n)),
@@ -231,13 +268,11 @@ fn owned(vm: &mut Vm, r: HostRef, key: PropKey) -> JsResult<Option<Value>> {
 
 fn owned_keys(vm: &mut Vm, r: HostRef) -> Vec<PropKey> {
     let top = NodeId::from_index(r.id as usize);
-    let d = &page(vm).doc;
-    let nodes = if d.is_element(top, names::FORM) { listed(d, top) } else { forms::options(d, top) };
-    (0..nodes.len() as u32).map(PropKey::Index).collect()
+    (0..parts(page(vm), top).len() as u32).map(PropKey::Index).collect()
 }
 
 /// The controls that scripts find in a form, which are all but pictures.
-pub(crate) fn listed(d: &Document, form: NodeId) -> Vec<NodeId> {
+fn listed(d: &Document, form: NodeId) -> Vec<NodeId> {
     let is_picture = |n: &NodeId| {
         d.is_element(*n, names::INPUT) && d.attribute(*n, names::TYPE).is_some_and(|t| t.eq_ignore_ascii_case("image"))
     };
@@ -266,7 +301,7 @@ fn set(vm: &mut Vm, r: HostRef, key: PropKey, v: Value) -> JsResult<bool> {
         return Ok(false);
     }
     let want = vm.to_num(v)?.clamp(0.0, 100_000.0) as usize;
-    let nodes = members(vm, r.id).to_vec();
+    let nodes = members(vm, r.id);
     let p = page(vm);
     for n in nodes.iter().skip(want) {
         p.doc.remove(*n);

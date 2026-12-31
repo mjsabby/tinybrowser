@@ -1131,21 +1131,12 @@ pub fn write_line_names(names: &[Rc<str>], out: &mut String) {
 pub enum GridTemplate {
     None,
     Tracks(Rc<[TrackItem]>),
-    /// Uses those of the grid around it; with additional names for the lines.
-    Subgrid(Rc<[Vec<Rc<str>>]>),
 }
 
 impl Css for GridTemplate {
     fn parse(p: &mut Parser) -> Option<Self> {
         if p.word("none") {
             return Some(GridTemplate::None);
-        }
-        if p.word("subgrid") {
-            let mut names = Vec::new();
-            while let Some(n) = line_names(p) {
-                names.push(n);
-            }
-            return Some(GridTemplate::Subgrid(names.into()));
         }
         TrackItem::parse_all(p, false).map(|l| GridTemplate::Tracks(l.into()))
     }
@@ -1159,13 +1150,6 @@ impl Css for GridTemplate {
         match self {
             GridTemplate::None => out.push_str("none"),
             GridTemplate::Tracks(l) => TrackItem::write_all(l, out),
-            GridTemplate::Subgrid(names) => {
-                out.push_str("subgrid");
-                for n in names.iter() {
-                    out.push(' ');
-                    write_line_names(n, out);
-                }
-            }
         }
     }
     fn mix(&self, o: &Self, t: f32, c: Color) -> Option<Self> {

@@ -9,7 +9,7 @@ use crate::forms::{self, Kind, flaw};
 use crate::page::Page;
 use crate::resources::Look;
 use events::{Init, Owner};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use tb_css::types::{Display, Visibility, WhiteSpaceCollapse};
 use tb_dom::{Atom, Change, Data, Document, Namespace, NodeId, names, state};
 use tb_js::{Args, JsResult, Marker, NativeFn, ObjId, PropKey, Root, Value, Vm};
@@ -608,9 +608,9 @@ pub(crate) fn is_auto_popover(doc: &Document, n: NodeId) -> bool {
     doc.attribute(n, names::POPOVER).is_some_and(|v| matches!(&**v, "" | "auto" | "hint"))
 }
 
-fn toggle_event(vm: &mut Vm, n: NodeId, kind: &'static str, open: bool) -> bool {
-    let (old, new) = if open { ("closed", "open") } else { ("open", "closed") };
-    let (old, new) = (name_value(vm, old), name_value(vm, new));
+fn toggle_event(vm: &mut Vm, n: NodeId, kind: &'static str, was_open: bool, open: bool) -> bool {
+    let word = |open: bool| if open { "open" } else { "closed" };
+    let (old, new) = (name_value(vm, word(was_open)), name_value(vm, word(open)));
     let mut init = Init::new(&events::TOGGLE, kind).with("oldState", old).with("newState", new);
     if kind == "beforetoggle" && open {
         init = init.cancelable();
@@ -648,7 +648,7 @@ pub(crate) fn show_popover(vm: &mut Vm, n: NodeId, open: bool, source: Option<No
         // Those that were opened from inside go with it.
         hide_popovers_above(vm, Some(n));
     }
-    let is_told = toggle_event(vm, n, "beforetoggle", open);
+    let is_told = toggle_event(vm, n, "beforetoggle", !open, open);
     let p = page(vm);
     if !is_told && open || p.doc.has_state(n, state::POPOVER_OPEN) == open {
         return false;
@@ -784,7 +784,7 @@ fn open_dialog(vm: &mut Vm, n: NodeId, modal: bool) -> JsResult<()> {
     if modal && !p.doc.node(n).connected {
         return Err(dom_error(vm, "InvalidStateError", "The element is not in a Document."));
     }
-    if !toggle_event(vm, n, "beforetoggle", true) {
+    if !toggle_event(vm, n, "beforetoggle", false, true) {
         return Ok(());
     }
     let p = page(vm);
@@ -889,7 +889,7 @@ pub(crate) fn close_dialog(vm: &mut Vm, n: NodeId, value: Option<String>) {
     if !p.doc.has_attribute(n, names::OPEN) {
         return;
     }
-    toggle_event(vm, n, "beforetoggle", false);
+    toggle_event(vm, n, "beforetoggle", true, false);
     let p = page(vm);
     p.doc.remove_attribute(n, names::OPEN);
     p.doc.set_state(n, state::MODAL, false);
@@ -935,7 +935,7 @@ pub(crate) fn toggles(vm: &mut Vm) -> bool {
         page(vm).js.later.remove(0);
         match l {
             super::Later::Toggle(n, open) => {
-                toggle_event(vm, n, "toggle", open);
+                toggle_event(vm, n, "toggle", !open, open);
             }
             super::Later::Simple(n, kind) => {
                 events::fire_simple(vm, Owner::Node(n), kind);
@@ -945,9 +945,9 @@ pub(crate) fn toggles(vm: &mut Vm) -> bool {
             }
         }
     }
-    while let Some(n) = page(vm).js.toggled.first().copied() {
+    while !page(vm).js.toggled.is_empty() {
         any = true;
-        page(vm).js.toggled.retain(|t| *t != n);
+        let (n, was_open) = page(vm).js.toggled.remove(0);
         let d = &mut page(vm).doc;
         if !d.is_element(n, names::DETAILS) {
             continue;
@@ -966,7 +966,7 @@ pub(crate) fn toggles(vm: &mut Vm) -> bool {
                 d.remove_attribute(o, names::OPEN);
             }
         }
-        toggle_event(vm, n, "toggle", open);
+        toggle_event(vm, n, "toggle", was_open, open);
     }
     any
 }
@@ -1752,8 +1752,9 @@ fn set_selected(vm: &mut Vm, args: Args) -> R {
 
 fn option_index(vm: &mut Vm, args: Args) -> R {
     let n = this_node(vm, args)?;
-    let d = &page(vm).doc;
-    let at = forms::select_of(d, n).and_then(|s| forms::options(d, s).iter().position(|o| *o == n));
+    let p = page(vm);
+    let at = forms::select_of(&p.doc, n)
+        .and_then(|s| lists::now(p, s, lists::Members::Options, &[]).iter().position(|o| *o == n));
     Ok(Value::int(at.unwrap_or(0) as i32))
 }
 
@@ -1794,13 +1795,13 @@ fn new_option(vm: &mut Vm, args: Args) -> R {
 
 fn select_length(vm: &mut Vm, args: Args) -> R {
     let n = this_node(vm, args)?;
-    Ok(Value::num(forms::options(&page(vm).doc, n).len() as f64))
+    Ok(Value::num(lists::now(page(vm), n, lists::Members::Options, &[]).len() as f64))
 }
 
 fn select_item(vm: &mut Vm, args: Args) -> R {
     let n = this_node(vm, args)?;
     let i = num_arg(vm, args, 0)?.max(0.0) as usize;
-    let found = forms::options(&page(vm).doc, n).get(i).copied();
+    let found = lists::now(page(vm), n, lists::Members::Options, &[]).get(i).copied();
     Ok(wrap_opt(vm, found))
 }
 
@@ -1855,7 +1856,7 @@ fn form_reset(vm: &mut Vm, args: Args) -> R {
 
 fn form_length(vm: &mut Vm, args: Args) -> R {
     let n = this_node(vm, args)?;
-    Ok(Value::num(lists::listed(&page(vm).doc, n).len() as f64))
+    Ok(Value::num(lists::now(page(vm), n, lists::Members::Controls, &[]).len() as f64))
 }
 
 fn form_elements(vm: &mut Vm, args: Args) -> R {
@@ -1945,7 +1946,7 @@ pub(crate) struct CustomElements {
     done: HashSet<NodeId>,
     /// The element whose constructor is running, or `None` for one that it makes itself.
     building: Vec<Option<NodeId>>,
-    waiting: Vec<(NodeId, Reaction)>,
+    waiting: VecDeque<(NodeId, Reaction)>,
     promises: HashMap<Atom, Vec<Root>>,
 }
 
@@ -1976,9 +1977,9 @@ impl CustomElements {
                 Change::Inserted { node, .. } => {
                     for n in doc.subtree(*node) {
                         if self.done.contains(&n) {
-                            self.waiting.push((n, Reaction::Connected));
+                            self.waiting.push_back((n, Reaction::Connected));
                         } else if doc.element(n).is_some_and(|e| self.definitions.contains_key(&e.name)) {
-                            self.waiting.push((n, Reaction::Upgrade));
+                            self.waiting.push_back((n, Reaction::Upgrade));
                         }
                     }
                 }
@@ -1990,7 +1991,7 @@ impl CustomElements {
                     let Some(d) = doc.element(*node).and_then(|e| self.definitions.get(&e.name)) else { continue };
                     if d.observed.contains(name) {
                         let new = doc.attribute(*node, *name).cloned();
-                        self.waiting.push((*node, Reaction::Changed { name: *name, old: old.clone(), new }));
+                        self.waiting.push_back((*node, Reaction::Changed { name: *name, old: old.clone(), new }));
                     }
                 }
                 _ => {}
@@ -2004,12 +2005,8 @@ impl CustomElements {
 pub(crate) fn upgrade(vm: &mut Vm) -> bool {
     let mut any = false;
     for _ in 0..100_000 {
-        let c = &mut page(vm).js.custom;
-        if c.waiting.is_empty() {
-            break;
-        }
+        let Some((n, reaction)) = page(vm).js.custom.waiting.pop_front() else { break };
         any = true;
-        let (n, reaction) = c.waiting.remove(0);
         react(vm, n, reaction);
     }
     any

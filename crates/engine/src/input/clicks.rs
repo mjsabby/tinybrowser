@@ -60,7 +60,7 @@ pub(crate) fn click_with(vm: &mut Vm, n: NodeId, event: Value) -> bool {
         }
         Some(Kind::Radio) => {
             let group = p.forms.group(&p.doc, n);
-            let old = group.into_iter().find(|r| p.doc.has_state(*r, state::CHECKED));
+            let old = group.iter().copied().find(|r| p.doc.has_state(*r, state::CHECKED));
             p.forms.set_checked(&mut p.doc, n, true);
             Before::Radio { old, was_on: old == Some(n) }
         }

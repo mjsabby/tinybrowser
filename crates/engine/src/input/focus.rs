@@ -277,7 +277,7 @@ pub(super) fn tab(vm: &mut Vm, forward: bool) -> bool {
 /// Goes to another radio button of the same group and chooses it.
 pub(super) fn next_radio(vm: &mut Vm, n: NodeId, forward: bool) {
     let p = page(vm);
-    let group: Vec<NodeId> = p.forms.group(&p.doc, n).into_iter().filter(|r| can_have(p, *r)).collect();
+    let group: Vec<NodeId> = p.forms.group(&p.doc, n).iter().copied().filter(|r| can_have(p, *r)).collect();
     let Some(i) = group.iter().position(|r| *r == n).filter(|_| group.len() > 1) else { return };
     let to = group[(i + if forward { 1 } else { group.len() - 1 }) % group.len()];
     move_to(vm, Some(to), How::Keyboard);

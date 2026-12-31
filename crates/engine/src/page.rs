@@ -100,6 +100,7 @@ pub(crate) struct Page {
     pub pending: Vec<Change>,
     /// Elements that need other boxes for reasons of their own.
     pub damaged: Vec<(NodeId, Damage)>,
+    batch: Batch,
     pub needs_layout: bool,
     pub needs_paint: bool,
     pub cache: tb_paint::Cache,
@@ -281,6 +282,41 @@ fn natural_svg(doc: &Document, styler: &Styler, fonts: &Fonts, node: NodeId) -> 
 /// How often styles and layout may depend on each other in a row.
 const MAX_ROUNDS: usize = 8;
 
+/// What has been done for the changes that are looked at together.
+#[derive(Default)]
+struct Batch {
+    number: u32,
+    /// The last batch in which a node has been taken in, by the index of the node.
+    marks: Vec<u32>,
+    /// Elements whose children are others now.
+    contents: Vec<NodeId>,
+}
+
+impl Batch {
+    fn start(&mut self) {
+        self.number = self.number.checked_add(1).unwrap_or_else(|| {
+            self.marks.clear();
+            1
+        });
+    }
+    /// Returns false if it had been marked.
+    fn mark(&mut self, node: NodeId) -> bool {
+        let i = node.index();
+        if i >= self.marks.len() {
+            self.marks.resize((i + 1).next_power_of_two(), 0);
+        }
+        std::mem::replace(&mut self.marks[i], self.number) != self.number
+    }
+    fn unmark(&mut self, node: NodeId) {
+        if let Some(m) = self.marks.get_mut(node.index()) {
+            *m = 0;
+        }
+    }
+    fn is_marked(&self, node: NodeId) -> bool {
+        self.marks.get(node.index()) == Some(&self.number)
+    }
+}
+
 impl Page {
     pub fn new(shared: Rc<Shared>, url: Url) -> Page {
         let c = &shared.config;
@@ -304,6 +340,7 @@ impl Page {
             sheets: Sheets::default(),
             pending: Vec::new(),
             damaged: Vec::new(),
+            batch: Batch::default(),
             needs_layout: true,
             needs_paint: true,
             cache: Default::default(),
@@ -363,13 +400,22 @@ impl Page {
     /// Looks at what has changed and does what belongs to it, such as loading images.
     pub fn absorb(&mut self) {
         loop {
+            for (n, was_open) in std::mem::take(&mut self.doc.toggled) {
+                if !self.js.toggled.iter().any(|t| t.0 == n) {
+                    self.js.toggled.push((n, was_open));
+                }
+            }
             let changes = self.doc.take_changes();
             if changes.is_empty() {
                 return;
             }
             self.needs_paint = true;
+            self.batch.start();
             for c in &changes {
                 self.react(c);
+            }
+            for n in std::mem::take(&mut self.batch.contents) {
+                self.contents_changed(n);
             }
             self.follow_changes(&changes);
             self.record(&changes);
@@ -389,33 +435,65 @@ impl Page {
 
     fn react(&mut self, c: &Change) {
         match *c {
-            Change::Inserted { node, .. } => {
+            Change::Inserted { parent, node } => {
                 if !self.doc.node(node).connected {
                     return;
                 }
-                for n in self.doc.subtree(node) {
-                    self.inserted(n);
-                }
-            }
-            Change::Removed { parent, node, .. } => {
-                if self.doc.node(parent).connected {
-                    let all = self.doc.subtree(node);
-                    for n in &all {
-                        self.removed(*n);
+                // The parser reports all nodes, from the outermost to the innermost.
+                if self.batch.mark(node) {
+                    self.inserted(node);
+                    let mut next = self.doc.next_in(node, node);
+                    while let Some(n) = next {
+                        if self.batch.mark(n) {
+                            self.inserted(n);
+                        }
+                        next = self.doc.next_in(node, n);
                     }
                 }
-                self.contents_changed(parent);
+                self.note_contents(parent);
+            }
+            Change::Removed { parent, node, .. } => {
+                if self.doc.node(parent).connected || !self.doc.node(node).connected {
+                    for n in self.doc.subtree(node) {
+                        self.batch.unmark(n);
+                        self.removed(n);
+                    }
+                }
+                self.note_contents(parent);
             }
             Change::Text { node, .. } => {
                 if let Some(p) = self.doc.parent(node) {
-                    self.contents_changed(p);
+                    self.note_contents(p);
                 }
             }
             Change::Attribute { node, name, .. } => self.attribute_changed(node, name),
             Change::State { .. } => {}
         }
-        if let Change::Inserted { parent, .. } = *c {
-            self.contents_changed(parent);
+    }
+
+    /// The children of an element are others now. What follows from that is done once, after
+    /// all changes.
+    fn note_contents(&mut self, node: NodeId) {
+        let Some(e) = self.doc.element(node) else { return };
+        let owner = match e.name {
+            // Has been read as a whole.
+            names::STYLE | names::TITLE if self.batch.is_marked(node) => return,
+            names::STYLE | names::TITLE | names::TEXTAREA => node,
+            names::OPTION | names::OPTGROUP | names::SELECT => {
+                let mut around = [node].into_iter().chain(self.doc.ancestors(node));
+                let Some(s) = around.find(|n| self.doc.is_element(*n, names::SELECT)) else { return };
+                s
+            }
+            names::SCRIPT => {
+                if self.doc.node(node).connected {
+                    self.load.found.push(node);
+                }
+                return;
+            }
+            _ => return,
+        };
+        if self.batch.contents.last() != Some(&owner) && !self.batch.contents.contains(&owner) {
+            self.batch.contents.push(owner);
         }
     }
 
@@ -456,7 +534,6 @@ impl Page {
         self.input_removed(node);
     }
 
-    /// The children of an element are others now.
     fn contents_changed(&mut self, node: NodeId) {
         let Some(e) = self.doc.element(node) else { return };
         match e.name {
@@ -469,15 +546,11 @@ impl Page {
                     self.out.push_back(Event::Title(text));
                 }
             }
-            names::SCRIPT if self.doc.node(node).connected => self.load.found.push(node),
             names::TEXTAREA => self.forms.default_changed(&mut self.doc, node),
-            names::OPTION | names::OPTGROUP | names::SELECT => {
-                let select = self.doc.ancestors(node).chain([node]).find(|n| self.doc.is_element(*n, names::SELECT));
-                if let Some(s) = select {
-                    self.forms.options_changed(&mut self.doc, s);
-                    self.layout.resized(s);
-                    self.needs_layout = true;
-                }
+            names::SELECT => {
+                self.forms.options_changed(&mut self.doc, node);
+                self.layout.resized(node);
+                self.needs_layout = true;
             }
             _ => {}
         }
@@ -522,7 +595,6 @@ impl Page {
                 }
             }
             (names::PROGRESS, _) => self.forms.progress_changed(&mut self.doc, node),
-            (names::DETAILS, names::OPEN) => self.js.toggled.push(node),
             _ if e.namespace == Namespace::Svg => {
                 if matches!(name, names::WIDTH | names::HEIGHT) || name.as_str() == "viewBox" {
                     self.layout.resized(node);

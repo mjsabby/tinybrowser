@@ -115,13 +115,9 @@ impl Vm {
             if let Some(p) = self.heap.get_own(o, names::STACK.into()) {
                 if let Some(s) = p.value.as_string() {
                     let mut out = self.heap.str_to_rust(s);
-                    let mut cause = self.heap.get_own(o, names::CAUSE.into()).map(|p| p.value);
-                    let mut depth = 0;
-                    while let Some(c) = cause.filter(|_| depth < 4) {
-                        let text = crate::builtins::inspect::inspect(self, c);
+                    if let Some(cause) = self.heap.get_own(o, names::CAUSE.into()).map(|p| p.value) {
+                        let text = crate::builtins::inspect::inspect(self, cause);
                         let _ = write!(out, "\n  [cause]: {}", text.replace('\n', "\n  "));
-                        cause = None;
-                        depth += 1;
                     }
                     return out;
                 }

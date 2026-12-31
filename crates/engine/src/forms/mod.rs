@@ -169,6 +169,24 @@ pub(crate) struct Forms {
     changed: HashSet<NodeId>,
     /// Forms whose validity has to be found out again.
     stale: HashSet<NodeId>,
+    /// Select elements whose options have been changed.
+    touched: HashSet<NodeId>,
+    groups: RefCell<Groups>,
+}
+
+/// Radio buttons that belong together, for one state of the document.
+#[derive(Default)]
+struct Groups {
+    version: u64,
+    root: Option<NodeId>,
+    /// By the form and the name.
+    all: HashMap<(Option<NodeId>, Rc<str>), Group>,
+}
+
+#[derive(Clone, Default)]
+struct Group {
+    nodes: Rc<[NodeId]>,
+    is_required: bool,
 }
 
 pub(crate) mod flaw {
@@ -291,6 +309,7 @@ impl Forms {
         self.controls.remove(&node);
         self.changed.remove(&node);
         self.stale.remove(&node);
+        self.touched.remove(&node);
     }
 
     // ---- changes of the document -----------------------------------------------------------
@@ -327,7 +346,7 @@ impl Forms {
                 last = Some(o);
             }
         }
-        self.control(select).known.retain(|k| all.contains(k));
+        self.control(select).known = all.iter().copied().collect();
         if single {
             let chosen = last.or_else(|| all.iter().copied().rfind(|o| doc.has_state(*o, state::CHECKED)));
             let first = || all.iter().copied().find(|o| !is_disabled(doc, *o));
@@ -349,7 +368,7 @@ impl Forms {
                 self.set_selected(doc, node, on);
                 self.changed.remove(&node);
             }
-            self.refresh(doc, select);
+            self.touched.insert(select);
             return Some((select, Damage::Boxes));
         };
         match name {
@@ -497,23 +516,38 @@ impl Forms {
     // ---- choices ---------------------------------------------------------------------------
 
     /// Radio buttons that belong together.
-    pub fn group(&self, doc: &Document, node: NodeId) -> Vec<NodeId> {
-        let name = attribute(doc, node, names::NAME);
-        if name.is_empty() {
-            return vec![node];
-        }
-        let form = form_of(doc, node);
-        let same = |n: &NodeId| {
-            Kind::of(doc, *n) == Some(Kind::Radio)
-                && attribute(doc, *n, names::NAME) == name
-                && form_of(doc, *n) == form
+    pub fn group(&self, doc: &Document, node: NodeId) -> Rc<[NodeId]> {
+        self.whole_group(doc, node).nodes
+    }
+
+    fn whole_group(&self, doc: &Document, node: NodeId) -> Group {
+        let is_required = |n: NodeId| doc.has_attribute(n, names::REQUIRED);
+        let key = |n: NodeId| {
+            let name = doc.attribute(n, names::NAME).filter(|n| !n.is_empty())?;
+            Some((form_of(doc, n), name.clone()))
         };
-        doc.descendants(doc.root_of(node)).filter(same).collect()
+        let Some(own) = key(node) else { return Group { nodes: [node].into(), is_required: is_required(node) } };
+        let mut groups = self.groups.borrow_mut();
+        let root = Some(doc.root_of(node));
+        if (groups.version, groups.root) != (doc.version, root) {
+            let mut lists: HashMap<_, Vec<NodeId>> = HashMap::new();
+            for n in root.into_iter().flat_map(|r| doc.descendants(r)) {
+                if Kind::of(doc, n) == Some(Kind::Radio)
+                    && let Some(k) = key(n)
+                {
+                    lists.entry(k).or_default().push(n);
+                }
+            }
+            let group = |l: Vec<NodeId>| Group { is_required: l.iter().any(|n| is_required(*n)), nodes: l.into() };
+            let all = lists.into_iter().map(|(k, l)| (k, group(l))).collect();
+            *groups = Groups { version: doc.version, root, all };
+        }
+        groups.all.get(&own).cloned().unwrap_or_default()
     }
 
     fn uncheck_others(&mut self, doc: &mut Document, node: NodeId) {
         if Kind::of(doc, node) == Some(Kind::Radio) {
-            for n in self.group(doc, node) {
+            for &n in self.group(doc, node).iter() {
                 if n != node {
                     doc.set_state(n, state::CHECKED, false);
                 }
@@ -527,8 +561,10 @@ impl Forms {
         if on {
             self.uncheck_others(doc, node);
         }
-        for n in if Kind::of(doc, node) == Some(Kind::Radio) { self.group(doc, node) } else { vec![node] } {
-            self.refresh(doc, n);
+        let is_radio = Kind::of(doc, node) == Some(Kind::Radio);
+        let all = if is_radio { self.group(doc, node) } else { [node].into() };
+        for n in all.iter() {
+            self.refresh(doc, *n);
         }
     }
 
@@ -692,9 +728,9 @@ impl Forms {
         match k {
             Kind::Checkbox if is_required && !checked(node) => return out | VALUE_MISSING,
             Kind::Radio => {
-                let group = self.group(doc, node);
-                let needed = group.iter().any(|n| doc.has_attribute(*n, names::REQUIRED));
-                return if needed && !group.into_iter().any(checked) { out | VALUE_MISSING } else { out };
+                let group = self.whole_group(doc, node);
+                let is_missing = group.is_required && !group.nodes.iter().any(|n| checked(*n));
+                return if is_missing { out | VALUE_MISSING } else { out };
             }
             Kind::File if is_required && own.is_none_or(|c| c.files.is_empty()) => return out | VALUE_MISSING,
             Kind::Checkbox | Kind::File => return out,
@@ -839,6 +875,9 @@ impl Forms {
 
     /// Marks the forms with invalid controls.
     pub fn settle(&mut self, doc: &mut Document) {
+        for s in std::mem::take(&mut self.touched) {
+            self.refresh(doc, s);
+        }
         for f in std::mem::take(&mut self.stale) {
             if !doc.is_element(f, names::FORM) {
                 continue;

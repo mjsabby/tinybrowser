@@ -1,7 +1,7 @@
 //! Command-line runner for the JavaScript engine.
 //!
 //! ```text
-//! js [--module] [--gc-stress] [--time] [--dump] file.js...
+//! js [--module] [--gc-stress] [--time] file.js...
 //! js -e 'console.log(1 + 1)'
 //! ```
 

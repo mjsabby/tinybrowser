@@ -106,6 +106,9 @@ justify-items: legacy
 justify-items: legacy left
     here      left
     chromium  legacy left
+grid-template-rows: subgrid
+    here      invalid
+    chromium  subgrid
 grid-template-rows: repeat(auto-fill, 1fr)
     here      valid
     chromium  invalid
