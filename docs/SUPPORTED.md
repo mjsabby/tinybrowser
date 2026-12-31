@@ -11,7 +11,7 @@ To find out something at run time, use `CSS.supports()`, `@supports` or `'name' 
 
 ## JavaScript
 
-All of ES2025 in strict mode, with these additions: `Iterator.concat`, `Array.fromAsync`, `Math.sumPrecise`,
+ES2025 in strict mode, except for what is listed below, with these additions: `Iterator.concat`, `Array.fromAsync`, `Math.sumPrecise`,
 `Error.isError`, `Map.prototype.getOrInsert`, `Uint8Array.fromBase64` and its relatives. That includes modules with
 `import()` and top-level `await`, classes with private members, generators, `BigInt`, `Proxy`, weak references,
 regular expressions with lookbehind, named groups, `v` flag and inline modifiers, and `Float16Array`.
@@ -26,7 +26,7 @@ more than that.
 
 Left out: `Temporal`, `SharedArrayBuffer`, `Atomics`, WebAssembly, decorators, `using`, resizable buffers
 (`maxByteLength` is ignored), `JSON.rawJSON`, `Symbol.species`, `Intl.Locale`, `Intl.DisplayNames`, `Intl.DurationFormat`,
-imports other than scripts, and the oldest leftovers (`escape`, `getYear`, `trimLeft`, …; `substr` exists).
+imports other than scripts, texts and emoji sequences in `v` classes (`\q{…}`, `\p{RGI_Emoji}`), and the oldest leftovers (`escape`, `getYear`, `trimLeft`, …; `substr` exists).
 
 Different from the standard in rare cases:
 

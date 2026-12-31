@@ -71,6 +71,21 @@ fn time_grows_with_the_size() {
                 d.innerHTML = '<x-a></x-a>'.repeat(n);",
             ),
         ),
+        (
+            "animations",
+            script(
+                "for (let i = 0; i < n; i++) {
+                    const e = document.createElement('i'); d.append(e); e.animate({ opacity: [0, 1] }, 50);
+                }",
+            ),
+        ),
+        (
+            "a map as a queue",
+            script(
+                "const m = new Map();
+                for (let i = 0; i < n * 20; i++) { m.set(i, i); if (m.size > 5) m.delete(m.keys().next().value); }",
+            ),
+        ),
     ];
     // The first one also waits for what is only done once, such as looking for fonts.
     load("<p>a");

@@ -90,30 +90,9 @@ pub(super) fn init(vm: &mut Vm) {
             ("intersection", 1, |vm, a| combine(vm, a, SetOp::Intersection)),
             ("difference", 1, |vm, a| combine(vm, a, SetOp::Difference)),
             ("symmetricDifference", 1, |vm, a| combine(vm, a, SetOp::Symmetric)),
-            ("isSubsetOf", 1, |vm, a| {
-                let other = SetRecord::new(vm, a)?;
-                if map(vm, a, "Set")?.len() as f64 > other.size {
-                    return Ok(Value::FALSE);
-                }
-                all_in(vm, a, &other, true)
-            }),
-            ("isDisjointFrom", 1, |vm, a| {
-                let other = SetRecord::new(vm, a)?;
-                all_in(vm, a, &other, false)
-            }),
-            ("isSupersetOf", 1, |vm, a| {
-                let other = SetRecord::new(vm, a)?;
-                if (map(vm, a, "Set")?.len() as f64) < other.size {
-                    return Ok(Value::FALSE);
-                }
-                for k in other.keys(vm)? {
-                    let k = vm.map_key(k);
-                    if !map(vm, a, "Set")?.contains(k) {
-                        return Ok(Value::FALSE);
-                    }
-                }
-                Ok(Value::TRUE)
-            }),
+            ("isSubsetOf", 1, is_subset),
+            ("isDisjointFrom", 1, is_disjoint),
+            ("isSupersetOf", 1, is_superset),
         ],
     );
     alias(vm, p, "values", names::KEYS.into());
@@ -438,16 +417,22 @@ impl SetRecord {
         let r = vm.call(self.has, self.object, &[k])?;
         Ok(vm.truthy(r))
     }
-    fn keys(&self, vm: &mut Vm) -> JsResult<Vec<Value>> {
+    /// Goes through the keys until `f` returns true. Returns whether it has.
+    fn any_key(&self, vm: &mut Vm, mut f: impl FnMut(&mut Vm, Value) -> JsResult<bool>) -> JsResult<bool> {
         if self.native {
-            return Ok(table(vm, self.object, "Set").map(|t| t.iter().map(|e| e.0).collect()).unwrap_or_default());
+            let Some(cursor) = table(vm, self.object, "Set").map(|t| t.cursor()) else { return Ok(false) };
+            while let Some((k, _)) = table(vm, self.object, "Set").and_then(|t| t.advance(&cursor)) {
+                if f(vm, k)? {
+                    return Ok(true);
+                }
+            }
+            return Ok(false);
         }
         let it = vm.call(self.keys, self.object, &[])?;
         if !it.is_object() {
             return vm.type_error("Result of the keys method is not an object");
         }
         let next = vm.get(it, names::NEXT.into())?;
-        let mut out = Vec::new();
         loop {
             vm.tick()?;
             let r = vm.call(next, it, &[])?;
@@ -456,11 +441,31 @@ impl SetRecord {
             }
             let done = vm.get(r, names::DONE.into())?;
             if vm.truthy(done) {
-                return Ok(out);
+                return Ok(false);
             }
-            out.push(vm.get(r, names::VALUE.into())?);
+            let k = vm.get(r, names::VALUE.into())?;
+            let k = vm.map_key(k);
+            if f(vm, k)? {
+                let end = vm.get(it, names::RETURN.into())?;
+                if !end.is_nullish() && !vm.call(end, it, &[])?.is_object() {
+                    return vm.type_error("Iterator result is not an object");
+                }
+                return Ok(true);
+            }
         }
     }
+}
+
+/// Goes through the set behind `this` until `f` returns true, also through what is added
+/// meanwhile. Returns whether it has.
+fn any_own(vm: &mut Vm, a: Args, mut f: impl FnMut(&mut Vm, Value) -> JsResult<bool>) -> JsResult<bool> {
+    let cursor = map(vm, a, "Set")?.cursor();
+    while let Some((k, _)) = map(vm, a, "Set")?.advance(&cursor) {
+        if f(vm, k)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 #[derive(PartialEq)]
@@ -473,36 +478,37 @@ enum SetOp {
 
 fn combine(vm: &mut Vm, a: Args, op: SetOp) -> JsResult<Value> {
     let other = SetRecord::new(vm, a)?;
-    let mine: Vec<Value> = map(vm, a, "Set")?.iter().map(|e| e.0).collect();
+    let own = map(vm, a, "Set")?;
+    let is_small = own.len() as f64 <= other.size;
     let mut out = OrderedMap::new(false);
+    if op != SetOp::Intersection {
+        for (k, _) in own.iter() {
+            out.insert(k, k);
+        }
+    }
     match op {
-        SetOp::Union | SetOp::Symmetric => {
-            for &k in &mine {
-                out.insert(k, k);
-            }
-            for k in other.keys(vm)? {
-                let k = vm.map_key(k);
-                if op == SetOp::Union || !map(vm, a, "Set")?.contains(k) {
-                    out.insert(k, k);
-                } else {
-                    out.remove(k);
-                }
-            }
+        SetOp::Intersection | SetOp::Difference if is_small => {
+            any_own(vm, a, |vm, k| {
+                match (other.contains(vm, k)?, &op) {
+                    (true, SetOp::Intersection) => out.insert(k, k),
+                    (true, _) => out.remove(k),
+                    _ => false,
+                };
+                Ok(false)
+            })?;
         }
-        SetOp::Intersection if mine.len() as f64 > other.size => {
-            for k in other.keys(vm)? {
-                let k = vm.map_key(k);
-                if map(vm, a, "Set")?.contains(k) {
-                    out.insert(k, k);
-                }
-            }
-        }
-        SetOp::Intersection | SetOp::Difference => {
-            for &k in &mine {
-                if other.contains(vm, k)? == (op == SetOp::Intersection) {
-                    out.insert(k, k);
-                }
-            }
+        _ => {
+            other.any_key(vm, |vm, k| {
+                let is_own = map(vm, a, "Set")?.contains(k);
+                match op {
+                    SetOp::Union => out.insert(k, k),
+                    SetOp::Intersection => is_own && out.insert(k, k),
+                    SetOp::Difference => out.remove(k),
+                    SetOp::Symmetric if is_own => out.remove(k),
+                    SetOp::Symmetric => out.insert(k, k),
+                };
+                Ok(false)
+            })?;
         }
     }
     let p = vm.realm.set_proto;
@@ -510,12 +516,24 @@ fn combine(vm: &mut Vm, a: Args, op: SetOp) -> JsResult<Value> {
     Ok(Value::object(vm.heap.new_object(Some(p), Kind::Set(Box::new(out)))))
 }
 
-fn all_in(vm: &mut Vm, a: Args, other: &SetRecord, want: bool) -> JsResult<Value> {
-    let mine: Vec<Value> = map(vm, a, "Set")?.iter().map(|e| e.0).collect();
-    for k in mine {
-        if other.contains(vm, k)? != want {
-            return Ok(Value::FALSE);
-        }
-    }
-    Ok(Value::TRUE)
+fn is_disjoint(vm: &mut Vm, a: Args) -> JsResult<Value> {
+    let other = SetRecord::new(vm, a)?;
+    let shares = if map(vm, a, "Set")?.len() as f64 <= other.size {
+        any_own(vm, a, |vm, k| other.contains(vm, k))?
+    } else {
+        other.any_key(vm, |vm, k| Ok(map(vm, a, "Set")?.contains(k)))?
+    };
+    Ok(Value::bool(!shares))
+}
+
+fn is_subset(vm: &mut Vm, a: Args) -> JsResult<Value> {
+    let other = SetRecord::new(vm, a)?;
+    let fits = map(vm, a, "Set")?.len() as f64 <= other.size;
+    Ok(Value::bool(fits && !any_own(vm, a, |vm, k| Ok(!other.contains(vm, k)?))?))
+}
+
+fn is_superset(vm: &mut Vm, a: Args) -> JsResult<Value> {
+    let other = SetRecord::new(vm, a)?;
+    let fits = map(vm, a, "Set")?.len() as f64 >= other.size;
+    Ok(Value::bool(fits && !other.any_key(vm, |vm, k| Ok(!map(vm, a, "Set")?.contains(k)))?))
 }

@@ -163,7 +163,6 @@ pub struct Tree {
     places: Vec<Place>,
     /// Texts with counters and quotes.
     pub(crate) generated: Generated,
-    has_language: bool,
 }
 
 /// Deeper boxes are left out, as layout calls itself for each level.
@@ -175,13 +174,7 @@ impl Default for Tree {
         boxes.display = Display::Block;
         let style = Style { boxes: Rc::new(boxes), ..Style::initial() };
         let view = Node::plain(tb_dom::Document::ROOT, Part::Anonymous, Kind::Block, Rc::new(style), names::EMPTY);
-        Tree {
-            nodes: vec![Some(view)],
-            free: Vec::new(),
-            places: Vec::new(),
-            generated: Generated::default(),
-            has_language: false,
-        }
+        Tree { nodes: vec![Some(view)], free: Vec::new(), places: Vec::new(), generated: Generated::default() }
     }
 }
 
@@ -412,7 +405,6 @@ impl Tree {
                 }
                 Change::Attribute { node, name, .. } => match *name {
                     names::LANG => {
-                        self.has_language = true;
                         mark(self, &mut again, doc.parent(*node));
                         if let Place::Box(b) = self.place(*node) {
                             // The text in there gets another language.
@@ -432,7 +424,6 @@ impl Tree {
             }
         }
         if self.places.is_empty() {
-            self.has_language = doc.descendants(Document::ROOT).any(|n| doc.has_attribute(n, names::LANG));
             again.push(BoxId::VIEW);
         }
         // Boxes that change their kind have to be made again.
@@ -621,7 +612,7 @@ impl<'a> Maker<'a> {
     }
 
     fn language(&self, node: NodeId, parent: Atom) -> Atom {
-        if !self.tree.has_language {
+        if !self.doc.has_language {
             return parent;
         }
         self.doc.attribute(node, names::LANG).map_or(parent, |l| Atom::new(&l.to_ascii_lowercase()))

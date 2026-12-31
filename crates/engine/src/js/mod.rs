@@ -360,6 +360,7 @@ impl Page {
         }
         // Styles and layout must not hear of nodes that are gone.
         self.update_styles();
+        self.update_boxes();
         let mut kept = std::mem::take(&mut *self.js.seen.borrow_mut());
         kept.extend(self.pinned().into_iter().map(|n| self.tree_of(n)));
         let mut dead = Vec::new();

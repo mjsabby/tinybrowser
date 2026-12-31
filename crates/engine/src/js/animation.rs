@@ -330,7 +330,7 @@ fn start(vm: &mut Vm, id: u32, at: f64) {
     let frames = p.styler.keyframes(&p.doc, &env, target, &frames);
     let now = p.now / 1000.0;
     let number = p.styler.animations.play(target, timing, &frames, now);
-    if let Some((_, a)) = p.styler.animations.find(number) {
+    if let Some(a) = p.styler.animations.get(target, number) {
         a.rate = rate;
         a.set_time(at, now);
     }

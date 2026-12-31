@@ -190,6 +190,8 @@ pub struct Document {
     /// `details` elements that have been opened or closed, wherever they are, and whether they were
     /// open before.
     pub toggled: Vec<(NodeId, bool)>,
+    /// Whether any element has ever had the attribute `lang`.
+    pub has_language: bool,
     control_names: NameFilter,
 }
 
@@ -245,6 +247,7 @@ impl Document {
             version: 0,
             log_all: false,
             toggled: Vec::new(),
+            has_language: false,
             control_names: NameFilter([0; 64]),
         };
         d.create(Data::Document);
@@ -527,6 +530,7 @@ impl Document {
         if name == names::OPEN && e.name == names::DETAILS && old.is_some() != value.is_some() {
             self.toggled.push((id, old.is_some()));
         }
+        self.has_language |= name == names::LANG;
         if matches!(name, names::ID | names::NAME)
             && is_control(e.name)
             && let Some(v) = &value

@@ -295,10 +295,57 @@ pub struct Animations {
     running: Map<Target, Vec<Animation>>,
     pub events: Vec<Event>,
     next: u32,
+    /// The time of the last look at all of them, and which ones have been changed since.
+    ticked: Option<f64>,
+    touched: Vec<Target>,
 }
 
 /// Computes the values of keyframes for an element.
 pub type Resolve<'a> = &'a dyn Fn(&crate::declaration::Block) -> (Vec<Value>, Vec<(Atom, Rc<str>)>);
+
+/// Collects the events of the animations of an element and removes those that are over. Returns
+/// whether the element looks different now.
+fn tick_all(target: Target, l: &mut Vec<Animation>, now: f64, events: &mut Vec<Event>) -> bool {
+    let mut changes = false;
+    l.retain_mut(|a| {
+        let time = a.time(now);
+        let phase = a.phase(now);
+        let iteration = a.progress(now).map_or(0.0, |p| p.0);
+        let before = a.seen.replace((phase, iteration));
+        let old = before.map_or(Phase::Before, |b| b.0);
+        changes |= phase == Phase::Active && a.paused.is_none() || before.is_none() || old != phase;
+        let (start, end, step) = match a.source {
+            Source::Transition(_) | Source::CustomTransition(_) => {
+                (Some(EventKind::TransitionStart), EventKind::TransitionEnd, None)
+            }
+            Source::Css(_) => {
+                (Some(EventKind::AnimationStart), EventKind::AnimationEnd, Some(EventKind::AnimationIteration))
+            }
+            Source::Script => (None, EventKind::Finish, None),
+        };
+        let mut send = |kind, elapsed: f64| {
+            events.push(Event { target, kind, name: a.name(), elapsed, id: a.id });
+        };
+        let skipped = (-a.timing.delay).max(0.0);
+        if old == Phase::Before && phase != Phase::Before {
+            start.into_iter().for_each(|k| send(k, skipped.min(a.timing.active_duration())));
+        }
+        if let Some(k) = step
+            && old == Phase::Active
+            && phase == Phase::Active
+            && before.is_some_and(|b| b.1 != iteration)
+        {
+            send(k, iteration * a.timing.duration);
+        }
+        if phase == Phase::After && old != Phase::After {
+            send(end, a.timing.active_duration());
+        }
+        // What stays as it is at the end can still be used; others cannot start again.
+        let ends = !matches!(a.source, Source::Css(_)) && a.timing.progress(time).is_none();
+        !(ends && phase == Phase::After)
+    });
+    changes
+}
 
 impl Animations {
     pub fn is_empty(&self) -> bool {
@@ -311,7 +358,14 @@ impl Animations {
         self.running.keys().copied().collect()
     }
     pub fn find(&mut self, id: u32) -> Option<(Target, &mut Animation)> {
-        self.running.iter_mut().find_map(|(t, l)| l.iter_mut().find(|a| a.id == id).map(|a| (*t, a)))
+        let (target, a) =
+            self.running.iter_mut().find_map(|(t, l)| l.iter_mut().find(|a| a.id == id).map(|a| (*t, a)))?;
+        self.touched.push(target);
+        Some((target, a))
+    }
+    pub fn get(&mut self, target: Target, id: u32) -> Option<&mut Animation> {
+        self.touched.push(target);
+        self.running.get_mut(&target)?.iter_mut().find(|a| a.id == id)
     }
 
     fn add(&mut self, target: Target, source: Source, timing: Timing, tracks: Vec<Track>, now: f64) -> &mut Animation {
@@ -328,6 +382,7 @@ impl Animations {
             computed_for: None,
             origin: None,
         };
+        self.touched.push(target);
         let l = self.running.entry(target).or_default();
         l.push(new);
         let i = l.len() - 1;
@@ -665,51 +720,27 @@ impl Animations {
     /// Returns the elements whose animations change their look now.
     pub fn tick(&mut self, now: f64) -> Vec<NodeId> {
         let mut out = Vec::new();
-        let events = &mut self.events;
-        self.running.retain(|target, l| {
-            let mut changes = false;
-            l.retain_mut(|a| {
-                let time = a.time(now);
-                let phase = a.phase(now);
-                let iteration = a.progress(now).map_or(0.0, |p| p.0);
-                let before = a.seen.replace((phase, iteration));
-                let old = before.map_or(Phase::Before, |b| b.0);
-                changes |= phase == Phase::Active && a.paused.is_none() || before.is_none() || old != phase;
-                let (start, end, step) = match a.source {
-                    Source::Transition(_) | Source::CustomTransition(_) => {
-                        (Some(EventKind::TransitionStart), EventKind::TransitionEnd, None)
-                    }
-                    Source::Css(_) => {
-                        (Some(EventKind::AnimationStart), EventKind::AnimationEnd, Some(EventKind::AnimationIteration))
-                    }
-                    Source::Script => (None, EventKind::Finish, None),
-                };
-                let mut send = |kind, elapsed: f64| {
-                    events.push(Event { target: *target, kind, name: a.name(), elapsed, id: a.id });
-                };
-                let skipped = (-a.timing.delay).max(0.0);
-                if old == Phase::Before && phase != Phase::Before {
-                    start.into_iter().for_each(|k| send(k, skipped.min(a.timing.active_duration())));
+        let touched = std::mem::take(&mut self.touched);
+        if self.ticked.replace(now) != Some(now) {
+            let events = &mut self.events;
+            self.running.retain(|target, l| {
+                if tick_all(*target, l, now, events) {
+                    out.push(target.node);
                 }
-                if let Some(k) = step
-                    && old == Phase::Active
-                    && phase == Phase::Active
-                    && before.is_some_and(|b| b.1 != iteration)
-                {
-                    send(k, iteration * a.timing.duration);
-                }
-                if phase == Phase::After && old != Phase::After {
-                    send(end, a.timing.active_duration());
-                }
-                // What stays as it is at the end can still be used; others cannot start again.
-                let ends = !matches!(a.source, Source::Css(_)) && a.timing.progress(time).is_none();
-                !(ends && phase == Phase::After)
+                !l.is_empty()
             });
-            if changes {
+            return out;
+        }
+        // At the same time only those that have been changed can look different.
+        for target in touched {
+            let Some(l) = self.running.get_mut(&target) else { continue };
+            if tick_all(target, l, now, &mut self.events) {
                 out.push(target.node);
             }
-            !l.is_empty()
-        });
+            if l.is_empty() {
+                self.running.remove(&target);
+            }
+        }
         out
     }
 

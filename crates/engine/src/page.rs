@@ -101,6 +101,8 @@ pub(crate) struct Page {
     /// Elements that need other boxes for reasons of their own.
     pub damaged: Vec<(NodeId, Damage)>,
     batch: Batch,
+    /// What layout has not heard of yet, as nobody has asked for positions.
+    for_layout: (Vec<Change>, Vec<(NodeId, Damage)>),
     pub needs_layout: bool,
     pub needs_paint: bool,
     pub cache: tb_paint::Cache,
@@ -341,6 +343,7 @@ impl Page {
             pending: Vec::new(),
             damaged: Vec::new(),
             batch: Batch::default(),
+            for_layout: Default::default(),
             needs_layout: true,
             needs_paint: true,
             cache: Default::default(),
@@ -890,10 +893,20 @@ impl Page {
         for m in messages.iter().take(20) {
             self.log(LogLevel::Warn, m);
         }
+        self.for_layout.0.extend(changes);
+        self.for_layout.1.extend(damage);
+        self.needs_layout = true;
+    }
+
+    /// Tells layout about changes of the document and of styles.
+    pub fn update_boxes(&mut self) {
+        let (changes, damage) = std::mem::take(&mut self.for_layout);
+        if changes.is_empty() && damage.is_empty() {
+            return;
+        }
         let host =
             LayoutHost { res: &self.res, forms: &self.forms, fonts: &self.fonts, doc: &self.doc, styler: &self.styler };
         self.layout.update(&self.doc, &self.styler, &host, &changes, &damage);
-        self.needs_layout = true;
     }
 
     /// Brings styles and positions up to date.
@@ -901,6 +914,7 @@ impl Page {
         self.absorb();
         for _ in 0..MAX_ROUNDS {
             self.style();
+            self.update_boxes();
             if !std::mem::take(&mut self.needs_layout) {
                 break;
             }
