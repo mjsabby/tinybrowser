@@ -16,38 +16,143 @@ fn split_exponential(s: &str) -> (Vec<u8>, i32) {
     (digits, exp.parse::<i32>().unwrap_or(0) + 1)
 }
 
+/// The text of a number, without memory of its own.
+pub struct NumberText {
+    bytes: [u8; 40],
+    len: usize,
+}
+
+impl NumberText {
+    pub fn new(d: f64) -> NumberText {
+        let mut out = NumberText { bytes: [0; 40], len: 0 };
+        if d.is_nan() {
+            out.push(b"NaN");
+            return out;
+        }
+        if d < 0.0 {
+            out.push(b"-");
+        }
+        let d = d.abs();
+        if d == d.trunc() && d < 1e15 {
+            out.push_int(d as u64);
+        } else if d.is_infinite() {
+            out.push(b"Infinity");
+        } else if !out.push_simple(d) {
+            out.push_any(d);
+        }
+        out
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.bytes[..self.len]
+    }
+
+    fn push(&mut self, b: &[u8]) {
+        // The longest ones have 25 characters.
+        if let Some(to) = self.bytes.get_mut(self.len..self.len + b.len()) {
+            to.copy_from_slice(b);
+            self.len += b.len();
+        }
+    }
+
+    fn push_int(&mut self, mut n: u64) {
+        let mut digits = [0; 20];
+        let mut at = digits.len();
+        while n > 0 || at == digits.len() {
+            at -= 1;
+            digits[at] = b'0' + (n % 10) as u8;
+            n /= 10;
+        }
+        self.push(&digits[at..]);
+    }
+
+    /// Numbers with few digits after the point, which are very common, without looking for the
+    /// shortest text: there cannot be a shorter one if none has fewer digits after the point.
+    fn push_simple(&mut self, d: f64) -> bool {
+        if !(1e-3..1e9).contains(&d) {
+            return false;
+        }
+        for (digits, scale) in [(1, 10u32), (2, 100), (3, 1000), (4, 10_000)] {
+            let n = (d * f64::from(scale)).round();
+            if n / f64::from(scale) == d {
+                let n = n as u64;
+                self.push_int(n / u64::from(scale));
+                self.push(b".");
+                let mut rest = [b'0'; 4];
+                let mut r = n % u64::from(scale);
+                for b in rest[..digits].iter_mut().rev() {
+                    *b += (r % 10) as u8;
+                    r /= 10;
+                }
+                self.push(&rest[..digits]);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn push_any(&mut self, d: f64) {
+        use std::fmt::Write;
+        let mut text = NumberText { bytes: [0; 40], len: 0 };
+        // Writing to it cannot fail. This gives `d.ddde±x`.
+        let _ = write!(text, "{d:e}");
+        let text = text.as_bytes();
+        let e = text.iter().position(|b| *b == b'e').unwrap_or(text.len());
+        let exp = std::str::from_utf8(text.get(e + 1..).unwrap_or(b"")).unwrap_or("").parse::<i32>().unwrap_or(0);
+        // The digits without the point.
+        let mut digits = [0; 20];
+        let mut k = 0;
+        for b in text[..e].iter().filter(|b| b.is_ascii_digit()).take(20) {
+            digits[k] = *b;
+            k += 1;
+        }
+        let n = exp + 1;
+        // So many binary, and with that decimal, digits after the point are needed for the exact
+        // value, the last of them being 5. With one less there are two that are equally close.
+        let exponent = ((d.to_bits() >> 52) as i32 - 1075).max(-1074);
+        let mantissa = d.to_bits() & ((1 << 52) - 1) | 1 << 52;
+        let places = -(exponent + mantissa.trailing_zeros() as i32);
+        if k > 0 && digits[k - 1] % 2 == 1 && k as i32 - n == places - 1 {
+            let mut exact = NumberText { bytes: [0; 40], len: 0 };
+            let _ = write!(exact, "{d:.k$e}");
+            // The point is behind the first digit.
+            let last = exact.as_bytes()[if k > 1 { k } else { 0 }];
+            digits[k - 1] = last + last % 2;
+        }
+        let digits = &digits[..k];
+        let zeros = |n: i32| &b"000000000000000000000"[..n.clamp(0, 21) as usize];
+        if k as i32 <= n && n <= 21 {
+            self.push(digits);
+            self.push(zeros(n - k as i32));
+        } else if 0 < n && n <= 21 {
+            self.push(&digits[..n as usize]);
+            self.push(b".");
+            self.push(&digits[n as usize..]);
+        } else if -6 < n && n <= 0 {
+            self.push(b"0.");
+            self.push(zeros(-n));
+            self.push(digits);
+        } else {
+            self.push(&digits[..1]);
+            if k > 1 {
+                self.push(b".");
+                self.push(&digits[1..]);
+            }
+            self.push(if exp < 0 { b"e-" } else { b"e+" });
+            self.push_int(exp.unsigned_abs().into());
+        }
+    }
+}
+
+impl std::fmt::Write for NumberText {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        self.push(s.as_bytes());
+        Ok(())
+    }
+}
+
 pub fn number_to_string(d: f64) -> String {
-    if d == d.trunc() && d.abs() < 1e15 {
-        return (d as i64).to_string();
-    }
-    if d.is_nan() {
-        return "NaN".into();
-    }
-    if d.is_infinite() {
-        return if d > 0.0 { "Infinity".into() } else { "-Infinity".into() };
-    }
-    let (digits, n) = shortest_digits(d.abs());
-    let k = digits.len() as i32;
-    let digits = std::str::from_utf8(&digits).unwrap_or("0");
-    let mut out = String::with_capacity(24);
-    if d < 0.0 {
-        out.push('-');
-    }
-    if k <= n && n <= 21 {
-        out.push_str(digits);
-        out.extend(std::iter::repeat_n('0', (n - k) as usize));
-    } else if 0 < n && n <= 21 {
-        out.push_str(&digits[..n as usize]);
-        out.push('.');
-        out.push_str(&digits[n as usize..]);
-    } else if -6 < n && n <= 0 {
-        out.push_str("0.");
-        out.extend(std::iter::repeat_n('0', -n as usize));
-        out.push_str(digits);
-    } else {
-        push_exponential(&mut out, digits, n - 1);
-    }
-    out
+    NumberText::new(d).as_bytes().iter().map(|b| *b as char).collect()
 }
 
 fn push_exponential(out: &mut String, digits: &str, e: i32) {

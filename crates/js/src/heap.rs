@@ -6,6 +6,7 @@
 
 use crate::bigint::BigInt;
 use crate::bytecode::FuncProto;
+use crate::hash::Map;
 use crate::names;
 use crate::object::{
     Closure, ElemType, Elements, HostRef, IterState, Kind, Object, OwnProp, SparseArray, TypedArray, flag, is_worth_it,
@@ -13,7 +14,6 @@ use crate::object::{
 use crate::shape::{AddResult, Prop, Shape, attr};
 use crate::string::{self, IndexCache, JsStr, StrBuf, StrData, StrView};
 use crate::value::*;
-use std::collections::HashMap;
 use std::ops::{Index, IndexMut};
 use std::rc::Rc;
 
@@ -93,8 +93,8 @@ pub struct Heap {
     interned: Vec<u32>,
     interned_count: usize,
     chars: Vec<StrId>,
-    roots: HashMap<Option<ObjId>, ShapeId>,
-    exotic_roots: HashMap<Option<ObjId>, ShapeId>,
+    roots: Map<Option<ObjId>, ShapeId>,
+    exotic_roots: Map<Option<ObjId>, ShapeId>,
     /// Bumped whenever an object used as a prototype changes shape.
     pub(crate) proto_epoch: u32,
     /// Bytes allocated since the last collection, roughly.
@@ -183,8 +183,8 @@ impl Heap {
             interned: vec![0; 4096],
             interned_count: 0,
             chars: Vec::new(),
-            roots: HashMap::new(),
-            exotic_roots: HashMap::new(),
+            roots: Map::default(),
+            exotic_roots: Map::default(),
             proto_epoch: 1,
             allocated: 0,
             live: 0,
@@ -203,7 +203,7 @@ impl Heap {
         }
         h.chars = (0..=255u8)
             .map(|c| {
-                let id = h.strings.alloc(JsStr::new(StrData::Latin1(Box::new([c]))));
+                let id = h.strings.alloc(JsStr::new(StrData::latin1(&[c])));
                 h.intern(StrId(id))
             })
             .collect();
@@ -293,14 +293,13 @@ impl Heap {
             self.flatten(a);
             self.flatten(b);
             if let (StrView::Latin1(x), StrView::Latin1(y)) = (self[a].view(), self[b].view()) {
-                let mut out = Vec::with_capacity(len);
-                out.extend_from_slice(x);
-                out.extend_from_slice(y);
-                return Some(self.alloc_str(StrData::Latin1(out.into_boxed_slice())));
+                let short = StrData::short_of_two(x, y);
+                let data = short.unwrap_or_else(|| StrData::Latin1([x, y].concat().into_boxed_slice()));
+                return Some(self.alloc_str(data));
             }
         }
         let wide = |s: &JsStr| match &s.data {
-            StrData::Latin1(_) => false,
+            StrData::Latin1(_) | StrData::Short { .. } => false,
             StrData::Wide(_) => true,
             StrData::Rope { wide, .. } => *wide,
         };
@@ -324,15 +323,16 @@ impl Heap {
             while let Some(s) = stack.pop() {
                 match &self[s].data {
                     StrData::Rope { left, right, .. } => stack.extend([*left, *right]),
-                    StrData::Latin1(b) => {
-                        end -= b.len();
-                        for (d, &c) in out[end..].iter_mut().zip(b.iter()) {
-                            *d = c as u16;
-                        }
-                    }
                     StrData::Wide(w) => {
                         end -= w.len();
                         out[end..end + w.len()].copy_from_slice(w);
+                    }
+                    _ => {
+                        let v = self[s].view();
+                        end -= v.len();
+                        for (d, c) in out[end..].iter_mut().zip(v.units()) {
+                            *d = c;
+                        }
                     }
                 }
             }
@@ -343,15 +343,15 @@ impl Heap {
             while let Some(s) = stack.pop() {
                 match &self[s].data {
                     StrData::Rope { left, right, .. } => stack.extend([*left, *right]),
-                    StrData::Latin1(b) => {
+                    _ => {
+                        let StrView::Latin1(b) = self[s].view() else { unreachable!("wide leaf in narrow rope") };
                         end -= b.len();
                         out[end..end + b.len()].copy_from_slice(b);
                     }
-                    StrData::Wide(_) => unreachable!("wide leaf in narrow rope"),
                 }
             }
             self.charge(len);
-            StrData::Latin1(out.into_boxed_slice())
+            StrData::from_latin1(out)
         };
         self.strings.items[id.idx()].data = data;
     }
@@ -533,7 +533,7 @@ impl Heap {
     }
 
     fn note_proto_change(&mut self, id: ObjId) {
-        if self[id].has(flag::IS_PROTO) {
+        if self[id].has(flag::IS_PROTO | flag::WATCHED) {
             self.proto_epoch = self.proto_epoch.wrapping_add(1).max(1);
         }
     }
@@ -788,6 +788,8 @@ impl Heap {
                     self.make_unique(id, true);
                     let sid = self[id].shape;
                     self.shapes.items[sid.idx()].props[slot].attrs = attrs;
+                    self.note_proto_change(id);
+                } else if self[id].has(flag::WATCHED) {
                     self.note_proto_change(id);
                 }
             }

@@ -439,6 +439,9 @@ struct Writer {
     gap: String,
     indent: String,
     stack: Vec<ObjId>,
+    /// Shapes of objects without `toJSON`, as long as no prototype changes.
+    plain: [ShapeId; 4],
+    epoch: u32,
 }
 
 pub fn stringify(vm: &mut Vm, v: Value, replacer: Value, space: Value) -> JsResult<Value> {
@@ -449,6 +452,8 @@ pub fn stringify(vm: &mut Vm, v: Value, replacer: Value, space: Value) -> JsResu
         gap: String::new(),
         indent: String::new(),
         stack: Vec::new(),
+        plain: [ShapeId(u32::MAX); 4],
+        epoch: 0,
     };
     if vm.is_callable(replacer) {
         w.replacer = replacer;
@@ -535,7 +540,7 @@ pub(super) fn quote(out: &mut StrBuf, v: StrView<'_>) {
 impl Writer {
     /// Writes a value; returns false if it has no JSON form.
     fn value(&mut self, vm: &mut Vm, holder: Value, key: PropKey, mut v: Value) -> JsResult<bool> {
-        if v.is_object() || v.is_bigint() {
+        if (v.is_object() || v.is_bigint()) && !self.is_plain(vm, v) {
             let f = vm.get(v, names::TO_JSON.into())?;
             if vm.is_callable(f) {
                 let k = vm.heap.key_to_value(key);
@@ -547,8 +552,7 @@ impl Writer {
             v = vm.call(self.replacer, holder, &[k, v])?;
         }
         if v.is_int() {
-            let s = vm.num_to_str(v);
-            self.out.push_view(vm.heap[s].view());
+            self.out.push_int(v.as_int());
             return Ok(true);
         }
         if let Some(s) = v.as_string() {
@@ -557,7 +561,11 @@ impl Writer {
         }
         if v.is_double() {
             let d = v.as_num();
-            self.out.push_str(&if d.is_finite() { numconv::number_to_string(d) } else { "null".into() });
+            if d.is_finite() {
+                self.out.push_view(StrView::Latin1(numconv::NumberText::new(d).as_bytes()));
+            } else {
+                self.out.push_str("null");
+            }
             return Ok(true);
         }
         let Some(o) = v.as_object() else {
@@ -615,6 +623,32 @@ impl Writer {
         Ok(true)
     }
 
+    /// Whether an ordinary object has no `toJSON`; keeps in mind what it has found out.
+    fn is_plain(&mut self, vm: &Vm, v: Value) -> bool {
+        let Some(o) = v.as_object().map(|o| &vm.heap[o]) else { return false };
+        if !matches!(o.kind, Kind::Ordinary | Kind::Array(_)) {
+            return false;
+        }
+        if self.epoch != vm.heap.proto_epoch {
+            self.epoch = vm.heap.proto_epoch;
+            self.plain = [ShapeId(u32::MAX); 4];
+        }
+        if self.plain.contains(&o.shape) {
+            return true;
+        }
+        let r = &vm.realm;
+        let proto = vm.heap[o.shape].proto;
+        let has = |s: ShapeId| vm.heap[s].find(NameKey::from_interned(names::TO_JSON)).is_some();
+        let above = [r.object_proto, r.array_proto];
+        let is_plain =
+            proto.is_none_or(|p| above.contains(&p)) && !has(o.shape) && !above.iter().any(|p| has(vm.heap[*p].shape));
+        if is_plain {
+            self.plain.rotate_right(1);
+            self.plain[0] = o.shape;
+        }
+        is_plain
+    }
+
     fn circular(&self, vm: &mut Vm, o: ObjId, key: PropKey) -> String {
         let name = |vm: &mut Vm, o: ObjId| {
             let c = vm.get(Value::object(o), names::CONSTRUCTOR.into()).unwrap_or(Value::UNDEFINED);
@@ -662,6 +696,10 @@ impl Writer {
     }
 
     fn object(&mut self, vm: &mut Vm, o: ObjId, outer: usize) -> JsResult<()> {
+        let is_ordinary = matches!(vm.heap[o].kind, Kind::Ordinary) && !vm.heap[vm.heap[o].shape].unique;
+        if self.keys.is_none() && self.replacer.is_undefined() && is_ordinary {
+            return self.ordinary(vm, o, outer);
+        }
         let keys = match &self.keys {
             Some(k) => k.clone(),
             None => vm.enumerable_keys(o)?,
@@ -670,30 +708,61 @@ impl Writer {
         let mut first = true;
         for k in keys {
             let v = vm.get(Value::object(o), k)?;
-            // Undefined values are by far the most common omission.
-            if v.is_undefined() && self.replacer.is_undefined() {
-                continue;
-            }
-            let start = self.out.len();
-            if !first {
-                self.out.push_unit(b',' as u16);
-            }
-            self.newline(self.indent.len());
-            let name = vm.heap.key_to_value(k);
-            if let Some(s) = name.as_string() {
-                quote(&mut self.out, vm.heap.view(s));
-            }
-            self.out.push_str(if self.gap.is_empty() { ":" } else { ": " });
-            if self.value(vm, Value::object(o), k, v)? {
-                first = false;
-            } else {
-                self.out.truncate(start);
-            }
+            self.member(vm, o, k, v, &mut first)?;
         }
         if !first {
             self.newline(outer);
         }
         self.out.push_unit(b'}' as u16);
+        Ok(())
+    }
+
+    /// The same without looking up each property.
+    fn ordinary(&mut self, vm: &mut Vm, o: ObjId, outer: usize) -> JsResult<()> {
+        let shape = vm.heap[o].shape;
+        self.out.push_unit(b'{' as u16);
+        let mut first = true;
+        for i in 0..vm.heap[shape].props.len() {
+            let p = &vm.heap[shape].props[i];
+            let (key, attrs, is_live) = (p.key, p.attrs, p.is_live());
+            if !is_live || attrs & attr::E == 0 || key.is_symbol() {
+                continue;
+            }
+            // Getters and `toJSON` can change the object meanwhile.
+            let v = if attrs & attr::ACCESSOR == 0 && vm.heap[o].shape == shape {
+                vm.heap[o].slots[i]
+            } else {
+                vm.get(Value::object(o), PropKey::Name(key))?
+            };
+            self.member(vm, o, PropKey::Name(key), v, &mut first)?;
+        }
+        if !first {
+            self.newline(outer);
+        }
+        self.out.push_unit(b'}' as u16);
+        Ok(())
+    }
+
+    fn member(&mut self, vm: &mut Vm, o: ObjId, k: PropKey, v: Value, first: &mut bool) -> JsResult<()> {
+        // Undefined values are by far the most common omission.
+        if v.is_undefined() && self.replacer.is_undefined() {
+            return Ok(());
+        }
+        let start = self.out.len();
+        if !*first {
+            self.out.push_unit(b',' as u16);
+        }
+        self.newline(self.indent.len());
+        let name = vm.heap.key_to_value(k);
+        if let Some(s) = name.as_string() {
+            quote(&mut self.out, vm.heap.view(s));
+        }
+        self.out.push_str(if self.gap.is_empty() { ":" } else { ": " });
+        if self.value(vm, Value::object(o), k, v)? {
+            *first = false;
+        } else {
+            self.out.truncate(start);
+        }
         Ok(())
     }
 }

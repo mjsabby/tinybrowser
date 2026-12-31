@@ -70,4 +70,4 @@ macro_rules! pages {
     ($($name:ident)*) => { $(#[test] fn $name() { check(stringify!($name)); })* };
 }
 
-pages! { mouse keys forms select wheel touch drag open clip lists }
+pages! { mouse keys forms select wheel touch drag open clip lists names }

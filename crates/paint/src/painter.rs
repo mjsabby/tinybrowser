@@ -588,7 +588,13 @@ impl<'a> Painter<'a> {
             return self.ring(&shape, &shape.inset(width, width, width, width), color);
         }
         if self.has_own_background(n.node, n.part) {
+            let state = self.out.state();
+            if let Some(r) = self.between_borders(id, &border) {
+                let clip = self.out.clip(state.clip, &state.transform, Shape::Rect(r));
+                self.out.set(State { clip, ..state });
+            }
             self.background(style, &border, borders, paddings, true);
+            self.out.set(state);
             if style.background.clip.contains(&BoxArea::Text) {
                 self.text_background(id, &border, borders, paddings);
             }
@@ -615,6 +621,38 @@ impl<'a> Painter<'a> {
         }
     }
 
+    /// Backgrounds of cells that are painted after the borders that they share with others, as they or
+    /// their rows are positioned, must not cover these.
+    fn between_borders(&self, id: BoxId, border: &RRect) -> Option<Rect> {
+        let tree = &self.geo.layout.tree;
+        let n = tree.get(id);
+        if n.kind != Kind::Cell || n.style.text.border_collapse != tb_css::types::BorderCollapse::Collapse {
+            return None;
+        }
+        let mut at = id;
+        while matches!(tree.get(at).kind, Kind::Cell | Kind::Row | Kind::RowGroup) {
+            if self.is_apart(at) {
+                let b = self.sides(n.placed.as_ref()?.fragment.border);
+                return Some(border.rect.inset(b[0], b[1], b[2], b[3]));
+            }
+            at = self.geo.layout.placed(at)?.parent;
+        }
+        None
+    }
+
+    /// Paints something of a box that may lie outside of its content.
+    pub fn unclipped(&mut self, id: BoxId, f: impl FnOnce(&mut Self)) {
+        let state = self.out.state();
+        self.enter(id, false);
+        f(self);
+        self.out.set(state);
+    }
+
+    /// The padding of a box in pixels of the screen.
+    pub fn paddings(&self, id: BoxId) -> [f32; 4] {
+        self.geo.layout.placed(id).map_or([0.0; 4], |p| self.sides(p.fragment.padding))
+    }
+
     /// Rows and their groups show through the cells.
     fn row_backgrounds(&mut self, cell: BoxId, shape: &RRect) {
         let tree = &self.geo.layout.tree;
@@ -636,7 +674,8 @@ impl<'a> Painter<'a> {
             }
             // Only the part behind the cell.
             let state = self.out.state();
-            let clip = self.out.clip(state.clip, &state.transform, Shape::Rect(shape.rect));
+            let part = self.between_borders(cell, shape).unwrap_or(shape.rect);
+            let clip = self.out.clip(state.clip, &state.transform, Shape::Rect(part));
             self.out.set(State { clip, ..state });
             let whole = RRect::uniform(self.shape_of(id, &n.style).rect, 0.0);
             self.background(&n.style, &whole, [0.0; 4], [0.0; 4], true);

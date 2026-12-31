@@ -10,10 +10,23 @@ use std::cmp::Ordering;
 pub const MAX_LEN: usize = (1 << 29) - 24;
 const NONE: u32 = u32::MAX;
 
+/// So many bytes fit into the space that the other kinds need anyway.
+const SHORT: usize = 22;
+
 pub enum StrData {
+    /// Latin-1 as well, without memory of its own.
+    Short {
+        len: u8,
+        bytes: [u8; SHORT],
+    },
     Latin1(Box<[u8]>),
     Wide(Box<[u16]>),
-    Rope { left: StrId, right: StrId, len: u32, wide: bool },
+    Rope {
+        left: StrId,
+        right: StrId,
+        len: u32,
+        wide: bool,
+    },
 }
 
 pub struct JsStr {
@@ -35,7 +48,34 @@ pub(crate) enum IndexCache {
 
 impl Default for JsStr {
     fn default() -> Self {
-        JsStr::new(StrData::Latin1(Box::default()))
+        JsStr::new(StrData::latin1(&[]))
+    }
+}
+
+impl StrData {
+    #[inline]
+    pub(crate) fn latin1(b: &[u8]) -> StrData {
+        StrData::short(b).unwrap_or_else(|| StrData::Latin1(b.into()))
+    }
+    #[inline]
+    pub(crate) fn from_latin1(b: Vec<u8>) -> StrData {
+        StrData::short(&b).unwrap_or_else(|| StrData::Latin1(b.into_boxed_slice()))
+    }
+    #[inline]
+    fn short(b: &[u8]) -> Option<StrData> {
+        let mut bytes = [0; SHORT];
+        bytes.get_mut(..b.len())?.copy_from_slice(b);
+        Some(StrData::Short { len: b.len() as u8, bytes })
+    }
+    /// Two Latin-1 strings after each other, if the result is short.
+    #[inline]
+    pub(crate) fn short_of_two(a: &[u8], b: &[u8]) -> Option<StrData> {
+        let len = a.len() + b.len();
+        let mut bytes = [0; SHORT];
+        let (x, y) = bytes.get_mut(..len)?.split_at_mut(a.len());
+        x.copy_from_slice(a);
+        y.copy_from_slice(b);
+        Some(StrData::Short { len: len as u8, bytes })
     }
 }
 
@@ -45,6 +85,7 @@ impl JsStr {
     }
     pub fn len(&self) -> usize {
         match &self.data {
+            StrData::Short { len, .. } => *len as usize,
             StrData::Latin1(b) => b.len(),
             StrData::Wide(w) => w.len(),
             StrData::Rope { len, .. } => *len as usize,
@@ -59,6 +100,7 @@ impl JsStr {
     /// The contents. Ropes must have been flattened first.
     pub(crate) fn view(&self) -> StrView<'_> {
         match &self.data {
+            StrData::Short { len, bytes } => StrView::Latin1(&bytes[..*len as usize]),
             StrData::Latin1(b) => StrView::Latin1(b),
             StrData::Wide(w) => StrView::Wide(w),
             StrData::Rope { .. } => unreachable!("string rope read before flattening"),
@@ -68,7 +110,7 @@ impl JsStr {
         match &self.data {
             StrData::Latin1(b) => b.len(),
             StrData::Wide(w) => w.len() * 2,
-            StrData::Rope { .. } => 0,
+            StrData::Rope { .. } | StrData::Short { .. } => 0,
         }
     }
 }
@@ -320,6 +362,24 @@ impl StrBuf {
             }
         }
     }
+    pub fn push_int(&mut self, v: i32) {
+        let mut digits = [0; 11];
+        let mut at = digits.len();
+        let mut n = v.unsigned_abs();
+        loop {
+            at -= 1;
+            digits[at] = b'0' + (n % 10) as u8;
+            n /= 10;
+            if n == 0 {
+                break;
+            }
+        }
+        if v < 0 {
+            at -= 1;
+            digits[at] = b'-';
+        }
+        self.push_view(StrView::Latin1(&digits[at..]));
+    }
     pub fn push_view(&mut self, v: StrView<'_>) {
         match v {
             StrView::Latin1(b) => {
@@ -342,14 +402,14 @@ impl StrBuf {
         if self.is_wide { StrView::Wide(&self.wide) } else { StrView::Latin1(&self.narrow) }
     }
     pub(crate) fn into_data(self) -> StrData {
-        if self.is_wide { wide_data(self.wide) } else { StrData::Latin1(self.narrow.into_boxed_slice()) }
+        if self.is_wide { wide_data(self.wide) } else { StrData::from_latin1(self.narrow) }
     }
 }
 
 /// Canonicalises UTF-16 contents, narrowing when every unit is Latin-1.
 pub(crate) fn wide_data(w: Vec<u16>) -> StrData {
     if w.iter().all(|&u| u < 0x100) {
-        StrData::Latin1(w.iter().map(|&u| u as u8).collect())
+        StrData::from_latin1(w.iter().map(|&u| u as u8).collect())
     } else {
         StrData::Wide(w.into_boxed_slice())
     }
@@ -358,18 +418,18 @@ pub(crate) fn wide_data(w: Vec<u16>) -> StrData {
 /// Canonical copy of a view.
 pub(crate) fn view_data(v: StrView<'_>) -> StrData {
     match v {
-        StrView::Latin1(b) => StrData::Latin1(b.into()),
+        StrView::Latin1(b) => StrData::latin1(b),
         StrView::Wide(w) if w.iter().any(|&u| u > 0xff) => StrData::Wide(w.into()),
-        StrView::Wide(w) => StrData::Latin1(w.iter().map(|&u| u as u8).collect()),
+        StrView::Wide(w) => StrData::from_latin1(w.iter().map(|&u| u as u8).collect()),
     }
 }
 
 pub(crate) fn utf8_data(s: &str) -> StrData {
     if s.is_ascii() {
-        return StrData::Latin1(s.as_bytes().into());
+        return StrData::latin1(s.as_bytes());
     }
     if s.chars().all(|c| (c as u32) < 0x100) {
-        return StrData::Latin1(s.chars().map(|c| c as u32 as u8).collect());
+        return StrData::from_latin1(s.chars().map(|c| c as u32 as u8).collect());
     }
     StrData::Wide(s.encode_utf16().collect())
 }
@@ -453,6 +513,23 @@ mod tests {
         b.push_str("→");
         assert!(matches!(b.view(), StrView::Wide(_)));
         assert_eq!(b.view().to_rust(), "héllo→");
-        assert!(matches!(wide_data(vec![0x41, 0x42]), StrData::Latin1(_)));
+        assert!(matches!(wide_data(vec![0x41, 0x42]), StrData::Short { len: 2, .. }));
+    }
+
+    #[test]
+    fn short_strings() {
+        assert_eq!(std::mem::size_of::<StrData>(), 24);
+        for n in [0, 1, SHORT, SHORT + 1] {
+            let b = vec![b'x'; n];
+            let s = JsStr::new(StrData::latin1(&b));
+            assert_eq!((s.len(), s.view().to_rust()), (n, "x".repeat(n)));
+            assert_eq!(matches!(s.data, StrData::Short { .. }), n <= SHORT);
+        }
+        assert!(StrData::short_of_two(&[1; 12], &[2; 11]).is_none());
+        let mut b = StrBuf::new();
+        for i in [0, -1, 42, i32::MIN, i32::MAX] {
+            b.push_int(i);
+        }
+        assert_eq!(b.view().to_rust(), "0-142-21474836482147483647");
     }
 }

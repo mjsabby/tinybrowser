@@ -16,6 +16,7 @@ mod run;
 use crate::builtins;
 use crate::bytecode::{FuncProto, Source};
 use crate::compiler;
+use crate::hash::Map;
 use crate::heap::{Heap, Marker};
 use crate::object::*;
 use crate::regexp;
@@ -26,7 +27,7 @@ use promise::Job;
 pub use promise::PromiseState;
 use std::any::Any;
 use std::cell::Cell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -102,9 +103,9 @@ realm! {
     promise_proto, promise_ctor, regexp_proto, date_proto, map_proto, set_proto, weak_map_proto, weak_set_proto,
     weak_ref_proto, finalization_proto, array_buffer_proto, data_view_proto, typed_array_proto,
     /// `Array.prototype.values`, also the default array iterator.
-    array_values,
+    array_values, typed_array_values,
     array_iterator_next, map_entries, map_iterator_next, set_values, set_iterator_next, string_iterator,
-    string_iterator_next, generator_next,
+    string_iterator_next, regexp_iterator_next, helper_next, generator_next, generator_return, iterator_itself,
     array_ctor, array_to_string, has_instance, date_to_primitive, date_value_of, regexp_exec,
 }
 
@@ -202,7 +203,7 @@ pub struct Vm {
     pub(crate) sp: usize,
     pub(crate) frames: Vec<Frame>,
     pub realm: Realm,
-    pub(crate) lexicals: HashMap<NameKey, Lexical>,
+    pub(crate) lexicals: Map<NameKey, Lexical>,
     pub(crate) jobs: VecDeque<Job>,
     pub(crate) running_job: Option<Job>,
     /// Rejected promises nobody has handled yet.
@@ -214,7 +215,7 @@ pub struct Vm {
     native_depth: u32,
     /// `heap.proto_epoch` for which the built-in iterators were found intact.
     pub(crate) iter_epoch: u32,
-    pub(crate) symbols: HashMap<StrId, SymId>,
+    pub(crate) symbols: Map<StrId, SymId>,
     roots: Vec<Weak<Cell<Value>>>,
     pub(crate) host_classes: Vec<HostClass>,
     pub host: Box<dyn Host>,
@@ -261,7 +262,7 @@ impl Vm {
             sp: 1,
             frames: Vec::with_capacity(64),
             realm: Realm::default(),
-            lexicals: HashMap::new(),
+            lexicals: Map::default(),
             jobs: VecDeque::new(),
             running_job: None,
             rejections: Vec::new(),
@@ -269,7 +270,7 @@ impl Vm {
             gc_blocked: 0,
             native_depth: 0,
             iter_epoch: 0,
-            symbols: HashMap::new(),
+            symbols: Map::default(),
             roots: Vec::new(),
             host_classes: Vec::new(),
             host,
@@ -295,6 +296,7 @@ impl Vm {
             regexp_epoch: 0,
         };
         builtins::init(&mut vm);
+        vm.watch_intrinsics();
         vm
     }
 

@@ -1,0 +1,3 @@
+> eval f.a.name = 'new'; log(show(f.a), show(f.new))
+-input new input new
++undefined input new

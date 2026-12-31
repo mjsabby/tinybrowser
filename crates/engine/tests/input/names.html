@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>T</title></head><body>
+<form id="f" name="main"><input name="a" id="a1" value="1"><input id="b" value="2"><select name="s"><option>x<option selected>y</select>
+<input type="radio" name="r" value="p"><input type="radio" name="r" value="q" checked><input name="title" value="own"><button name="go">Go</button><input type="image" name="pic" alt=""></form>
+<input form="f" name="far" value="9"><form id="g"><input name="z"></form>
+<script src="log.js"></script><script>
+const f = document.querySelector('#f'), show = (v) => v?.length !== undefined && !v.nodeType ? [...v].map((n) => n.value).join('+') : v?.nodeType ? v.localName + ' ' + (v.name || v.id) : String(v);
+let s;</script></body></html>

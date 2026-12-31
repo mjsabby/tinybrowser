@@ -1,0 +1,24 @@
+> eval log(show(f.a), show(f.a1), show(f.b), show(f.s), show(f.r), f.r.value)
+input a input a input b select s p+q q
+> eval log(show(f.title), show(f.go), show(f.pic), show(f.far), show(f.z), show(f.nothing))
+input title button go undefined input far undefined undefined
+> eval log(f.length, show(f[0]), show(f[2]), show(f[99]), [...f].map(show).join())
+8 input a select s undefined input a,input b,select s,input r,input r,input title,button go,input far
+> eval log('a' in f, 'nothing' in f, 0 in f, 99 in f, typeof f.submit, f.id, f.name)
+true false true false function f main
+> eval s = f.s; log(s[0].text, s[1].text, String(s[2]), s.length, [...s].length, s.value)
+x y undefined 2 2 y
+> eval f.own = 5; log(f.own, Object.keys(f).slice(0, 3).join(), delete f.own, f.own)
+5 0,1,2 true 
+> eval f.a.name = 'new'; log(show(f.a), show(f.new))
+input new input new
+> eval f.insertAdjacentHTML('beforeend', '<input name="late">'); log(show(f.late), f.length)
+input late 9
+> eval log(show(document.forms.main), show(document.forms.g), show(document.forms[1].z), document.forms.length)
+form main form g input z 2
+> eval log(f instanceof HTMLFormElement, f.contains(f.b), f.matches('form'), f.closest('body') === document.body, new FormData(f).get('b'))
+true true true true 
+> eval { const h = document.createElement('form'); h.append(f.b); document.body.append(h); log(show(h.b), show(f.b), h[0] === h.b) }
+input b undefined true
+> eval { const e = Object.entries({ ...f }).length; log(e > 0, JSON.stringify(Object.getOwnPropertyNames(s))) }
+true ["0","1"]

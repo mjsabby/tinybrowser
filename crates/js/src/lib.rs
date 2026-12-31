@@ -11,6 +11,7 @@ pub mod bigint;
 mod builtins;
 pub mod bytecode;
 pub mod compiler;
+mod hash;
 pub mod heap;
 pub mod names;
 pub mod numconv;

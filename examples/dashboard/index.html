@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sales</title>
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#f6f6f5">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f6f6f5, #101010);
+    --surface: light-dark(#ffffff, #191919);
+    --text: light-dark(#191919, #efefef);
+    --quiet: light-dark(#666666, #9c9c9c);
+    --grid: light-dark(#e8e8e6, #2c2c2c);
+    --edge: light-dark(#dededb, #303030);
+    --series-1: light-dark(#257de0, #338ced);
+    --series-2: light-dark(#f47230, #e76624);
+    --series-3: light-dark(#00b894, #00a888);
+    --good: light-dark(#006c10, #0aac23);
+    --bad: light-dark(#b52a2b, #eb6263);
+    font: 14px/1.45 system-ui, sans-serif;
+    color: var(--text);
+    background: var(--page);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { max-width: 1160px; margin: auto; padding: 24px clamp(12px, 3vw, 32px) 40px; }
+  h1 { font-size: 24px; line-height: 1.2; }
+  h2 { font-size: 15px; }
+  .quiet { color: var(--quiet); }
+  .number { text-align: end; font-variant-numeric: tabular-nums; }
+
+  form {
+    display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0;
+    label { display: grid; gap: 4px; font-size: 12px; color: var(--quiet); }
+    select, input {
+      font: inherit; font-size: 14px; color: var(--text); background: var(--surface);
+      padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px;
+      &:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
+    }
+  }
+
+  main { display: grid; gap: 16px; grid-template-columns: repeat(12, minmax(0, 1fr)); container-type: inline-size; }
+  main > * { grid-column: 1 / -1; }
+  section {
+    background: var(--surface); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px;
+    display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  }
+  #figures {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px;
+    strong { display: block; font-size: 28px; font-weight: 600; line-height: 1.25; }
+    small { font-size: 12px; }
+    .better { color: var(--good); }
+    .worse { color: var(--bad); }
+  }
+  @container (width > 820px) {
+    #categories { grid-column: span 5; }
+    #hours { grid-column: span 7; }
+  }
+
+  .chart { position: relative; touch-action: pan-y; }
+  .chart svg, .chart canvas { display: block; width: 100%; }
+  .chart text { fill: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .chart text.value { fill: var(--text); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+  .key { display: inline-block; width: 14px; height: 2px; border-radius: 1px; margin-inline-end: 6px; vertical-align: middle; }
+  .bar:is(:hover, :focus-visible) path { filter: brightness(1.12); }
+  .bar:focus-visible { outline: 2px solid var(--series-1); }
+
+  #tip {
+    position: fixed; inset: auto; left: 0; top: 0; border: 1px solid var(--edge); border-radius: 8px; padding: 8px 10px;
+    background: var(--surface); color: var(--text); font-size: 13px; pointer-events: none;
+    box-shadow: 0 4px 16px rgb(0 0 0 / .16);
+    p { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+    b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  }
+
+  details summary { cursor: pointer; font-size: 13px; color: var(--quiet); }
+  .scroll { overflow: auto; max-height: 340px; }
+  table {
+    border-collapse: collapse; width: 100%; font-size: 13px;
+    th, td { padding: 6px 10px; border-bottom: 1px solid var(--grid); text-align: start; white-space: nowrap; }
+    .number { text-align: end; }
+    thead th { position: sticky; top: 0; background: var(--surface); font-weight: 600; }
+    button { all: unset; cursor: pointer; &:focus-visible { outline: 2px solid var(--series-1); } }
+    th[aria-sort] button::after { content: ' ↑'; }
+    th[aria-sort='descending'] button::after { content: ' ↓'; }
+    tbody tr:hover { background: color-mix(in srgb, var(--series-1) 7%, transparent); }
+  }
+</style>
+</head>
+<body>
+<h1>Sales</h1>
+<p class="quiet" id="about"></p>
+
+<form id="filters">
+  <label>Period
+    <select name="days">
+      <option value="30">Last 30 days</option>
+      <option value="90" selected>Last 90 days</option>
+      <option value="365">Whole year</option>
+    </select>
+  </label>
+  <label>Region <select name="region"><option value="-1">All regions</option></select></label>
+  <label>Products <input name="search" type="search" placeholder="Name or category"></label>
+</form>
+
+<main>
+  <div id="figures"></div>
+  <section id="trend">
+    <h2></h2>
+    <div class="legend"></div>
+    <div class="chart" tabindex="0" role="img"></div>
+    <details><summary>As a table</summary><div class="scroll"></div></details>
+  </section>
+  <section id="categories">
+    <h2>Revenue by category</h2>
+    <div class="chart"></div>
+  </section>
+  <section id="hours">
+    <h2>Orders by weekday and hour</h2>
+    <div class="chart"><canvas></canvas></div>
+    <details><summary>As a table</summary><div class="scroll"></div></details>
+  </section>
+  <section id="products">
+    <h2>Products</h2>
+    <div class="scroll"><table><thead><tr></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<div id="tip" popover="manual"></div>
+
+<script type="module">
+const DAY = 864e5, WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const short = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const whole = new Intl.NumberFormat('en-US');
+const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+const date = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const $ = (selector, inside = document) => inside.querySelector(selector);
+
+// ---- data: one array for each column. The application can provide them as `host.sales()`.
+
+const data = globalThis.host?.sales ? await host.sales() : simulated();
+const { regions, products, time, region, product, value, returned } = data;
+const categories = [...new Set(products.map((p) => p.category))].sort();
+const last = Math.ceil(time.reduce((a, b) => Math.max(a, b)) / DAY) * DAY;
+
+function simulated() {
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const kinds = { Audio: 90, Books: 18, Garden: 45, Kitchen: 60, Lighting: 75, Office: 40, Sports: 55, Toys: 28 };
+  const names = ['Basic', 'Compact', 'Classic', 'Plus', 'Max'];
+  const products = Object.entries(kinds).flatMap(([category, price]) =>
+    names.map((n, i) => ({ name: `${category} ${n}`, category, price: price * (0.6 + i * 0.45) })));
+  const count = 40000, start = Date.UTC(2025, 0, 1);
+  const out = {
+    source: 'Simulated orders', regions: ['North', 'South', 'West'], products,
+    time: new Float64Array(count), region: new Int32Array(count), product: new Int32Array(count),
+    value: new Float64Array(count), returned: new Uint8Array(count),
+  };
+  for (let i = 0; i < count; i++) {
+    // More orders towards the end of the year, in the evening and on weekends.
+    const day = Math.floor(365 * random() ** 0.8), hour = Math.floor(24 * (1 - Math.abs(random() + random() - 1.15) / 1.15));
+    const weekend = [0, 6].includes(new Date(start + day * DAY).getUTCDay());
+    out.time[i] = start + (day - (weekend || random() < 0.8 ? 0 : day % 7 < 2 ? 0 : 1)) * DAY + Math.min(23, hour) * 36e5;
+    out.region[i] = random() < 0.5 ? 0 : random() < 0.6 ? 1 : 2;
+    const p = out.product[i] = Math.floor(products.length * random() ** 1.3);
+    out.value[i] = Math.round(products[p].price * (1 + Math.floor(random() * 3)) * (0.9 + random() * 0.2) * 100) / 100;
+    out.returned[i] = random() < 0.03 + (p % 5) * 0.012 ? 1 : 0;
+  }
+  return out;
+}
+
+// ---- what is shown
+
+const filters = $('#filters');
+for (const [i, name] of regions.entries()) filters.region.append(new Option(name, i));
+
+/** Sums for the orders that the filters let through. */
+function select() {
+  const days = +filters.days.value, only = +filters.region.value, text = filters.search.value.trim().toLowerCase();
+  const wanted = products.map((p) => p.name.toLowerCase().includes(text) || p.category.toLowerCase().includes(text));
+  const from = last - days * DAY, before = from - days * DAY;
+  const step = days > 100 ? 7 : 1, steps = Math.ceil(days / step);
+  const sums = () => ({ revenue: 0, orders: 0, returned: 0 });
+  const out = {
+    days, from, step, steps, now: sums(), then: sums(),
+    series: regions.map((name, i) => ({ name, i, values: new Float64Array(steps) })).filter((s) => only < 0 || s.i === only),
+    categories: new Map(categories.map((c) => [c, 0])),
+    hours: new Float64Array(7 * 24),
+    products: products.map((p) => ({ ...p, ...sums() })),
+  };
+  for (let i = 0; i < time.length; i++) {
+    const t = time[i], p = product[i];
+    if (t < before || (only >= 0 && region[i] !== only) || !wanted[p]) continue;
+    const sum = t < from ? out.then : out.now;
+    sum.revenue += value[i];
+    sum.orders++;
+    sum.returned += returned[i];
+    if (t < from) continue;
+    out.series.find((s) => s.i === region[i]).values[Math.floor((t - from) / DAY / step)] += value[i];
+    out.categories.set(products[p].category, out.categories.get(products[p].category) + value[i]);
+    const at = new Date(t);
+    out.hours[((at.getUTCDay() + 6) % 7) * 24 + at.getUTCHours()]++;
+    const row = out.products[p];
+    row.revenue += value[i];
+    row.orders++;
+    row.returned += returned[i];
+  }
+  out.products = out.products.filter((p) => p.orders > 0);
+  return out;
+}
+
+// ---- small helpers for elements
+
+function make(name, attributes = {}, ...children) {
+  const e = document.createElement(name);
+  for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+  e.append(...children);
+  return e;
+}
+function draw(name, attributes = {}, ...children) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+  e.append(...children);
+  return e;
+}
+function table(heads, rows) {
+  const cells = (kind, row) => make('tr', {}, ...row.map((c, i) => make(kind, i ? { class: 'number' } : {}, c)));
+  return make('table', {}, make('thead', {}, cells('th', heads)), make('tbody', {}, ...rows.map((r) => cells('td', r))));
+}
+/** Round numbers from 0 to at least `max`. */
+function ticks(max) {
+  const raw = Math.max(max, 1) / 4, power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].find((m) => m * power >= raw) * power;
+  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
+}
+
+const tip = $('#tip');
+/** Shows a heading and rows of `[value, label, colour?]` next to a place in the window. */
+function tell(x, y, heading, rows) {
+  tip.replaceChildren(make('div', { class: 'quiet' }, heading), ...rows.map(([v, label, color]) => {
+    const text = make('span', { class: 'quiet' }, label);
+    if (color) text.prepend(make('span', { class: 'key', style: `background: ${color}` }));
+    return make('p', {}, text, make('b', {}, v));
+  }));
+  tip.showPopover();
+  const { width, height } = tip.getBoundingClientRect();
+  const left = x + 14 + width > innerWidth ? x - 14 - width : x + 14;
+  tip.style.translate = `${Math.max(4, left)}px ${Math.max(4, Math.min(y - height / 2, innerHeight - height - 4))}px`;
+}
+const untell = () => tip.hidePopover();
+
+// ---- the parts of the page
+
+function figures({ days, now, then }) {
+  const average = (s) => (s.orders ? s.revenue / s.orders : 0), returns = (s) => (s.orders ? s.returned / s.orders : 0);
+  const list = [
+    ['Revenue', '$' + short.format(now.revenue), now.revenue / then.revenue - 1, true],
+    ['Orders', whole.format(now.orders), now.orders / then.orders - 1, true],
+    ['Average order', money.format(average(now)), average(now) / average(then) - 1, true],
+    ['Returned', percent.format(returns(now)), returns(now) / returns(then) - 1, false],
+  ];
+  $('#figures').replaceChildren(...list.map(([label, text, change, isGood]) => {
+    const known = Number.isFinite(change) && then.orders > 0;
+    const sign = change > 0 ? '▲' : '▼', kind = known && change > 0 === isGood ? 'better' : 'worse';
+    const note = known
+      ? make('small', {}, make('span', { class: kind }, `${sign} ${percent.format(Math.abs(change))}`), ` vs. ${days} days before`)
+      : make('small', { class: 'quiet' }, `${days} days`);
+    return make('section', { style: 'gap: 2px' }, make('span', { class: 'quiet' }, label), make('strong', {}, text), note);
+  }));
+}
+
+function trend({ from, step, steps, series }) {
+  const box = $('#trend'), chart = $('.chart', box), width = chart.clientWidth, height = 260;
+  const name = step === 1 ? 'day' : 'week', day = (i) => date.format(from + i * step * DAY);
+  $('h2', box).textContent = `Revenue per ${name}`;
+  chart.ariaLabel = `Lines: revenue per ${name} for ${series.map((s) => s.name).join(', ')}`;
+  const color = (s) => `var(--series-${s.i + 1})`;
+  $('.legend', box).replaceChildren(...(series.length < 2 ? [] : series.map((s) =>
+    make('span', {}, make('span', { class: 'key', style: `background: ${color(s)}` }), s.name))));
+
+  const marks = ticks(Math.max(...series.flatMap((s) => [...s.values]))), top = marks.at(-1);
+  const left = 44, right = width - 52, bottom = height - 24;
+  const x = (i) => left + ((right - left) * i) / Math.max(1, steps - 1), y = (v) => bottom - ((bottom - 10) * v) / top;
+  const root = draw('svg', { height, viewBox: `0 0 ${width} ${height}` });
+  for (const v of marks) {
+    root.append(
+      draw('line', { x1: left, x2: right, y1: y(v), y2: y(v), stroke: 'var(--grid)' }),
+      draw('text', { x: left - 8, y: y(v) + 4, 'text-anchor': 'end' }, v ? '$' + short.format(v) : '0'));
+  }
+  const every = Math.ceil(steps / Math.max(2, Math.floor(width / 110)));
+  for (let i = 0; i < steps - every / 2; i += every) root.append(draw('text', { x: x(i), y: height - 6, 'text-anchor': i ? 'middle' : 'start' }, day(i)));
+  const ends = [];
+  for (const s of series) {
+    const path = Array.from(s.values, (v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+    root.append(draw('path', { d: path, fill: 'none', stroke: color(s), 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    // Names at the ends, as long as they do not touch.
+    const at = y(s.values.at(-1)) + 4;
+    if (ends.every((e) => Math.abs(e - at) > 14)) root.append(draw('text', { x: right + 8, y: at, class: 'value' }, s.name));
+    ends.push(at);
+  }
+  const cross = draw('g', { visibility: 'hidden' }, draw('line', { y1: 10, y2: bottom, stroke: 'var(--quiet)' }),
+    ...series.map((s) => draw('circle', { r: 4, fill: color(s), stroke: 'var(--surface)', 'stroke-width': 2 })));
+  root.append(cross);
+  chart.replaceChildren(root);
+
+  let current = steps - 1;
+  const show = (i) => {
+    current = Math.max(0, Math.min(steps - 1, i));
+    cross.setAttribute('visibility', 'visible');
+    cross.setAttribute('transform', `translate(${x(current)} 0)`);
+    series.forEach((s, k) => cross.children[k + 1].setAttribute('cy', y(s.values[current])));
+    const at = chart.getBoundingClientRect(), sorted = series.toSorted((a, b) => b.values[current] - a.values[current]);
+    tell(at.x + x(current), at.y + height / 2, (step === 1 ? '' : 'Week from ') + day(current),
+      sorted.map((s) => [money.format(s.values[current]), s.name, color(s)]));
+  };
+  const hide = () => { cross.setAttribute('visibility', 'hidden'); untell(); };
+  chart.onpointermove = chart.onpointerdown = (e) =>
+    show(Math.round(((e.clientX - chart.getBoundingClientRect().x - left) / (right - left)) * (steps - 1)));
+  chart.onpointerleave = chart.onblur = hide;
+  chart.onkeydown = (e) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (by) { show(current + by); e.preventDefault(); }
+  };
+  $('.scroll', box).replaceChildren(table([name === 'day' ? 'Day' : 'Week from', ...series.map((s) => s.name)],
+    Array.from({ length: steps }, (_, i) => [day(i), ...series.map((s) => money.format(s.values[i]))])));
+}
+
+function bars({ categories, now }) {
+  const chart = $('#categories .chart'), width = chart.clientWidth, row = 30;
+  const list = [...categories].sort((a, b) => b[1] - a[1]), most = Math.max(1, list[0][1]), left = 68, right = width - 58;
+  const root = draw('svg', { height: list.length * row, viewBox: `0 0 ${width} ${list.length * row}`, role: 'list' });
+  for (const [i, [name, sum]] of list.entries()) {
+    const w = Math.max(2, ((right - left) * sum) / most), y = i * row + 6, r = Math.min(4, w);
+    const share = percent.format(now.revenue ? sum / now.revenue : 0);
+    const g = draw('g', { class: 'bar', tabindex: 0, role: 'listitem', 'aria-label': `${name}: ${money.format(sum)}, ${share}` },
+      draw('rect', { y: i * row, width, height: row, fill: 'transparent' }),
+      draw('text', { x: left - 8, y: y + 13, 'text-anchor': 'end' }, name),
+      draw('path', { d: `M${left} ${y}h${w - r}a${r} ${r} 0 0 1 ${r} ${r}v${18 - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${r - w}z`, fill: 'var(--series-1)' }),
+      draw('text', { x: left + w + 6, y: y + 13, class: 'value' }, '$' + short.format(sum)));
+    const show = () => {
+      const at = g.getBoundingClientRect();
+      tell(at.x + left + w / 2, at.y - 30, name, [[money.format(sum), 'Revenue'], [share, 'Share']]);
+    };
+    g.addEventListener('pointerenter', show);
+    g.addEventListener('focus', show);
+    g.addEventListener('pointerleave', untell);
+    g.addEventListener('blur', untell);
+    root.append(g);
+  }
+  chart.replaceChildren(root);
+}
+
+const isDark = matchMedia('(prefers-color-scheme: dark)');
+// One hue; what is close to nothing is close to the background.
+const RAMP = ['#cce3fd', '#b6d5f8', '#9dc8f7', '#84b9f3', '#6aabf1', '#519ced', '#338ced', '#257de0', '#2370cd', '#1b64be', '#1757ac', '#0f4a96', '#0e3d7e'];
+
+function hours({ hours }) {
+  const chart = $('#hours .chart'), canvas = $('canvas', chart), width = chart.clientWidth, left = 36, cell = (width - left) / 24, row = 28;
+  const height = 7 * row + 20, most = Math.max(1, ...hours), ramp = isDark.matches ? RAMP.toReversed() : RAMP;
+  const style = getComputedStyle(chart), quiet = getComputedStyle($('#about')).color;
+  canvas.style.height = `${height}px`;
+  canvas.width = Math.round(width * devicePixelRatio);
+  canvas.height = Math.round(height * devicePixelRatio);
+  const c = canvas.getContext('2d');
+  const paint = (over = -1) => {
+    c.reset();
+    c.scale(devicePixelRatio, devicePixelRatio);
+    c.font = `12px ${style.fontFamily}`;
+    c.fillStyle = quiet;
+    WEEKDAYS.forEach((d, i) => c.fillText(d, 0, i * row + 18));
+    c.textAlign = 'center';
+    for (let h = 0; h < 24; h += 3) c.fillText(`${h}:00`, left + (h + 0.5) * cell, height - 4);
+    hours.forEach((n, i) => {
+      c.fillStyle = ramp[Math.round((n / most) * (ramp.length - 1))];
+      c.beginPath();
+      c.roundRect(left + (i % 24) * cell + 1, Math.floor(i / 24) * row + 1, cell - 2, row - 2, 3);
+      c.fill();
+      if (i === over) { c.strokeStyle = style.color; c.lineWidth = 2; c.stroke(); }
+    });
+  };
+  paint();
+  canvas.onpointermove = (e) => {
+    const h = Math.floor((e.offsetX - left) / cell), d = Math.floor(e.offsetY / row);
+    if (h < 0 || h > 23 || d < 0 || d > 6) return canvas.onpointerleave();
+    paint(d * 24 + h);
+    tell(e.clientX, e.clientY - 40, `${WEEKDAYS[d]}, ${h}:00 to ${h + 1}:00`, [[whole.format(hours[d * 24 + h]), 'Orders']]);
+  };
+  canvas.onpointerleave = () => { paint(); untell(); };
+  $('#hours .scroll').replaceChildren(table(['Hour', ...WEEKDAYS],
+    Array.from({ length: 24 }, (_, h) => [`${h}:00`, ...WEEKDAYS.map((_, d) => whole.format(hours[d * 24 + h]))])));
+}
+
+const columns = [
+  ['Product', (p) => p.name], ['Category', (p) => p.category], ['Orders', (p) => p.orders, whole.format],
+  ['Revenue', (p) => p.revenue, money.format], ['Returned', (p) => p.returned / p.orders, percent.format],
+];
+let sorted = { by: 3, down: true };
+function list({ products }) {
+  const { by, down } = sorted, of = columns[by][1];
+  const compare = new Intl.Collator('en').compare;
+  const rows = products.toSorted((a, b) => (typeof of(a) === 'number' ? of(a) - of(b) : compare(of(a), of(b))) * (down ? -1 : 1));
+  $('#products thead tr').replaceChildren(...columns.map(([name, , format], i) => {
+    const button = make('button', { type: 'button' }, name);
+    button.onclick = () => { sorted = { by: i, down: i === by ? !down : !!format }; list(shown); };
+    const head = make('th', { scope: 'col', class: format ? 'number' : '' }, button);
+    if (i === by) head.ariaSort = down ? 'descending' : 'ascending';
+    return head;
+  }));
+  $('#products tbody').replaceChildren(...rows.map((p) =>
+    make('tr', {}, ...columns.map(([, get, format]) => make('td', { class: format ? 'number' : '' }, format ? format(get(p)) : get(p))))));
+}
+
+let shown;
+function charts() { trend(shown); bars(shown); hours(shown); }
+function update() {
+  shown = select();
+  $('#about').textContent = `${data.source ?? 'Orders'}, ${date.format(shown.from)} to ${date.format(last - DAY)}, ${new Date(last - DAY).getUTCFullYear()}`;
+  untell();
+  figures(shown);
+  charts();
+  list(shown);
+}
+filters.oninput = update;
+filters.onsubmit = (e) => e.preventDefault();
+isDark.onchange = charts;
+let width = 0;
+new ResizeObserver(([e]) => { if (e.contentRect.width !== width) { width = e.contentRect.width; charts(); } }).observe($('main'));
+update();
+</script>
+</body>
+</html>

@@ -127,3 +127,30 @@ macro_rules! cases {
 }
 
 cases! { language classes generators_async builtins data regexp dates_intl dates_zones engine }
+
+/// Nothing goes wrong if they are not, but everything takes longer.
+#[test]
+fn shortcuts_are_taken() {
+    let mut vm = Vm::new(Box::new(Recorder::default()));
+    assert!(vm.intrinsics_intact());
+    // Further properties of prototypes do not matter, other iterators do.
+    assert!(vm.eval("a", "class A { *[Symbol.iterator]() {} }; Array.prototype.last = 1;").is_ok());
+    assert!(vm.intrinsics_intact());
+    let changes = [
+        ("Array.prototype[Symbol.iterator]", "function* () {}"),
+        ("[][Symbol.iterator]().__proto__.next", "() => ({ done: true })"),
+        ("Set.prototype[Symbol.iterator]", "Set.prototype.entries"),
+        ("Date.prototype.valueOf", "() => 1"),
+    ];
+    for (what, with) in changes {
+        // Twice, since the second time is remembered.
+        for _ in 0..2 {
+            assert!(
+                vm.eval("b", &format!("(() => {{ const p = {what}; {what} = {with}; globalThis.old = p }})()")).is_ok()
+            );
+            assert!(!vm.intrinsics_intact(), "{what}");
+            assert!(vm.eval("c", &format!("{what} = old")).is_ok());
+            assert!(vm.intrinsics_intact(), "{what}");
+        }
+    }
+}

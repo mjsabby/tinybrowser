@@ -1150,8 +1150,21 @@ impl Styler {
         cascade.run(&mut style);
         let is_root = pseudo.is_none() && doc.parent(node) == Some(Document::ROOT);
         fix_up(&mut style, parent, is_root, &self.device);
+        // Closed lists have lines of a normal height as long as they look like those of the system.
+        if pseudo.is_none()
+            && style.font.line_height != LineHeight::Normal
+            && style.boxes.appearance != Appearance::None
+            && doc.element(node).is_some_and(is_closed_list)
+        {
+            Rc::make_mut(&mut style.font).line_height = LineHeight::Normal;
+        }
         (style, cell.get())
     }
+}
+
+fn is_closed_list(e: &tb_dom::Element) -> bool {
+    let size = || e.attribute(names::SIZE).and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
+    e.namespace == Namespace::Html && e.name == names::SELECT && !e.has_attribute(names::MULTIPLE) && size() < 2
 }
 
 /// Inherited values of the parent have changed.

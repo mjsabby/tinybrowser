@@ -16,34 +16,99 @@ impl Vm {
     /// Whether the built-in iteration protocol (and `Date` conversion) is
     /// unmodified. The check is redone only after prototypes changed.
     #[inline]
-    pub(crate) fn intrinsics_intact(&mut self) -> bool {
+    #[doc(hidden)]
+    pub fn intrinsics_intact(&mut self) -> bool {
         self.iter_epoch == self.heap.proto_epoch || self.check_intrinsics()
     }
-    #[cold]
-    fn check_intrinsics(&mut self) -> bool {
+    /// Where shortcuts are used instead of these methods, with their original values.
+    fn shortcuts(&self) -> Vec<(ObjId, PropKey, ObjId)> {
         let r = &self.realm;
         let iterator: PropKey = sym::ITERATOR.into();
         let next: PropKey = names::NEXT.into();
-        let checks = [
+        let mut out = vec![
             (r.array_proto, iterator, r.array_values),
-            (r.typed_array_proto, iterator, r.array_values),
-            (r.array_iterator_proto, next, r.array_iterator_next),
             (r.map_proto, iterator, r.map_entries),
-            (r.map_iterator_proto, next, r.map_iterator_next),
             (r.set_proto, iterator, r.set_values),
-            (r.set_iterator_proto, next, r.set_iterator_next),
             (r.string_proto, iterator, r.string_iterator),
-            (r.string_iterator_proto, next, r.string_iterator_next),
-            (r.generator_proto, next, r.generator_next),
+            (r.generator_proto, names::RETURN.into(), r.generator_return),
             (r.date_proto, sym::TO_PRIMITIVE.into(), r.date_to_primitive),
             (r.date_proto, names::VALUE_OF.into(), r.date_value_of),
         ];
-        let ok =
-            checks.iter().all(|&(o, k, want)| self.heap.get_own(o, k).is_some_and(|p| p.value == Value::object(want)));
+        let iterators = [
+            (r.array_iterator_proto, r.array_iterator_next),
+            (r.map_iterator_proto, r.map_iterator_next),
+            (r.set_iterator_proto, r.set_iterator_next),
+            (r.string_iterator_proto, r.string_iterator_next),
+            (r.regexp_iterator_proto, r.regexp_iterator_next),
+            (r.helper_proto, r.helper_next),
+            (r.generator_proto, r.generator_next),
+        ];
+        out.extend(iterators.iter().flat_map(|&(p, f)| [(p, next, f), (p, iterator, r.iterator_itself)]));
+        out.extend(r.typed_protos.iter().map(|&p| (p, iterator, r.typed_array_values)));
+        out
+    }
+
+    /// Has to be done once, so that changes are noticed.
+    pub(crate) fn watch_intrinsics(&mut self) {
+        let r = &self.realm;
+        let more = [r.regexp_proto, r.iterator_proto, r.typed_array_proto];
+        for o in self.shortcuts().into_iter().map(|s| s.0).chain(more) {
+            self.heap[o].flags |= flag::WATCHED;
+        }
+    }
+
+    #[cold]
+    fn check_intrinsics(&mut self) -> bool {
+        let shortcuts = self.shortcuts();
+        // Methods can be inherited, but not from anything that a script has put in between.
+        let heap = &mut self.heap;
+        let mut find = |mut o: ObjId, k| loop {
+            match heap.get_own(o, k) {
+                Some(p) => return Some(p.value),
+                None => o = heap.proto_of(o)?,
+            }
+        };
+        let ok = shortcuts.into_iter().all(|(o, k, want)| find(o, k) == Some(Value::object(want)));
         if ok {
             self.iter_epoch = self.heap.proto_epoch;
         }
         ok
+    }
+
+    /// How to step an iterator without calling its methods, if it is a built-in one as it was made.
+    pub(crate) fn iterator_shortcut(&mut self, o: ObjId) -> Option<Value> {
+        let r = &self.realm;
+        let ob = &self.heap[o];
+        let is_plain = |o: ObjId| self.heap[self.heap[o].shape].props.is_empty();
+        let proto = self.heap.proto_of(o)?;
+        let state = match &ob.kind {
+            Kind::Iter(_) => {
+                let known = [
+                    r.array_iterator_proto,
+                    r.map_iterator_proto,
+                    r.set_iterator_proto,
+                    r.string_iterator_proto,
+                    r.regexp_iterator_proto,
+                    r.helper_proto,
+                ];
+                known.contains(&proto).then_some(Value::NULL)
+            }
+            Kind::Coroutine(c) if c.is_plain_generator() && c.state != coroutine::State::Running => {
+                // Between them is the `prototype` of the function.
+                let g = r.generator_proto;
+                let known = proto == g || is_plain(proto) && self.heap.proto_of(proto) == Some(g);
+                known.then_some(Value::TRUE)
+            }
+            _ => None,
+        };
+        state.filter(|_| is_plain(o)).filter(|_| self.intrinsics_intact())
+    }
+
+    /// Whether these are the arguments of a function as they were passed.
+    fn is_plain_arguments(&mut self, o: ObjId, count: usize) -> bool {
+        let values = Value::object(self.realm.array_values);
+        let mut is = |k: PropKey, v| self.heap.get_own(o, k).is_some_and(|p| p.value == v);
+        is(names::LENGTH.into(), Value::index(count)) && is(sym::ITERATOR.into(), values)
     }
 
     /// Opens an iteration over `v`.
@@ -61,7 +126,12 @@ impl Vm {
                     Kind::TypedArray(t) if plain && proto == Some(self.realm.typed_protos[t.ty as usize]) => {
                         return Ok((v, Value::ZERO));
                     }
-                    Kind::Arguments(_) => return Ok((v, Value::ZERO)),
+                    Kind::Arguments(a) => {
+                        let n = a.len();
+                        if self.is_plain_arguments(o, n) {
+                            return Ok((v, Value::ZERO));
+                        }
+                    }
                     Kind::Map(_) if plain && proto == Some(self.realm.map_proto) => {
                         let it = self.map_iterator(o, IterKind::Entries);
                         return Ok((it, Value::NULL));
@@ -70,8 +140,11 @@ impl Vm {
                         let it = self.map_iterator(o, IterKind::Values);
                         return Ok((it, Value::NULL));
                     }
-                    Kind::Iter(_) if plain => return Ok((v, Value::NULL)),
-                    Kind::Coroutine(c) if plain && c.is_plain_generator() => return Ok((v, Value::TRUE)),
+                    Kind::Iter(_) | Kind::Coroutine(_) => {
+                        if let Some(state) = self.iterator_shortcut(o) {
+                            return Ok((v, state));
+                        }
+                    }
                     _ => {}
                 }
             }

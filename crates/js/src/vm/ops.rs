@@ -34,7 +34,8 @@ pub(crate) fn js_pow(a: f64, b: f64) -> f64 {
     if b.is_nan() || (a.abs() == 1.0 && b.is_infinite()) {
         return f64::NAN;
     }
-    if b.fract() == 0.0 && b.abs() <= 1024.0 { a.powi(b as i32) } else { a.powf(b) }
+    // Multiplying again and again would not be exact, not even for powers of ten.
+    if b == 2.0 { a * a } else { a.powf(b) }
 }
 
 fn number_op(op: Arith, a: f64, b: f64) -> Value {
@@ -227,8 +228,8 @@ impl Vm {
             }
             return self.heap.str_from_view_owned(StrView::Latin1(&buf[at..]));
         }
-        let s = numconv::number_to_string(v.as_num());
-        self.heap.new_str(&s)
+        let s = numconv::NumberText::new(v.as_num());
+        self.heap.str_from_view_owned(StrView::Latin1(s.as_bytes()))
     }
 
     #[inline]

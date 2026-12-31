@@ -87,3 +87,78 @@ console.log([..."a\u{1F600}b"].length, "\u{1F600}".length, '\x41\u0042');
   console.log(Object.keys(o).length, a.length);
   (function () { arguments[1e9] = 1; console.log(Object.keys(arguments).join(), arguments.length); })(1);
 }
+
+// Changed iterators are used.
+{
+  const a = [1, 2, 3], old = Array.prototype[Symbol.iterator], next = Object.getPrototypeOf([][Symbol.iterator]());
+  const show = () => { const [x] = a; const out = [...a]; for (const y of a) out.push(y); return [x, out.length, Math.max(...a), new Set(a).size].join(); };
+  const step = next.next, results = [show()];
+  for (const f of [function* () { yield 9; }, old]) { Array.prototype[Symbol.iterator] = f; results.push(show()); }
+  let n = 0;
+  next.next = function () { n++; return step.call(this); };
+  results.push(show(), n > 5);
+  next.next = step;
+  results.push(show());
+  console.log(results.join(' '));
+  const exec = RegExp.prototype.exec, r = [/a/.test('a')];
+  RegExp.prototype.exec = () => null;
+  r.push(/a/.test('a'), 'a'.replace(/a/, 'b'));
+  RegExp.prototype.exec = exec;
+  r.push(/a/.test('a'), 'a'.replace(/a/, 'b'));
+  console.log(r.join());
+}
+
+{
+  // Iterators whose methods or prototypes are not the original ones.
+  const show = (name, f) => { let r; try { r = JSON.stringify(f()); } catch (e) { r = e.constructor.name; } console.log(name, r); };
+  const plain = () => ({ i: 0, next() { return { done: this.i > 2, value: this.i++ }; } });
+  show('wrapped', () => [...Iterator.from(plain())]);
+  show('wrapped map', () => Iterator.from(plain()).map((x) => x * 2).toArray());
+  function* g() { try { yield 1; yield 2; } finally { log.push('end'); } }
+  let log = [];
+  show('own prototype', () => {
+    function* h() { yield 1; }
+    h.prototype.next = () => ({ done: log.push('n') > 3, value: 9 });
+    return [[...h()], log.splice(0)];
+  });
+  show('own iterator', () => {
+    function* h() { yield 1; }
+    h.prototype[Symbol.iterator] = () => [7, 8][Symbol.iterator]();
+    return [...h()];
+  });
+  show('own return', () => {
+    function* h() { try { yield 1; } finally { log.push('end'); } }
+    h.prototype.return = () => { log.push('mine'); return {}; };
+    for (const x of h()) break;
+    return log.splice(0);
+  });
+  show('other prototype', () => {
+    const it = [1, 2][Symbol.iterator]();
+    Object.setPrototypeOf(it, { __proto__: Object.getPrototypeOf(it), next: () => ({ done: true }) });
+    return [...it];
+  });
+  show('no prototype', () => { const it = new Map([[1, 2]]).entries(); Object.setPrototypeOf(it, null); return [...it]; });
+  show('generator without prototype', () => { const it = g(); Object.setPrototypeOf(it, null); return [...it]; });
+  show('arguments', () => (function () { arguments[Symbol.iterator] = () => 'xy'[Symbol.iterator](); return [...arguments]; })(1, 2));
+  show('arguments without', () => (function () { delete arguments[Symbol.iterator]; return [...arguments]; })(1, 2));
+  const replace = (o, k, v, f) => {
+    const d = Object.getOwnPropertyDescriptor(o, k);
+    Object.defineProperty(o, k, { value: v, configurable: true, writable: true });
+    try { return f(); } finally { if (d) Object.defineProperty(o, k, d); else delete o[k]; }
+  };
+  const once = () => { let n = 0; return function () { return { done: n++ > 0, value: 'once' }; }; };
+  const of = (it) => Object.getPrototypeOf(it), all = Iterator.prototype;
+  const kinds = { array: () => [1, 2].values(), map: () => new Map([[1, 2]]).keys(), set: () => new Set([5]).values(), string: () => 'ab'[Symbol.iterator](),
+    regexp: () => 'ab'.matchAll(/./g).map(String), matches: () => 'ab'.matchAll(/./g), helper: () => [1].values().map((x) => x + 1), generator: () => g(), wrap: () => Iterator.from(plain()) };
+  for (const [name, make] of Object.entries(kinds)) {
+    const p = name === 'generator' ? of(of(make())) : of(make());
+    show(name + ' next', () => replace(p, 'next', once(), () => [...make()]));
+    show(name + ' iterator', () => replace(p, Symbol.iterator, () => [3].values(), () => [...make()]));
+    show(name + ' return', () => replace(p, 'return', () => { log.push('ret'); return {}; }, () => { for (const x of make()) break; return log.splice(0); }));
+    show(name + ' all iterator', () => replace(all, Symbol.iterator, () => [3].values(), () => { try { return [...make()]; } catch (e) { return e.constructor.name; } }));
+    show(name + ' as before', () => [...make()].length);
+  }
+  show('typed', () => replace(Uint8Array.prototype, Symbol.iterator, () => [3].values(), () => [...new Uint8Array(2)]));
+  show('subclass', () => { class A extends Array { *[Symbol.iterator]() { yield 'a'; } } return [...A.of(1, 2)]; });
+  show('destructured', () => { const [a] = g(); return [a, log.splice(0)]; });
+}

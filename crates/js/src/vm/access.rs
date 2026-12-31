@@ -5,6 +5,8 @@ use crate::names;
 
 /// `PropCache::shape` value for a global lexical binding; the box is in `slot`.
 const LEXICAL: u32 = u32::MAX - 1;
+/// The same for one that may be assigned to.
+const VARIABLE: u32 = u32::MAX - 2;
 const NONE: u32 = PropCache::EMPTY;
 
 impl PropCache {
@@ -158,7 +160,7 @@ impl Vm {
         if !self.is_exotic(&o.kind) {
             let shape = o.shape;
             if let Some((slot, attrs)) = self.heap[shape].find(c.key) {
-                if attrs & (attr::W | attr::ACCESSOR) == attr::W {
+                if attrs & (attr::W | attr::ACCESSOR) == attr::W && !o.has(flag::WATCHED) {
                     self.heap[id].slots[slot] = v;
                     c.fill(shape, slot, NONE, 0, NONE);
                     return Ok(());
@@ -301,7 +303,7 @@ impl Vm {
     #[inline(always)]
     pub(super) fn cached_global(&self, c: &PropCache) -> Option<Value> {
         let shape = c.shape.get();
-        if shape == LEXICAL {
+        if shape == LEXICAL || shape == VARIABLE {
             let v = self.heap[BoxId(c.slot.get())];
             return if v.is_uninit() { None } else { Some(v) };
         }
@@ -316,7 +318,7 @@ impl Vm {
                 let n = self.heap.key_to_string(PropKey::Name(c.key));
                 return self.reference_error(format!("Cannot access '{n}' before initialization"));
             }
-            c.shape.set(LEXICAL);
+            c.shape.set(if l.is_const { LEXICAL } else { VARIABLE });
             c.slot.set(l.cell.0);
             return Ok(v);
         }
@@ -337,6 +339,10 @@ impl Vm {
     }
 
     pub(super) fn set_global_var(&mut self, c: &PropCache, v: Value) -> JsResult<()> {
+        if c.shape.get() == VARIABLE {
+            self.heap[BoxId(c.slot.get())] = v;
+            return Ok(());
+        }
         let key = PropKey::Name(c.key);
         if let Some(l) = self.lexicals.get(&c.key).copied() {
             if self.heap[l.cell].is_uninit() {
@@ -347,6 +353,8 @@ impl Vm {
                 return self.type_error("Assignment to constant variable.");
             }
             self.heap[l.cell] = v;
+            c.shape.set(VARIABLE);
+            c.slot.set(l.cell.0);
             return Ok(());
         }
         let g = self.realm.global;

@@ -71,3 +71,63 @@ block
 [3,2,2]
 31 1073741825
 0,1000000000 1
+1,6,3,3 9,2,9,1 1,6,3,3 1,6,3,3 true 1,6,3,3
+true,false,a,true,b
+wrapped [0,1,2]
+wrapped map [0,2,4]
+own prototype [[9,9,9],["n","n","n","n"]]
+own iterator [7,8]
+own return ["mine"]
+other prototype []
+no prototype TypeError
+generator without prototype TypeError
+arguments ["x","y"]
+arguments without TypeError
+array next ["once"]
+array iterator [3]
+array return ["ret"]
+array all iterator [3]
+array as before 2
+map next ["once"]
+map iterator [3]
+map return ["ret"]
+map all iterator [3]
+map as before 1
+set next ["once"]
+set iterator [3]
+set return ["ret"]
+set all iterator [3]
+set as before 1
+string next ["once"]
+string iterator [3]
+string return ["ret"]
+string all iterator [3]
+string as before 2
+regexp next ["once"]
+regexp iterator [3]
+regexp return ["ret"]
+regexp all iterator [3]
+regexp as before 2
+matches next ["once"]
+matches iterator [3]
+matches return ["ret"]
+matches all iterator [3]
+matches as before 2
+helper next ["once"]
+helper iterator [3]
+helper return ["ret"]
+helper all iterator [3]
+helper as before 1
+generator next ["once"]
+generator iterator [3]
+generator return ["ret"]
+generator all iterator [3]
+generator as before 2
+wrap next ["once"]
+wrap iterator [3]
+wrap return ["end","ret"]
+wrap all iterator [3]
+wrap as before 3
+typed [3]
+subclass ["a"]
+destructured [1,["end"]]

@@ -390,6 +390,8 @@ pub mod flag {
     pub const LAZY_FN: u8 = 16;
     /// A detached ArrayBuffer.
     pub const DETACHED: u8 = 32;
+    /// A built-in prototype with methods that shortcuts rely on: new values count as changes.
+    pub const WATCHED: u8 = 64;
 }
 
 pub struct Object {

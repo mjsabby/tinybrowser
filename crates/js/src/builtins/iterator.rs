@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::names::sym;
-use crate::vm::coroutine::{NEXT, Outcome, RETURN, State, THROW};
+use crate::vm::coroutine::{NEXT, Outcome, RETURN, THROW};
 
 pub(super) fn init(vm: &mut Vm) {
     let p = vm.realm.iterator_proto;
@@ -92,7 +92,8 @@ pub(super) fn init(vm: &mut Vm) {
             "Map Iterator" => vm.realm.map_iterator_next = next,
             "Set Iterator" => vm.realm.set_iterator_next = next,
             "String Iterator" => vm.realm.string_iterator_next = next,
-            _ => {}
+            "RegExp String Iterator" => vm.realm.regexp_iterator_next = next,
+            _ => vm.realm.helper_next = next,
         }
     }
     let (helper_proto, wrap_proto) = (vm.realm.helper_proto, vm.realm.wrap_proto);
@@ -121,8 +122,12 @@ pub(super) fn init(vm: &mut Vm) {
             ("throw", 1, |vm, a| generator(vm, a, THROW)),
         ],
     );
-    vm.realm.generator_next =
-        vm.heap.get_own(g, names::NEXT.into()).and_then(|p| p.value.as_object()).unwrap_or(ObjId(0));
+    let ip = vm.realm.iterator_proto;
+    let method =
+        |vm: &mut Vm, o, k: PropKey| vm.heap.get_own(o, k).and_then(|p| p.value.as_object()).unwrap_or(ObjId(0));
+    vm.realm.generator_next = method(vm, g, names::NEXT.into());
+    vm.realm.generator_return = method(vm, g, names::RETURN.into());
+    vm.realm.iterator_itself = method(vm, ip, sym::ITERATOR.into());
     vm.tag(g, "Generator");
     let g = vm.realm.async_generator_proto;
     vm.methods(
@@ -184,14 +189,8 @@ fn open_direct(vm: &mut Vm, it: Value) -> JsResult<usize> {
 /// The stepping state for an iterator object: a shortcut marker if it is one of
 /// the engine's own, else its `next` method.
 fn direct_state(vm: &mut Vm, it: Value) -> JsResult<Value> {
-    if let (Some(o), true) = (it.as_object(), vm.intrinsics_intact()) {
-        if vm.heap[vm.heap[o].shape].props.is_empty() {
-            match &vm.heap[o].kind {
-                Kind::Iter(_) => return Ok(Value::NULL),
-                Kind::Coroutine(c) if c.is_plain_generator() && c.state != State::Running => return Ok(Value::TRUE),
-                _ => {}
-            }
-        }
+    if let Some(state) = it.as_object().and_then(|o| vm.iterator_shortcut(o)) {
+        return Ok(state);
     }
     vm.get(it, names::NEXT.into())
 }

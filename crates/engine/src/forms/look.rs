@@ -550,8 +550,11 @@ impl Forms {
                 self.paint_line(p, id, &label, style, inner);
                 if native {
                     let color = if disabled { colors.border } else { style.color() };
-                    let x = if is_rtl(style) { area.x + 8.0 * unit } else { area.right() - 8.0 * unit };
-                    arrow(p, x, area.y + area.h / 2.0, unit, color);
+                    // At the edge, whatever the padding is.
+                    let padding = p.paddings(id);
+                    let (left, right) = (area.x - padding[3], area.right() + padding[1]);
+                    let x = if is_rtl(style) { left + 8.0 * unit } else { right - 8.0 * unit };
+                    p.unclipped(id, |p| arrow(p, x, area.y + area.h / 2.0, unit, color));
                 }
             }
             _ => {}

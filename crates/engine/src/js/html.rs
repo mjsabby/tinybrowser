@@ -1855,7 +1855,7 @@ fn form_reset(vm: &mut Vm, args: Args) -> R {
 
 fn form_length(vm: &mut Vm, args: Args) -> R {
     let n = this_node(vm, args)?;
-    Ok(Value::num(forms::controls_of(&page(vm).doc, n).len() as f64))
+    Ok(Value::num(lists::listed(&page(vm).doc, n).len() as f64))
 }
 
 fn form_elements(vm: &mut Vm, args: Args) -> R {
@@ -2392,7 +2392,10 @@ pub(crate) fn install(vm: &mut Vm) {
     let p = proto(vm, "HTMLTableCellElement");
     properties(vm, p, &[("cellIndex", |vm, args| place_in(vm, args, false), None)]);
 
+    let p = proto(vm, "HTMLSelectElement");
+    super::element::iterable(vm, p, &[]);
     let p = proto(vm, "HTMLFormElement");
+    super::element::iterable(vm, p, &[]);
     properties(vm, p, &[("elements", form_elements, None), ("length", form_length, None)]);
     vm.methods(
         p,

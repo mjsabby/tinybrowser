@@ -23,3 +23,24 @@ const days = []; for (let t = Date.UTC(2023, 11, 30); t < Date.UTC(2024, 0, 3); 
 let str = ''; for (let i = 0; i < 20000; i++) str += i % 10; console.log(str.length, str.slice(9990, 10010), str.split('9').length); const words = 'the quick brown fox jumps over the lazy dog the end'.split(' '); const freq = {}; for (const w of words) freq[w] = (freq[w] ?? 0) + 1; console.log(Object.entries(freq).sort(([a, x], [b, y]) => y - x || a.localeCompare(b)).slice(0, 3)); const objs = []; for (let i = 0; i < 20000; i++) objs.push({ id: i, name: 'n' + i, tags: [i, i + 1], nested: { v: i * 2 } }); console.log(objs.filter(o => o.nested.v % 1000 === 0).map(o => o.name).join(), objs.reduce((s, o) => s + o.tags[1], 0));
 const memo = new Map(); const fibm = (n) => n < 2 ? BigInt(n) : memo.get(n) ?? (memo.set(n, fibm(n - 1) + fibm(n - 2)), memo.get(n)); console.log(fibm(300)); const primes = []; const sieve = new Uint8Array(10000); for (let i = 2; i < 10000; i++) { if (sieve[i]) continue; primes.push(i); for (let j = i * i; j < 10000; j += i) sieve[j] = 1 } console.log(primes.length, primes.at(-1)); const perms = (a) => a.length < 2 ? [a] : a.flatMap((x, i) => perms(a.toSpliced(i, 1)).map(p => [x, ...p])); console.log(perms([1, 2, 3, 4, 5]).length, perms(['a', 'b', 'c']).map(p => p.join('')));
 const tree = (d) => d ? { l: tree(d - 1), r: tree(d - 1) } : null; const count = (t) => t ? 1 + count(t.l) + count(t.r) : 0; let total = 0; for (let i = 0; i < 20; i++) total += count(tree(10)); console.log(total); const q = []; for (let i = 0; i < 5000; i++) { q.push(i); if (i % 3 === 0) q.shift() } console.log(q.length, q[0], q.at(-1)); const heap = []; const hpush = (v) => { heap.push(v); let i = heap.length - 1; while (i) { const p = i - 1 >> 1; if (heap[p] <= heap[i]) break;[heap[p], heap[i]] = [heap[i], heap[p]]; i = p } }; const hpop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (; ;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1] < heap[c]) c++; if (heap[i] <= heap[c]) break;[heap[i], heap[c]] = [heap[c], heap[i]]; i = c } } return r }; for (let i = 0; i < 500; i++) hpush(Math.floor(rand() * 1e6)); const out = []; while (heap.length) out.push(hpop()); console.log(out.every((v, i) => !i || out[i - 1] <= v), out.length);
+
+// `stringify` with objects that change while they are written.
+{
+  const o = { a: 1, get b() { delete this.c; this.d = 5; return { toJSON: () => 'B' }; }, c: 2, d: 4, [Symbol()]: 1 };
+  Object.defineProperty(o, 'hidden', { value: 1 });
+  console.log(JSON.stringify(o), JSON.stringify(o));
+  const p = { x: { toJSON() { p.y = 7; delete p.z; return 1; } }, y: 2, z: 3, f() {}, u: undefined, 5: 'five' };
+  console.log(JSON.stringify([p, p, {}, [], [{}], { a: [] }]), JSON.stringify(p, null, 1), JSON.stringify(p, ['z', 'x']));
+  const rows = [{ a: 1 }, { a: 2 }];
+  console.log(JSON.stringify(rows));
+  Object.prototype.toJSON = function () { return 'any'; };
+  console.log(JSON.stringify(rows), JSON.stringify({ a: {} }));
+  delete Object.prototype.toJSON;
+  Array.prototype.toJSON = () => 'list';
+  console.log(JSON.stringify({ rows }));
+  delete Array.prototype.toJSON;
+  class A { a = 1; toJSON() { return 'A' + this.a; } }
+  class B extends A { b = 2; }
+  console.log(JSON.stringify([new A(), new B(), Object.create(null), Object.create({ a: 1 }), rows]));
+  console.log(JSON.stringify([-0, 1e21, 1.5, NaN, -2147483648, 2147483647, 2147483648, 0.1 + 0.2, 1e-7]));
+}

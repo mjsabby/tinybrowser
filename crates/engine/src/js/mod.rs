@@ -31,7 +31,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use tb_css::selector;
-use tb_dom::{Atom, Data, Document, Namespace, NodeId};
+use tb_dom::{Atom, Data, Document, Namespace, NodeId, names};
 use tb_js::{Args, ErrorType, HostClass, HostRef, JsResult, Marker, NativeFn, ObjId, PropKey, Throw, Value, Vm, attr};
 
 pub(crate) type R = JsResult<Value>;
@@ -50,6 +50,8 @@ pub(crate) mod class {
     pub const STORAGE: u16 = 7;
     /// Elements with an id that scripts can use like variables.
     pub const NAMED: u16 = 8;
+    /// Nodes that have other nodes as properties: forms and select elements.
+    pub const OWNER: u16 = 9;
 }
 
 /// An object of a script whose data is kept here.
@@ -418,7 +420,9 @@ pub(crate) fn wrap(vm: &mut Vm, node: NodeId) -> Value {
 }
 
 pub(crate) fn wrap_with(vm: &mut Vm, node: NodeId, proto: ObjId) -> Value {
-    let r = HostRef { class: class::NODE, tag: 0, id: node.index() as u32 };
+    let is_owner = |d: &Document| [names::FORM, names::SELECT].iter().any(|n| d.is_element(node, *n));
+    let class = if is_owner(&page(vm).doc) { class::OWNER } else { class::NODE };
+    let r = HostRef { class, tag: 0, id: node.index() as u32 };
     let w = Value::object(vm.new_host_object(proto, r));
     vm.heap.charge(100);
     let js = &mut page(vm).js;
@@ -527,7 +531,7 @@ pub(crate) fn illegal<T>(vm: &mut Vm) -> JsResult<T> {
 
 /// The node that a value stands for.
 pub(crate) fn as_node(vm: &Vm, v: Value) -> Option<NodeId> {
-    vm.host_ref(v).filter(|r| r.class == class::NODE).map(|r| NodeId::from_index(r.id as usize))
+    vm.host_ref(v).filter(|r| matches!(r.class, class::NODE | class::OWNER)).map(|r| NodeId::from_index(r.id as usize))
 }
 
 pub(crate) fn this_node(vm: &mut Vm, args: Args) -> JsResult<NodeId> {
@@ -807,6 +811,7 @@ pub(crate) fn install(vm: &mut Vm) {
         (class::LIST, lists::CLASS),
         (class::STORAGE, window::STORAGE),
         (class::NAMED, window::NAMED),
+        (class::OWNER, lists::OWNER),
     ];
     for (n, c) in classes {
         let got = vm.register_class(c);

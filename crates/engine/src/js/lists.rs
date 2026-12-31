@@ -69,7 +69,7 @@ pub(crate) fn find(p: &Page, top: NodeId, members: Members, classes: &[Atom]) ->
             .descendants(top)
             .filter(|n| named(n, &[names::A, names::AREA]) && d.has_attribute(*n, names::HREF))
             .collect(),
-        Members::Controls if d.is_element(top, names::FORM) => forms::controls_of(d, top),
+        Members::Controls if d.is_element(top, names::FORM) => listed(d, top),
         Members::Controls => d.descendants(top).filter(|n| is_listed(d, *n)).collect(),
         Members::Options => forms::options(d, top),
         Members::Selected => {
@@ -198,6 +198,50 @@ fn get(vm: &mut Vm, r: HostRef, key: PropKey) -> JsResult<Option<Value>> {
         [_, _, ..] if members == Members::Controls => Some(radio_list(vm, &found)),
         [n, ..] => Some(wrap(vm, n)),
     })
+}
+
+/// Forms have their controls as properties, by number and by name, select elements their options by number.
+pub(crate) const OWNER: HostClass =
+    HostClass { name: "HTMLElement", get: Some(owned), set: None, delete: None, keys: Some(owned_keys) };
+
+fn owned(vm: &mut Vm, r: HostRef, key: PropKey) -> JsResult<Option<Value>> {
+    let top = NodeId::from_index(r.id as usize);
+    let d = &page(vm).doc;
+    let is_form = d.is_element(top, names::FORM);
+    match key {
+        PropKey::Index(i) => {
+            let n = if is_form { listed(d, top) } else { forms::options(d, top) }.get(i as usize).copied();
+            Ok(n.map(|n| wrap(vm, n)))
+        }
+        _ if !is_form => Ok(None),
+        key => {
+            let Some(text) = key_text(vm, key).filter(|t| !t.is_empty()) else { return Ok(None) };
+            let d = &page(vm).doc;
+            let fits =
+                |n: &NodeId| [names::ID, names::NAME].iter().any(|a| d.attribute(*n, *a).is_some_and(|v| **v == *text));
+            let found: Vec<_> = listed(d, top).into_iter().filter(fits).collect();
+            Ok(match found[..] {
+                [] => None,
+                [n] => Some(wrap(vm, n)),
+                _ => Some(radio_list(vm, &found)),
+            })
+        }
+    }
+}
+
+fn owned_keys(vm: &mut Vm, r: HostRef) -> Vec<PropKey> {
+    let top = NodeId::from_index(r.id as usize);
+    let d = &page(vm).doc;
+    let nodes = if d.is_element(top, names::FORM) { listed(d, top) } else { forms::options(d, top) };
+    (0..nodes.len() as u32).map(PropKey::Index).collect()
+}
+
+/// The controls that scripts find in a form, which are all but pictures.
+pub(crate) fn listed(d: &Document, form: NodeId) -> Vec<NodeId> {
+    let is_picture = |n: &NodeId| {
+        d.is_element(*n, names::INPUT) && d.attribute(*n, names::TYPE).is_some_and(|t| t.eq_ignore_ascii_case("image"))
+    };
+    forms::controls_of(d, form).into_iter().filter(|n| !is_picture(n)).collect()
 }
 
 /// Controls that share a name.

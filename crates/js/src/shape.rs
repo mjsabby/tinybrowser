@@ -5,9 +5,9 @@
 //! or have properties deleted get a private, mutable ("unique") shape instead,
 //! which behaves like an ordinary dictionary.
 
+use crate::hash::Map;
 use crate::value::{NameKey, ObjId, ShapeId};
 use std::cell::OnceCell;
-use std::collections::HashMap;
 
 /// Property attribute bits.
 pub mod attr {
@@ -46,7 +46,7 @@ pub struct Shape {
     pub props: Vec<Prop>,
     index: OnceCell<KeyIndex>,
     transitions: Vec<(NameKey, u8, ShapeId)>,
-    transition_map: Option<HashMap<(NameKey, u8), ShapeId>>,
+    transition_map: Option<Map<(NameKey, u8), ShapeId>>,
     pub unique: bool,
     tombstones: u32,
 }

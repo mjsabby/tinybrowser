@@ -149,7 +149,7 @@ pub(super) fn init(vm: &mut Vm) {
             }),
         ],
     );
-    alias(vm, p, "values", sym::ITERATOR.into());
+    vm.realm.typed_array_values = alias(vm, p, "values", sym::ITERATOR.into());
     let ts = Value::object(vm.realm.array_to_string);
     vm.heap.define(p, names::TO_STRING.into(), ts, attr::HIDDEN);
     vm.accessor(
