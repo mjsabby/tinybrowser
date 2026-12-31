@@ -25,7 +25,7 @@ pub struct Path {
 }
 
 /// One step along a path, with the points it adds.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Segment {
     Move(Point),
     Line(Point),
@@ -250,6 +250,52 @@ impl Path {
             sweep -= std::f32::consts::TAU;
         }
         self.arc(center, radius, radius, 0.0, s, sweep);
+    }
+
+    /// The same shape with every contour going the other way round.
+    pub fn reversed(&self) -> Path {
+        let mut out = Path::new();
+        let mut contour: Vec<Segment> = Vec::new();
+        let mut finish = |contour: &mut Vec<Segment>| {
+            let end = |s: &Segment| match *s {
+                Segment::Move(p) | Segment::Line(p) | Segment::Quad(_, p) | Segment::Cubic(_, _, p) => p,
+                Segment::Close => Point::ZERO,
+            };
+            let closed = contour.pop_if(|s| *s == Segment::Close).is_some();
+            if let Some(last) = contour.last() {
+                out.move_to(end(last));
+            }
+            for i in (1..contour.len()).rev() {
+                let to = end(&contour[i - 1]);
+                match contour[i] {
+                    Segment::Quad(a, _) => out.quad_to(a, to),
+                    Segment::Cubic(a, b, _) => out.cubic_to(b, a, to),
+                    _ => out.line_to(to),
+                }
+            }
+            if closed {
+                out.close();
+            }
+            contour.clear();
+        };
+        for s in self.segments() {
+            if matches!(s, Segment::Move(_)) {
+                finish(&mut contour);
+            }
+            contour.push(s);
+        }
+        finish(&mut contour);
+        out
+    }
+
+    /// The area within, positive if the outline turns clockwise as seen with the y axis
+    /// pointing down.
+    pub fn signed_area(&self) -> f32 {
+        let area = |l: &Polyline| {
+            let p = &l.points;
+            (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum::<f32>()
+        };
+        self.flatten(0.5).iter().map(area).sum::<f32>() * 0.5
     }
 
     pub fn extend(&mut self, other: &Path, m: &Transform) {

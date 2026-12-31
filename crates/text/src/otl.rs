@@ -171,10 +171,6 @@ impl Layout {
         }
         out
     }
-
-    pub fn is_empty(&self) -> bool {
-        self.lookups.is_empty()
-    }
 }
 
 /// The part of the table for a script and a language.

@@ -73,7 +73,7 @@ pub(crate) struct Plans {
     classes: OnceLock<Vec<(u8, u8)>>,
 }
 
-fn is_cursive(script: Script) -> bool {
+pub(crate) fn is_cursive(script: Script) -> bool {
     use Script::*;
     matches!(script, Arabic | Syriac | Mongolian | Nko)
 }
@@ -362,6 +362,21 @@ impl Face {
             dy: -p.dy,
         }));
         spaces(self, &info, &mut out[from..]);
+        let text = &input.text[input.start..input.end];
+        if text.bytes().any(|b| b >= 0xcc) {
+            // What readers see as one character stays together.
+            let mut end = 0;
+            let mut start = 0;
+            for g in &mut out[from..] {
+                let at = g.cluster as usize - input.start;
+                while at >= end {
+                    (start, end) = (end, tb_unicode::next_grapheme(text, end));
+                }
+                if at > start {
+                    g.cluster = (input.start + start) as u32;
+                }
+            }
+        }
         if input.rtl {
             out[from..].reverse();
         }
@@ -413,7 +428,7 @@ impl Face {
             composed |= is_mark && tb_unicode::combining_class(cp) != 0;
             if glyph == 0 && !is_mark && !composed {
                 // The font may have the parts of the character.
-                composed = tb_unicode::normalize([cp].into_iter(), NormalizationForm::Nfd).len() > 1;
+                composed = tb_unicode::normalize([cp], NormalizationForm::Nfd).len() > 1;
             }
             self.classify(&mut info, glyph);
             if simple_marks && category == Category::Mn {
@@ -486,7 +501,7 @@ impl Face {
             let blocked = out.len() > 1 && out.last().is_some_and(|&l| tb_unicode::combining_class(l) >= class);
             if let Some(&first) = out.first()
                 && !blocked
-                && let &[one] = &tb_unicode::normalize([first, c].into_iter(), NormalizationForm::Nfc)[..]
+                && let &[one] = &tb_unicode::normalize([first, c], NormalizationForm::Nfc)[..]
                 && self.font.glyph(one) != 0
             {
                 out[0] = one;

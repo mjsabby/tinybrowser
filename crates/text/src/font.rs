@@ -135,6 +135,22 @@ impl Font {
         Some(font)
     }
 
+    /// A font without characters, for systems that have none.
+    pub(crate) fn empty() -> Arc<Font> {
+        let table = |size: usize, values: &[(usize, i16)]| {
+            let mut t = vec![0; size];
+            values.iter().for_each(|(at, v)| t[*at..at + 2].copy_from_slice(&v.to_be_bytes()));
+            t
+        };
+        let head = table(54, &[(18, 1000)]);
+        let hhea = table(36, &[(4, 800), (6, -200), (34, 1)]);
+        let maxp = table(6, &[(0, 1), (4, 1)]);
+        let hmtx = table(4, &[(0, 500)]);
+        let tables = [(b"head", head), (b"hhea", hhea), (b"maxp", maxp), (b"hmtx", hmtx)];
+        let tables = tables.map(|(tag, t)| (u32::from_be_bytes(*tag), t)).to_vec();
+        Arc::new(Font::parse(woff::assemble(0x10000, tables), 0).expect("a valid font"))
+    }
+
     #[inline]
     pub fn table(&self, t: Table) -> &[u8] {
         let (at, len) = self.tables[t as usize];
@@ -209,7 +225,7 @@ fn partition(count: usize, pred: impl Fn(usize) -> bool) -> usize {
 type Page = OnceLock<Option<Box<[u16; 256]>>>;
 
 /// The table from characters to glyphs, with the used parts unpacked.
-struct CharMap {
+pub(crate) struct CharMap {
     at: usize,
     symbol: bool,
     variants: usize,
@@ -223,7 +239,7 @@ impl Default for CharMap {
 }
 
 impl CharMap {
-    fn new(d: &[u8]) -> Self {
+    pub fn new(d: &[u8]) -> Self {
         let mut map = Self::default();
         let mut best = 0;
         for i in 0..u16(d, 2) as usize {
@@ -264,7 +280,7 @@ impl CharMap {
         any.then_some(out)
     }
 
-    fn find(&self, d: &[u8], c: u32) -> u16 {
+    pub fn find(&self, d: &[u8], c: u32) -> u16 {
         if self.at == 0 {
             return 0;
         }

@@ -12,7 +12,7 @@ pub(crate) fn unpack(d: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Puts tables together to a font file.
-fn assemble(flavor: u32, mut tables: Vec<(u32, Vec<u8>)>) -> Vec<u8> {
+pub(crate) fn assemble(flavor: u32, mut tables: Vec<(u32, Vec<u8>)>) -> Vec<u8> {
     tables.sort_by_key(|t| t.0);
     let n = tables.len();
     let mut out = Vec::with_capacity(12 + n * 16 + tables.iter().map(|t| t.1.len() + 3).sum::<usize>());
@@ -239,7 +239,7 @@ fn glyphs(t: &[u8]) -> Option<Glyphs> {
             if total > 0xffff {
                 return None;
             }
-            (kinds.clear(), xs.clear(), ys.clear());
+            [&mut kinds, &mut xs, &mut ys].map(Vec::clear);
             let (mut x, mut y) = (0i32, 0i32);
             let mut area = [i32::MAX, i32::MAX, i32::MIN, i32::MIN];
             for &flag in flags.take(total)? {

@@ -133,7 +133,7 @@ impl Scalars {
 
 /// Looks up the pair of indices for a glyph in a delta set index map.
 pub(crate) fn map_index(map: Option<&[u8]>, index: u32) -> (u16, u16) {
-    let Some(map) = map else { return (0, index as u16) };
+    let Some(map) = map else { return ((index >> 16) as u16, index as u16) };
     let (format, entry) = (u8(map, 0), u8(map, 1));
     let (count, at) = if format == 0 { (u16(map, 2) as u32, 4) } else { (u32(map, 2), 6) };
     if count == 0 {
