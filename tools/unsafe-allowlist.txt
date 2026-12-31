@@ -3,3 +3,5 @@
 crates/ffi/src/
 crates/jni/src/java.rs
 crates/jni/src/lib.rs
+crates/win32/src/
+crates/win32/tests/

@@ -2,6 +2,9 @@
 
 use crate::args::Args;
 use crate::{Page, print_log, save};
+#[cfg(windows)]
+use tb_win32::{Options, Window};
+#[cfg(unix)]
 use tb_x11::{Options, Window};
 use tinybrowser::{Config, Event};
 
@@ -16,7 +19,7 @@ pub fn run(args: &Args, page: Page, config: Config) -> Result<(), String> {
         ..Options::default()
     };
     let mut window = Window::new(options).map_err(|e| format!("Cannot open a window: {e}"))?;
-    page.open(&mut window.view);
+    open(page, &mut window);
     if args.fullscreen {
         window.set_fullscreen(true);
     }
@@ -43,7 +46,7 @@ pub fn run(args: &Args, page: Page, config: Config) -> Result<(), String> {
         }
         Event::Navigate { url, new_window: true } => {
             // Pages from elsewhere must not show files of the user.
-            if url.starts_with("http") || url.starts_with("file:") && w.view.url().starts_with("file:") {
+            if url.starts_with("http") || url.starts_with("file:") && w.view().url().starts_with("file:") {
                 open_another(&url);
             }
             None
@@ -51,6 +54,12 @@ pub fn run(args: &Args, page: Page, config: Config) -> Result<(), String> {
         e => Some(e),
     });
     Ok(())
+}
+
+fn open(page: Page, window: &mut Window) {
+    // A guard on Windows, the view itself elsewhere.
+    #[allow(clippy::needless_borrow)]
+    page.open(&mut window.view());
 }
 
 /// Shows a page in a window of its own.

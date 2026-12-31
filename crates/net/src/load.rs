@@ -23,6 +23,46 @@ impl Request {
     pub fn get(url: Url) -> Request {
         Request { method: "GET".into(), url, headers: Vec::new(), body: Vec::new(), follow: true }
     }
+
+    /// Changes it to what an answer refers to. Loaders do this up to [`MAX_REDIRECTS`] times if
+    /// `follow` is set.
+    pub fn redirect(&mut self, status: u16, to: &str) -> Result<(), String> {
+        let url = redirect(&self.url, to).ok_or("The new URL is not valid")?;
+        if !matches!(url.scheme(), "http" | "https") {
+            // Or a server could make a page read files.
+            return Err(format!("The server refers to {url}, which is not allowed"));
+        }
+        if status == 303 && self.method != "HEAD" || matches!(status, 301 | 302) && self.method == "POST" {
+            self.method = "GET".into();
+            self.body.clear();
+            self.headers.retain(|h| !h.0.to_ascii_lowercase().starts_with("content-"));
+        }
+        if url.origin() != self.url.origin() {
+            // This was not meant for the other server.
+            self.headers.retain(|h| !h.0.eq_ignore_ascii_case("authorization"));
+        }
+        self.url = url;
+        Ok(())
+    }
+}
+
+/// More redirections than this are taken for an endless loop.
+pub const MAX_REDIRECTS: u32 = 20;
+
+/// Whether an answer with this status refers to another place if it has a `location`.
+pub fn is_redirect(status: u16) -> bool {
+    matches!(status, 301 | 302 | 303 | 307 | 308)
+}
+
+/// Where an answer refers to. The part after `#` stays.
+pub fn redirect(from: &Url, to: &str) -> Option<Url> {
+    let mut url = from.join(to)?;
+    if url.fragment().is_none()
+        && let Some(f) = from.fragment()
+    {
+        url.set("hash", f);
+    }
+    Some(url)
 }
 
 /// The start of an answer; the content follows.
@@ -135,7 +175,6 @@ pub trait Loader: Send + Sync {
 type Provider = dyn Fn(&Url) -> Option<Content> + Send + Sync;
 
 /// The loader that comes with the engine.
-#[derive(Default)]
 pub struct Network {
     /// Folders from which files may be read. Everything if there are none in the list,
     /// nothing if there is no list.
@@ -144,17 +183,15 @@ pub struct Network {
     pub provider: Option<Arc<Provider>>,
     /// Takes over what the engine cannot load itself, such as `https:`.
     pub fallback: Option<Arc<dyn Loader>>,
-    queue: Arc<Mutex<Queue>>,
+    pool: Pool,
 }
 
-#[derive(Default)]
-pub(crate) struct Queue {
-    waiting: VecDeque<(Request, Reply)>,
-    threads: usize,
+impl Default for Network {
+    fn default() -> Network {
+        // This many connections are open at the same time.
+        Network { files: None, provider: None, fallback: None, pool: Pool::new(12) }
+    }
 }
-
-/// How many connections are open at the same time.
-const MAX_THREADS: usize = 12;
 
 impl Network {
     /// Loads files from anywhere.
@@ -244,8 +281,8 @@ impl Loader for Network {
             },
             "http" => {
                 let fallback = self.fallback.clone();
-                add(&self.queue, MAX_THREADS, request, reply, move || {
-                    let (mut open, fallback) = (http::Connections::default(), fallback.clone());
+                self.pool.add(request, reply, move || {
+                    let mut open = http::Connections::default();
                     move |request, reply| {
                         // The server can refer to something that has to be loaded in another way.
                         let Some((request, reply)) = http::run(&mut open, request, reply) else { return };
@@ -267,24 +304,42 @@ impl Loader for Network {
     }
 }
 
-/// Lets a thread load something. `start` makes what each new one works with.
-pub(crate) fn add<W: FnMut(Request, Reply)>(
-    queue: &Arc<Mutex<Queue>>,
+/// Threads that load one thing after another, for loaders that have to wait. They end when there
+/// is nothing left to do.
+pub struct Pool {
+    queue: Arc<Mutex<Queue>>,
     max_threads: usize,
-    request: Request,
-    reply: Reply,
-    start: impl Fn() -> W + Send + 'static,
-) {
-    let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
-    q.waiting.push_back((request, reply));
-    if q.threads < max_threads {
-        q.threads += 1;
-        let queue = queue.clone();
-        std::thread::spawn(move || work(&queue, start()));
+}
+
+#[derive(Default)]
+struct Queue {
+    waiting: VecDeque<(Request, Reply)>,
+    threads: usize,
+}
+
+impl Pool {
+    pub fn new(max_threads: usize) -> Pool {
+        Pool { queue: Arc::default(), max_threads }
+    }
+
+    /// Lets a thread load something. `start` makes what a new one works with, such as open
+    /// connections.
+    pub fn add<W: FnMut(Request, Reply)>(
+        &self,
+        request: Request,
+        reply: Reply,
+        start: impl FnOnce() -> W + Send + 'static,
+    ) {
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
+        q.waiting.push_back((request, reply));
+        if q.threads < self.max_threads {
+            q.threads += 1;
+            let queue = self.queue.clone();
+            std::thread::spawn(move || work(&queue, start()));
+        }
     }
 }
 
-/// Loads one resource after another until there are no more.
 fn work(queue: &Mutex<Queue>, mut load: impl FnMut(Request, Reply)) {
     loop {
         let next = {

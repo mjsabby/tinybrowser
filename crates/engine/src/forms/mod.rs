@@ -123,6 +123,17 @@ pub struct File {
     pub modified: f64,
 }
 
+impl File {
+    /// Reads a file that the user has chosen.
+    pub fn read(path: &std::path::Path) -> std::io::Result<File> {
+        let bytes: Rc<[u8]> = std::fs::read(path)?.into();
+        let modified = path.metadata()?.modified()?;
+        let modified = modified.duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        Ok(File { kind: tb_net::mime::of_path(&name).to_string(), name, bytes, modified })
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Control {
     /// The value once it is not that of the document any more.

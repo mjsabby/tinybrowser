@@ -40,7 +40,7 @@ fn window(s: &Server, body: &str) -> Window {
         "<!DOCTYPE html><html lang=en><head><meta charset=utf-8><title>Tést</title>\
          <style>body{{margin:0}} body>*{{position:absolute;left:0}}</style></head><body>{body}</body></html>"
     );
-    w.view.load_html(&html, "about:blank");
+    w.view().load_html(&html, "about:blank");
     run(&mut w, 150);
     w
 }
@@ -73,7 +73,7 @@ fn with(w: &mut Window, s: &Server, program: &str, args: &[&str]) -> Vec<u8> {
 }
 
 fn text(w: &mut Window, script: &str) -> String {
-    let v = w.view.eval(script).expect("no error");
+    let v = w.view().eval(script).expect("no error");
     v.as_str().map_or_else(|| v.to_json(), |s| s.to_string())
 }
 
@@ -138,7 +138,7 @@ fn mouse_and_keys() {
         tool(&mut w, &format!("windowsize {id} 400 300"));
         run(&mut w, 100);
         assert_eq!(text(&mut w, "innerWidth + ' ' + innerHeight"), "400 300");
-        w.view.eval("scrollTo(0, 0); document.documentElement.style.background = '#00f'").expect("no error");
+        w.view().eval("scrollTo(0, 0); document.documentElement.style.background = '#00f'").expect("no error");
         run(&mut w, 100);
         let p = with(&mut w, &s, "import", &["-window", &id, "-depth", "8", "rgba:-"]);
         assert_eq!(p.len(), 400 * 300 * 4);
@@ -157,13 +157,13 @@ fn copying_between_windows() {
     let (mut from, mut to) = (window(&s, page), window(&s, page));
     // The second one is longer than what fits into one request.
     for (value, count) in [("'kopiert ✓'", 1), ("'0123456789✓\\n'.repeat(150000)", 150_000)] {
-        from.view.eval(&format!("a.value = {value}; a.select(); document.execCommand('copy')")).expect("no error");
+        from.view().eval(&format!("a.value = {value}; a.select(); document.execCommand('copy')")).expect("no error");
         run(&mut from, 20);
-        to.view.eval("a.value = ''; a.focus()").expect("no error");
+        to.view().eval("a.value = ''; a.focus()").expect("no error");
         let control = tinybrowser::Modifiers { control: true, ..Default::default() };
         let key =
             tinybrowser::Key { key: "v".into(), code: "KeyV".into(), down: true, repeat: false, modifiers: control };
-        to.view.key(&key);
+        to.view().key(&key);
         let start = Instant::now();
         while text(&mut to, "a.value.length") == "0" && start.elapsed() < Duration::from_secs(10) {
             to.step(Duration::from_millis(2), &mut |_, e| Some(e));
@@ -180,7 +180,7 @@ fn closing() {
     let Some(s) = server() else { return };
     let mut w = window(&s, "a");
     let mut events = 0;
-    w.view.eval("close()").expect("no error");
+    w.view().eval("close()").expect("no error");
     w.run(|_, e| {
         events += matches!(e, Event::Close) as u32;
         Some(e)

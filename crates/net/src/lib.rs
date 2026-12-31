@@ -12,5 +12,8 @@ pub mod mime;
 mod url;
 
 pub use curl::Curl;
-pub use load::{Content, Loader, Message, Network, Reply, Request, Response, read_data};
+pub use http::{ENCODINGS, Unpacker};
+pub use load::{
+    Content, Loader, MAX_REDIRECTS, Message, Network, Pool, Reply, Request, Response, is_redirect, read_data,
+};
 pub use url::{Url, decode_form, encode_component, encode_form, percent_decode};

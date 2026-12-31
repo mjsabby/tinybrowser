@@ -338,6 +338,35 @@ tb_interrupt *tb_view_interrupt(tb_view *view);
 void tb_interrupt_stop(const tb_interrupt *handle);
 void tb_interrupt_free(tb_interrupt *handle);
 
+/* ---- windows -------------------------------------------------------------------------------- */
+
+#ifdef _WIN32
+/* A window that shows a view and takes care of everything that lies between: drawing, the mouse,
+ * fingers, the keyboard, input methods, the clipboard and the pointer. It belongs to the thread that has
+ * made it, and works together with any message loop there that calls TranslateMessage() and
+ * DispatchMessage(). Nobody else needs to call tb_view_run(), tb_view_frame() or
+ * tb_view_next_event() for its view. */
+typedef struct tb_window tb_window;
+
+/* Is called for each event of the page. The event is valid during the call, in which the view can be
+ * used. Returns whether the window should do what is usual: change the title, the pointer and the
+ * clipboard, fill the screen, ask for files, show an alert() and close itself. */
+typedef bool (*tb_window_event)(void *user, tb_view *view, const tb_event *event);
+
+/* `parent` is the window (HWND) that this one becomes a part of, at its top left until it is moved
+ * with SetWindowPos(). Without one, it is a window of its own. The size in `config` is in CSS
+ * pixels here, and `scale` is not used: it is what the user has set. */
+tb_window *tb_window_new(void *parent, const tb_config *config, tb_window_event on_event, void *user);
+/* Also closes it. */
+void tb_window_free(tb_window *window);
+/* The HWND, or NULL after it has been closed, by the user or together with its parent. */
+void *tb_window_handle(const tb_window *window);
+/* The view, which belongs to the window. */
+tb_view *tb_window_view(const tb_window *window);
+/* A message loop for programs without one. Returns when the window has been closed. */
+void tb_window_run(tb_window *window);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,6 +1,6 @@
 //! HTTP/1.1 without encryption.
 
-use crate::load::{Reply, Request, Response};
+use crate::load::{MAX_REDIRECTS, Reply, Request, Response, is_redirect};
 use crate::url::Url;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -13,7 +13,6 @@ pub struct Connections(Vec<(String, BufReader<TcpStream>)>);
 
 const CONNECT: Duration = Duration::from_secs(20);
 const IDLE: Duration = Duration::from_secs(120);
-const MAX_REDIRECTS: u32 = 20;
 const MAX_HEADERS: usize = 256 * 1024;
 
 fn other(s: &str) -> io::Error {
@@ -33,42 +32,18 @@ pub fn run(open: &mut Connections, mut request: Request, mut reply: Reply) -> Op
                 return None;
             }
             Ok(Some((status, to))) => {
-                let Some(url) = redirect(&request.url, &to) else {
-                    reply.fail("The new URL is not valid");
+                if let Err(why) = request.redirect(status, &to) {
+                    reply.fail(why);
                     return None;
-                };
-                if status == 303 && request.method != "HEAD" || matches!(status, 301 | 302) && request.method == "POST"
-                {
-                    request.method = "GET".into();
-                    request.body.clear();
-                    request.headers.retain(|h| !h.0.to_ascii_lowercase().starts_with("content-"));
                 }
-                request.url = url;
-                match request.url.scheme() {
-                    "http" => {}
-                    "https" => return Some((request, reply)),
-                    // Nothing else, or a server could make a page read files.
-                    _ => {
-                        reply.fail(format!("The server refers to {}, which is not allowed", request.url));
-                        return None;
-                    }
+                if request.url.scheme() != "http" {
+                    return Some((request, reply));
                 }
             }
         }
     }
     reply.fail("There are too many redirections");
     None
-}
-
-/// Where an answer refers to. The part after `#` stays.
-pub fn redirect(from: &Url, to: &str) -> Option<Url> {
-    let mut url = from.join(to)?;
-    if url.fragment().is_none()
-        && let Some(f) = from.fragment()
-    {
-        url.set("hash", f);
-    }
-    Some(url)
 }
 
 fn connect(url: &Url) -> io::Result<TcpStream> {
@@ -101,7 +76,7 @@ fn write_request(s: &mut TcpStream, r: &Request) -> io::Result<()> {
             out.push_str(&format!("{name}: {value}\r\n"));
         }
     }
-    for (name, value) in [("accept", "*/*"), ("accept-encoding", "gzip, deflate, br"), ("user-agent", "tinybrowser")] {
+    for (name, value) in [("accept", "*/*"), ("accept-encoding", ENCODINGS), ("user-agent", "tinybrowser")] {
         if !has(name) {
             out.push_str(&format!("{name}: {value}\r\n"));
         }
@@ -182,21 +157,16 @@ fn exchange(open: &mut Connections, request: &Request, reply: &mut Reply) -> io:
     let length: Option<u64> = header("content-length").and_then(|v| v.parse().ok());
     let empty = request.method == "HEAD" || matches!(status, 204 | 304);
     let mut keep = !header("connection").is_some_and(|v| v.eq_ignore_ascii_case("close"));
-    let redirect = header("location").filter(|_| matches!(status, 301 | 302 | 303 | 307 | 308) && request.follow);
-    let encoding = header("content-encoding").unwrap_or_default().to_ascii_lowercase();
-    let packed = matches!(&encoding[..], "gzip" | "x-gzip" | "deflate" | "br");
+    let redirect = header("location").filter(|_| is_redirect(status) && request.follow);
     let report = redirect.is_none();
+    let mut headers = headers.clone();
+    let mut unpacker = Unpacker::new(&mut headers);
     if report {
-        let headers = headers.iter().filter(|h| !(packed && matches!(&h.0[..], "content-encoding" | "content-length")));
-        let headers = headers.cloned().collect();
         reply.head(Response { status, reason, headers, url: request.url.to_string() });
     }
-    let mut all = Vec::new();
     let mut take = |reply: &mut Reply, bytes: Vec<u8>| {
-        if report && packed {
-            all.extend(bytes);
-        } else if report {
-            reply.data(bytes);
+        if report {
+            unpacker.data(bytes, reply);
         }
     };
     if !empty {
@@ -233,8 +203,8 @@ fn exchange(open: &mut Connections, request: &Request, reply: &mut Reply) -> io:
             copy(&mut stream, reply, length)?;
         }
     }
-    if packed && !all.is_empty() && report {
-        reply.data(unpack(&all, &encoding).ok_or_else(|| other("The compressed content is damaged"))?);
+    if report {
+        unpacker.end(reply)?;
     }
     if keep {
         open.0.push((host, stream));
@@ -243,6 +213,42 @@ fn exchange(open: &mut Connections, request: &Request, reply: &mut Reply) -> io:
         }
     }
     Ok(redirect.map(|r| (status, r)))
+}
+
+/// Hands content on, after its compression has been undone.
+pub struct Unpacker {
+    /// Nothing if it is not compressed.
+    encoding: Option<String>,
+    all: Vec<u8>,
+}
+
+/// What [`Unpacker`] knows, as servers want to be told.
+pub const ENCODINGS: &str = "gzip, deflate, br";
+
+impl Unpacker {
+    /// Looks at the headers of an answer and leaves out those that do not fit to what is handed on.
+    pub fn new(headers: &mut Vec<(String, String)>) -> Unpacker {
+        let encoding = headers.iter().find(|h| h.0.eq_ignore_ascii_case("content-encoding"));
+        let encoding = encoding.map(|h| h.1.to_ascii_lowercase());
+        let encoding = encoding.filter(|e| matches!(&e[..], "gzip" | "x-gzip" | "deflate" | "br"));
+        if encoding.is_some() {
+            let is_wrong = |n: &str| ["content-encoding", "content-length"].iter().any(|w| n.eq_ignore_ascii_case(w));
+            headers.retain(|h| !is_wrong(&h.0));
+        }
+        Unpacker { encoding, all: Vec::new() }
+    }
+
+    pub fn data(&mut self, bytes: Vec<u8>, reply: &mut Reply) {
+        if self.encoding.is_some() { self.all.extend(bytes) } else { reply.data(bytes) }
+    }
+
+    /// After everything has arrived.
+    pub fn end(self, reply: &mut Reply) -> io::Result<()> {
+        if let Some(e) = self.encoding.filter(|_| !self.all.is_empty()) {
+            reply.data(unpack(&self.all, &e).ok_or_else(|| other("The compressed content is damaged"))?);
+        }
+        Ok(())
+    }
 }
 
 /// Undoes the compression of content.

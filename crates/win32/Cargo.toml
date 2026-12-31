@@ -1,0 +1,25 @@
+[package]
+name = "tb-win32"
+description = "Windows for the browser engine on Windows, on their own or inside of others, and loading with the system"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+tinybrowser.workspace = true
+tb-js.workspace = true
+tb-net.workspace = true
+
+# This crate is a boundary to another system and may use `unsafe`.
+[lints.rust]
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+too_many_arguments = "allow"
+collapsible_if = "allow"
+type_complexity = "allow"
+upper_case_acronyms = "allow"

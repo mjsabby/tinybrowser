@@ -8,7 +8,7 @@ use std::io::{Error, ErrorKind, Result};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tinybrowser::{
-    Button, Config, Event, IRect, Key, Modifiers, PointerEvent, PointerKind, PointerPhase, Shortcut, View, Wait,
+    Button, Config, Event, File, IRect, Key, Modifiers, PointerEvent, PointerKind, PointerPhase, Shortcut, View, Wait,
     swap_red_and_blue,
 };
 
@@ -87,7 +87,7 @@ struct Sending {
 }
 
 pub struct Window {
-    pub view: View,
+    view: View,
     c: Connection,
     atoms: Atoms,
     id: u32,
@@ -223,6 +223,11 @@ impl Window {
         w.c.request(8, 0, &words(&[id]));
         w.c.flush();
         Ok(w)
+    }
+
+    /// What is in the window.
+    pub fn view(&mut self) -> &mut View {
+        &mut self.view
     }
 
     /// The number of the window on the server.
@@ -462,7 +467,9 @@ impl Window {
                 Message::Event(e) if is_move => moved = Some(e),
                 Message::Event(e) => self.event(&e),
                 Message::Closed => self.is_open = false,
-                Message::Chosen(paths) => self.view.choose_files(files::read(&paths)),
+                Message::Chosen(paths) => {
+                    self.view.choose_files(paths.iter().filter_map(|p| File::read(p).ok()).collect())
+                }
                 Message::Wake | Message::Reply(_) | Message::Error(_) => {}
             }
             match self.c.next(Duration::ZERO) {

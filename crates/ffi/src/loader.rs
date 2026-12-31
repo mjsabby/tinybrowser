@@ -71,6 +71,8 @@ impl Loader for Own {
 pub fn secure(n: Network) -> Network {
     #[cfg(all(unix, not(any(target_os = "android", target_os = "ios"))))]
     let n = n.or(engine::Curl::default());
+    #[cfg(windows)]
+    let n = n.or(tb_win32::WinHttp::default());
     n
 }
 

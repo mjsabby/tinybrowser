@@ -8,6 +8,7 @@ fn here() -> &'static Path {
 }
 
 /// Makes the library in the way in which this test was made, and returns its folder.
+#[cfg(unix)]
 fn library() -> PathBuf {
     let me = std::env::current_exe().expect("a program");
     let inner = me.ancestors().find(|d| d.ends_with("deps") || d.ends_with("build")).expect("cargo's folder");

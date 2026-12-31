@@ -11,3 +11,6 @@ tb-image.workspace = true
 
 [lints]
 workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+tb-win32.workspace = true

@@ -11,6 +11,8 @@ mod scripts;
 mod text;
 mod value;
 mod view;
+#[cfg(windows)]
+mod window;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

@@ -99,8 +99,13 @@ fn get(net: &dyn Loader, url: &str) -> Result<(Response, String), String> {
 #[test]
 fn http() {
     check(&Network::default());
+    check_early(&Network::default());
+    // Wine does not know early answers.
+    #[cfg(windows)]
+    check(&tb_win32::WinHttp::default());
     if std::process::Command::new("curl").arg("--version").output().is_ok() {
         check(&Curl::default());
+        check_early(&Curl::default());
         // More than fits on a line of its settings, and zeros.
         let url = Url::parse(&format!("{}/echo", server())).unwrap();
         let headers = vec![("x-quote".into(), "\"\\".into()), ("content-type".into(), "text/plain".into())];
@@ -139,6 +144,10 @@ fn from_http_to_others() {
     assert!(get(&Curl::default(), &format!("{}/file", server())).is_err());
 }
 
+fn check_early(net: &dyn Loader) {
+    assert_eq!(get(net, &format!("{}/early", server())).unwrap().1, "late");
+}
+
 fn check(net: &dyn Loader) {
     let body = |path: &str| get(net, &format!("{}{path}", server())).unwrap().1;
     let (head, text) = get(net, &format!("{}/plain", server())).unwrap();
@@ -147,7 +156,6 @@ fn check(net: &dyn Loader) {
     for packed in ["/gzip", "/br", "/deflate"] {
         assert_eq!(body(packed), "hello hello hello hello");
     }
-    assert_eq!(body("/early"), "late");
     assert_eq!(body("/until-end"), "all of it");
     assert_eq!(get(net, &format!("{}/missing", server())).unwrap().0.status, 404);
     assert!(get(net, &format!("{}/cut", server())).is_err());

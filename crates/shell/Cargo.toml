@@ -20,3 +20,6 @@ tb-image.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 tb-x11.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+tb-win32.workspace = true

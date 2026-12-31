@@ -3,12 +3,11 @@
 //! The engine does not encrypt connections itself: that is best left to something which gets
 //! fixes together with the system. Where there is no better way, this one works.
 
-use crate::http::{read_head, redirect};
-use crate::load::{Loader, Queue, Reply, Request, Response, add};
+use crate::http::read_head;
+use crate::load::{Loader, Pool, Reply, Request, Response, is_redirect, redirect};
 use std::io::{BufReader, Error, Read, Result, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
 
 /// Loads `https:` and `http:` addresses by running `curl`.
 ///
@@ -19,7 +18,7 @@ use std::sync::{Arc, Mutex};
 /// ```
 pub struct Curl {
     program: PathBuf,
-    queue: Arc<Mutex<Queue>>,
+    pool: Pool,
 }
 
 impl Default for Curl {
@@ -30,12 +29,11 @@ impl Default for Curl {
 
 impl Curl {
     pub fn new(program: impl Into<PathBuf>) -> Curl {
-        Curl { program: program.into(), queue: Arc::default() }
+        // This many run at the same time.
+        Curl { program: program.into(), pool: Pool::new(8) }
     }
 }
 
-/// How many of them run at the same time.
-const MAX_THREADS: usize = 8;
 /// More than this does not fit into a line of the settings.
 const MAX_LINE: usize = 1 << 20;
 
@@ -45,8 +43,7 @@ impl Loader for Curl {
             return reply.fail(format!("\"{}:\" cannot be loaded", request.url.scheme()));
         }
         let program = self.program.clone();
-        add(&self.queue, MAX_THREADS, request, reply, move || {
-            let program = program.clone();
+        self.pool.add(request, reply, move || {
             move |request, mut reply: Reply| match run(&program, request, &mut reply) {
                 Ok(()) => reply.end(),
                 Err(e) => reply.fail(e.to_string()),
@@ -174,7 +171,7 @@ fn run(program: &PathBuf, request: Request, reply: &mut Reply) -> Result<()> {
         let Ok((status, reason, mut headers)) = read_head(&mut out) else { return finish(child) };
         let to = headers.iter().find(|h| h.0 == "location").map(|h| h.1.clone());
         if request.follow
-            && matches!(status, 301 | 302 | 303 | 307 | 308)
+            && is_redirect(status)
             && let Some(to) = to
         {
             // Another head follows.

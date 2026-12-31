@@ -6,7 +6,7 @@
 //! ```no_run
 //! let options = tb_x11::Options { title: "Report".into(), ..Default::default() };
 //! let mut window = tb_x11::Window::new(options)?;
-//! window.view.load_url("file:///home/me/report.html");
+//! window.view().load_url("file:///home/me/report.html");
 //! window.run(|_, event| Some(event));
 //! # Ok::<(), std::io::Error>(())
 //! ```

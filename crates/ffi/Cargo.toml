@@ -15,6 +15,9 @@ doc = false
 [dependencies]
 engine = { package = "tinybrowser", path = "../engine" }
 
+[target.'cfg(windows)'.dependencies]
+tb-win32.workspace = true
+
 # This crate is a boundary to another language and may use `unsafe`.
 [lints.rust]
 unsafe_code = "allow"

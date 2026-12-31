@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::ptr::null_mut;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::thread::{ThreadId, current};
 use std::time::Duration;
@@ -18,8 +19,26 @@ use std::time::Duration;
 /// view is busy, and could try to use it again; that is refused.
 pub struct tb_view {
     owner: ThreadId,
-    view: RefCell<View>,
+    view: Rc<RefCell<View>>,
     events: RefCell<Events>,
+    /// What has to know when something has been done with it.
+    after: Option<Box<dyn Fn()>>,
+}
+
+impl tb_view {
+    pub fn new(view: Rc<RefCell<View>>, after: Option<Box<dyn Fn()>>) -> tb_view {
+        tb_view { owner: current().id(), view, events: RefCell::default(), after }
+    }
+
+    /// Lets C see an event, which stays valid until the next one. Returns nothing if the program
+    /// looks at one right now.
+    pub fn show(&self, e: Event) -> Option<tb_event> {
+        let kind = number(&e);
+        let (name, value) = e.to_value();
+        let mut events = self.events.try_borrow_mut().ok()?;
+        let told = events.told.insert((terminated(name), Box::new(value.into())));
+        Some(tb_event { kind, name: told.0.as_ptr(), value: &*told.1 })
+    }
 }
 
 #[derive(Default)]
@@ -109,10 +128,14 @@ pub struct tb_event {
 pub unsafe fn with<T>(view: *const tb_view, otherwise: T, f: impl FnOnce(&mut View) -> T) -> T {
     // SAFETY: Promised by the caller.
     let Some(v) = (unsafe { view.as_ref() }).filter(|v| v.owner == current().id()) else { return otherwise };
-    match v.view.try_borrow_mut() {
+    let r = match v.view.try_borrow_mut() {
         Ok(mut v) => guard(otherwise, || f(&mut v)),
-        Err(_) => otherwise,
+        Err(_) => return otherwise,
+    };
+    if let Some(f) = &v.after {
+        f();
     }
+    r
 }
 
 fn modifiers(bits: u32) -> Modifiers {
@@ -160,7 +183,7 @@ pub unsafe extern "C" fn tb_config_init(config: *mut tb_config) {
 ///
 /// # Safety
 /// The pointers in the settings are valid.
-unsafe fn settings(c: &tb_config) -> Config {
+pub unsafe fn settings(c: &tb_config) -> Config {
     let d = Config::default();
     let rest = secure(if c.read_files { Network::with_files() } else { Network::default() });
     let user = User(c.user);
@@ -189,7 +212,7 @@ unsafe fn settings(c: &tb_config) -> Config {
         touch: c.touch,
         safe_area: c.safe_area,
         language: language.map_or(d.language, |l| l.into_owned()),
-        timezone: timezone.map(|t| t.into_owned()),
+        timezone: timezone.map(|t| t.into_owned()).or_else(system_zone),
         background: Color::rgba8(r, g, b, a),
         fonts,
         memory_limit: Some(c.memory_limit).filter(|m| *m > 0),
@@ -202,19 +225,35 @@ unsafe fn settings(c: &tb_config) -> Config {
     }
 }
 
+/// The settings, or nothing if they were made for another version of this library.
+///
+/// # Safety
+/// The pointer is null or valid, as are those in the settings.
+pub unsafe fn all_settings(config: *const tb_config) -> Option<Config> {
+    // SAFETY: Promised by the caller.
+    match unsafe { config.as_ref() } {
+        None => Some(Config { timezone: system_zone(), ..Config::default() }),
+        Some(c) if c.size != size_of::<tb_config>() => None,
+        // SAFETY: Promised by the caller.
+        Some(c) => Some(unsafe { settings(c) }),
+    }
+}
+
+/// The time zone where the engine cannot find it out quickly itself.
+fn system_zone() -> Option<String> {
+    #[cfg(windows)]
+    return tb_win32::time_zone();
+    #[cfg(not(windows))]
+    None
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tb_view_new(config: *const tb_config) -> *mut tb_view {
     // SAFETY: As described in the header.
-    let config = match unsafe { config.as_ref() } {
-        None => Config::default(),
-        // Made for another version of this library.
-        Some(c) if c.size != size_of::<tb_config>() => return null_mut(),
-        // SAFETY: As described in the header.
-        Some(c) => unsafe { settings(c) },
-    };
+    let Some(config) = (unsafe { all_settings(config) }) else { return null_mut() };
     guard(null_mut(), || {
-        let view = View::new(config);
-        Box::into_raw(Box::new(tb_view { owner: current().id(), view: RefCell::new(view), events: RefCell::default() }))
+        let view = Rc::new(RefCell::new(View::new(config)));
+        Box::into_raw(Box::new(tb_view::new(view, None)))
     })
 }
 
@@ -545,11 +584,10 @@ pub unsafe extern "C" fn tb_view_next_event(view: *mut tb_view, event: *mut tb_e
         events.waiting = unsafe { with(view, Vec::new(), View::take_events) }.into();
     }
     let Some(e) = events.waiting.pop_front() else { return false };
-    let kind = number(&e);
-    let (name, value) = e.to_value();
-    let told = events.told.insert((terminated(name), Box::new(value.into())));
-    if !event.is_null() {
-        let new = tb_event { kind, name: told.0.as_ptr(), value: &*told.1 };
+    drop(events);
+    // SAFETY: As described in the header.
+    let new = unsafe { view.as_ref() }.and_then(|v| v.show(e));
+    if let Some(new) = new.filter(|_| !event.is_null()) {
         // SAFETY: As described in the header.
         unsafe { event.write(new) };
     }

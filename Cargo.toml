@@ -57,6 +57,7 @@ tb-layout = { path = "crates/layout" }
 tb-paint = { path = "crates/paint" }
 tb-net = { path = "crates/net" }
 tb-x11 = { path = "crates/x11" }
+tb-win32 = { path = "crates/win32" }
 tinybrowser = { path = "crates/engine" }
 
 [profile.release]

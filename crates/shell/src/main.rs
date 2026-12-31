@@ -81,9 +81,9 @@ impl Page {
 fn network(n: Network) -> Network {
     n.or(tinybrowser::Curl::default())
 }
-#[cfg(not(unix))]
+#[cfg(windows)]
 fn network(n: Network) -> Network {
-    n
+    n.or(tb_win32::WinHttp::default())
 }
 
 fn config(a: &Args, page: &Page) -> Result<Config, String> {
