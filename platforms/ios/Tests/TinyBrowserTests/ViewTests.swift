@@ -121,6 +121,7 @@ final class ViewTests: XCTestCase {
     func testTextInput() throws {
         open()
         show("<input id=i>")
+        wait("the page is there") { (try? view.evaluate("document.readyState")) as? String == "complete" }
         window.makeKey()
         _ = view.becomeFirstResponder()
         _ = try view.evaluate("i.focus()")

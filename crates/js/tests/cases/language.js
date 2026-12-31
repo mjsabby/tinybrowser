@@ -67,3 +67,23 @@ var undefinedShadow = (function (undefined) { return undefined })(3); console.lo
 console.log(((a, b) => { a = 10; return [a, b] })(1, 2), (function (a) { a = 5; return arguments[0] })(1));
 if (true) { function blockFn() { return 'block' } console.log(blockFn()) }
 console.log([..."a\u{1F600}b"].length, "\u{1F600}".length, '\x41\u0042');
+
+// The register of a temporary value must be free again before the next argument.
+{
+  const show = (...a) => console.log(JSON.stringify(a));
+  (function (e, n) { show(1, n = n || 5, 7); })();
+  (function (e, n) { show(1, n = e && 5, 7, e = n ?? 1, 9); })(0, 3);
+  (function (e, n) { show([n, n = n || 8, n], { a: n, b: n = n && 7, c: n }); })(0, 3);
+  function T(...a) { this.a = a; }
+  (function (e, n) { show(new T(1, n = n || { x: 1 }, this, 9)); }).call(3);
+  let x;
+  (function (n) { show(x = n || 4, x = x && 2, n = x); })(3);
+}
+
+// Far indices do not need room for everything before them.
+{
+  const o = {}, a = [];
+  for (let i = 1; i < 2 ** 31; i *= 2) o[i] = a[i] = i;
+  console.log(Object.keys(o).length, a.length);
+  (function () { arguments[1e9] = 1; console.log(Object.keys(arguments).join(), arguments.length); })(1);
+}

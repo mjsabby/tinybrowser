@@ -888,6 +888,8 @@ pub(crate) fn install(vm: &mut Vm) {
     let fragment = interface(vm, "DocumentFragment", Some("Node"), Some((0, new_fragment)));
     parent_mixin(vm, fragment);
     vm.methods(fragment, &[("getElementById", 1, fragment_by_id)]);
+    // There are none, but scripts ask whether something is one.
+    interface(vm, "ShadowRoot", Some("DocumentFragment"), None);
 
     let error = interface(vm, "DOMException", Some("Error"), Some((0, new_exception)));
     let _ = ErrorType::Error;

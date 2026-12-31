@@ -8,7 +8,7 @@ use crate::bigint::BigInt;
 use crate::bytecode::FuncProto;
 use crate::names;
 use crate::object::{
-    Closure, ElemType, Elements, HostRef, IterState, Kind, Object, OwnProp, SparseArray, TypedArray, flag,
+    Closure, ElemType, Elements, HostRef, IterState, Kind, Object, OwnProp, SparseArray, TypedArray, flag, is_worth_it,
 };
 use crate::shape::{AddResult, Prop, Shape, attr};
 use crate::string::{self, IndexCache, JsStr, StrBuf, StrData, StrView};
@@ -802,8 +802,8 @@ impl Heap {
     }
 
     fn set_element(&mut self, id: ObjId, i: u32, value: Value) {
-        self.charge(8);
         let ix = i as usize;
+        let mut size = 8;
         let mut sparsify = false;
         let o = &mut self.objects.items[id.idx()];
         match &mut o.kind {
@@ -812,18 +812,20 @@ impl Heap {
                     v[ix] = value;
                 } else if ix == v.len() {
                     v.push(value);
-                } else if ix <= DENSE_GAP_LIMIT || ix <= v.len() * 2 {
+                } else if is_worth_it(v, ix) {
+                    size += (ix - v.len()) * 8;
                     v.resize(ix, Value::HOLE);
                     v.push(value);
                 } else {
                     sparsify = true;
                 }
             }
-            Kind::Arguments(v) => {
-                if ix >= v.len() {
-                    v.resize(ix + 1, Value::HOLE);
-                }
-                v[ix] = value;
+            Kind::Arguments(v) if ix < v.len() => v[ix] = value,
+            k @ Kind::Arguments(_) => {
+                let Kind::Arguments(dense) = std::mem::replace(k, Kind::Ordinary) else { return };
+                let mut e = Elements { dense, ..Elements::default() };
+                e.set(i, value);
+                *k = Kind::Indexed(Box::new(e));
             }
             Kind::SparseArray(s) => {
                 s.items.insert(i, value);
@@ -837,6 +839,7 @@ impl Heap {
             }
             _ => {}
         }
+        self.charge(size);
         if sparsify {
             self.make_sparse(id);
             self.set_element(id, i, value);

@@ -172,7 +172,7 @@ impl Block {
     ) -> Result<(), String> {
         let Some(target) = Target::find(name) else {
             let lower = name.to_ascii_lowercase();
-            if is_ignored(&lower) || lower.starts_with("-moz-") || lower.starts_with("-ms-") {
+            if is_ignored(&lower) || ["-moz-", "-ms-", "-o-", "-khtml-"].iter().any(|v| lower.starts_with(v)) {
                 return Ok(());
             }
             return Err(format!("the property “{name}” is not supported"));

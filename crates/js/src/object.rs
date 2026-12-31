@@ -112,6 +112,12 @@ pub struct Elements {
     pub attrs: BTreeMap<u32, u8>,
 }
 
+/// Whether elements should still be next to each other if one is added at `i`, with a gap
+/// before it: there must not be too many holes.
+pub fn is_worth_it(dense: &[Value], i: usize) -> bool {
+    i < 1 << 16 || dense.iter().filter(|v| !v.is_hole()).count() >= i / 8
+}
+
 impl Elements {
     pub fn get(&self, i: u32) -> Option<Value> {
         match self.dense.get(i as usize) {
@@ -129,7 +135,7 @@ impl Elements {
             while let Some(v) = self.sparse.remove(&(self.dense.len() as u32)) {
                 self.dense.push(v);
             }
-        } else if self.sparse.is_empty() && i as usize <= n * 2 + 8 {
+        } else if self.sparse.is_empty() && i as usize <= n * 2 + 8 && is_worth_it(&self.dense, i as usize) {
             self.dense.resize(i as usize, Value::HOLE);
             self.dense.push(v);
         } else {

@@ -233,22 +233,21 @@ impl Sheet {
     }
 
     /// Adds a rule from a script, to the sheet or to a rule of it.
-    pub fn insert(&self, text: &str, inside: Option<u64>, at: usize, join: Join) -> Result<(), String> {
-        let new = Sheet::parse(text, &self.base, join);
-        if let Some(m) = new.messages.first() {
-            return Err(m.text.clone());
-        }
-        let new = new.rules.into_inner();
+    /// Returns what is wrong inside of the rule.
+    pub fn insert(&self, text: &str, inside: Option<u64>, at: usize, join: Join) -> Result<Vec<Message>, String> {
+        let Sheet { rules: new, messages, .. } = Sheet::parse(text, &self.base, join);
+        let new = new.into_inner();
         let mut rules = self.rules.borrow_mut();
         if new.len() != 1 {
-            return Err("expected exactly one rule".into());
+            let why = messages.into_iter().next().map(|m| m.text);
+            return Err(why.unwrap_or_else(|| "expected exactly one rule".into()));
         }
         let Some(rules) = list_in(&mut rules, inside).filter(|r| at <= r.len()) else {
             return Err("there is no such place in the sheet".into());
         };
         rules.splice(at..at, new);
         self.touch();
-        Ok(())
+        Ok(messages)
     }
 
     pub fn remove(&self, inside: Option<u64>, at: usize) -> bool {

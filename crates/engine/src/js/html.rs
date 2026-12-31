@@ -400,8 +400,13 @@ pub(crate) fn visible_text(p: &mut Page, n: NodeId, parts: Option<&HashMap<NodeI
                         t = t.get(*a..*b).unwrap_or("");
                         opens &= t.starts_with(is_space);
                     }
-                    let Some(s) = d.parent(c).and_then(|q| p.styler.style(q)) else { continue };
-                    if s.ink.visibility != Visibility::Visible {
+                    let Some(q) = d.parent(c) else { continue };
+                    let Some(s) = p.styler.style(q) else { continue };
+                    // Text next to shapes is not drawn.
+                    let is_stray = d.element(q).is_some_and(|e| {
+                        e.namespace == Namespace::Svg && !matches!(e.name.as_str(), "text" | "tspan" | "textPath" | "a")
+                    });
+                    if s.ink.visibility != Visibility::Visible || is_stray {
                         continue;
                     }
                     let keeps = s.text.collapse;
@@ -440,22 +445,28 @@ pub(crate) fn visible_text(p: &mut Page, n: NodeId, parts: Option<&HashMap<NodeI
                         out.put("\n");
                         continue;
                     }
-                    let is_control =
-                        Kind::of_element(e).is_some() || e.is_html(names::CANVAS) || e.namespace == Namespace::Svg;
+                    let is_svg = e.namespace == Namespace::Svg;
+                    let is_control = match e.name.as_str() {
+                        name if is_svg => !matches!(name, "svg" | "g" | "a" | "switch" | "text" | "tspan" | "textPath"),
+                        _ => Kind::of_element(e).is_some() || e.is_html(names::CANVAS),
+                    };
                     let text = s.boxes.display;
                     let breaks = if c == n {
                         0
                     } else if e.is_html(names::P) {
                         2
+                    } else if is_svg {
+                        usize::from(e.name.as_str() == "text")
                     } else {
                         usize::from(is_block(text))
                     };
                     if breaks > 0 {
                         out.need(breaks);
                     }
-                    if e.is_html(names::TD) || e.is_html(names::TH) {
+                    if text == Display::TableCell && c != n {
                         out.space = false;
-                        if d.previous_element(c).is_some() {
+                        let before = d.previous_element(c).and_then(|b| p.styler.style(b));
+                        if before.is_some_and(|s| s.boxes.display == Display::TableCell) {
                             out.put("\t");
                         }
                     }
@@ -467,7 +478,7 @@ pub(crate) fn visible_text(p: &mut Page, n: NodeId, parts: Option<&HashMap<NodeI
                 _ => {}
             },
             Step::Leave(c, breaks) => {
-                if d.is_element(c, names::TR) {
+                if c != n && p.styler.style(c).is_some_and(|s| s.boxes.display == Display::TableRow) {
                     out.need(1);
                 }
                 if breaks > 0 {

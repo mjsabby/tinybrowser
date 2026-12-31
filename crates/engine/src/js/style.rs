@@ -14,7 +14,7 @@ use tb_css::declaration::Block;
 use tb_css::length::{Context, Length, write_number};
 use tb_css::properties::{Property, Style};
 use tb_css::selector::{self, Pseudo};
-use tb_css::sheet::{RuleKind, Sheet};
+use tb_css::sheet::{Message, RuleKind, Sheet};
 use tb_css::shorthand::{self, Shorthand};
 use tb_css::styler::resolved;
 use tb_css::tokens::{Parser, write_ident};
@@ -614,10 +614,14 @@ fn replace(vm: &mut Vm, args: Args) -> JsResult<()> {
     *sheet.rules.borrow_mut() = new.rules.into_inner();
     sheet.touch();
     p.sheets.changed = true;
-    for m in new.messages.iter().take(20) {
-        p.log(tb_js::LogLevel::Warn, &format!("CSSStyleSheet:{}:{}: {}", m.line, m.column, m.text));
-    }
+    tell(vm, &new.messages);
     Ok(())
+}
+
+fn tell(vm: &mut Vm, messages: &[Message]) {
+    for m in messages.iter().take(20) {
+        page(vm).log(tb_js::LogLevel::Warn, &format!("CSSStyleSheet:{}:{}: {}", m.line, m.column, m.text));
+    }
 }
 
 /// The sheet and the rule that rules are added to or taken from.
@@ -634,9 +638,12 @@ fn insert_rule(vm: &mut Vm, args: Args) -> R {
     let text = text_arg(vm, args, 0)?;
     let at = super::opt_num_arg(vm, args, 1, 0.0)?;
     let base = page(vm).base.clone();
-    if let Err(m) = sheet.insert(&text, inside, at.max(0.0) as usize, &|u| join(&base, u)) {
-        let name = if m.contains("no such place") { "IndexSizeError" } else { "SyntaxError" };
-        return Err(dom_error(vm, name, &format!("Failed to parse the rule '{text}': {m}")));
+    match sheet.insert(&text, inside, at.max(0.0) as usize, &|u| join(&base, u)) {
+        Ok(messages) => tell(vm, &messages),
+        Err(m) => {
+            let name = if m.contains("no such place") { "IndexSizeError" } else { "SyntaxError" };
+            return Err(dom_error(vm, name, &format!("Failed to parse the rule '{text}': {m}")));
+        }
     }
     page(vm).sheets.changed = true;
     Ok(Value::num(at))

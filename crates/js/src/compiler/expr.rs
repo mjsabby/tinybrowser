@@ -182,6 +182,16 @@ impl Compiler<'_> {
     /// `want` if given; otherwise it may be a variable's own register.
     pub(super) fn expr(&mut self, e: &Expr, want: Option<R>) -> CResult<R> {
         self.check_stack(e.pos)?;
+        let mark = self.mark();
+        let r = self.expr_inner(e, want)?;
+        if want.is_some() {
+            // What comes next may count on getting the register after this one.
+            self.free_to(mark);
+        }
+        Ok(r)
+    }
+
+    fn expr_inner(&mut self, e: &Expr, want: Option<R>) -> CResult<R> {
         self.at(e.pos);
         Ok(match &e.kind {
             ExprKind::Null => {
