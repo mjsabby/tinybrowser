@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html><head><title>t</title><style>
+body { font: 16px Boxes; margin: 8px }
+.f { display: flex; margin: 5px; width: 400px }
+.w { flex-wrap: wrap } .c { flex-direction: column }
+</style></head><body>
+<div id="a" class="f"><div id="a1">one</div><div id="a2">two words</div><div id="a3">three</div></div>
+<div id="b" class="f"><div id="b1" style="flex:1">one</div><div id="b2" style="flex:2">two</div></div>
+<div id="c" class="f" style="justify-content:space-between"><div id="c1">one</div><div id="c2">two</div><div id="c3">three</div></div>
+<div id="d" class="f" style="justify-content:center;align-items:center;height:100px"><div id="d1">one</div><div id="d2" style="height:50px">two</div></div>
+<div id="e" class="f w" style="gap:10px"><div id="e1" style="width:150px">one</div><div id="e2" style="width:150px">two</div><div id="e3" style="width:150px">three</div></div>
+<div id="f" class="f c"><div id="f1">one</div><div id="f2" style="align-self:flex-end">two</div></div>
+<div id="g" class="f c" style="height:200px"><div id="g1" style="flex:1">one</div><div id="g2">two</div></div>
+<div id="h" class="f"><div id="h1" style="flex-shrink:0;width:300px">one</div><div id="h2" style="width:300px">two</div></div>
+<div id="i" class="f"><div id="i1" style="margin:auto">one</div></div>
+<div id="j" class="f" style="align-items:baseline"><div id="j1" style="font-size:30px">one</div><div id="j2">two</div></div>
+<div id="k" class="f" style="flex-direction:row-reverse"><div id="k1">one</div><div id="k2">two</div></div>
+<div id="l" class="f">text <b id="l1">bold</b> more</div>
+<div id="m" class="f" style="height:50px"><div id="m1" style="height:100%;width:20px"></div><div id="m2" style="display:flex;flex-direction:column"><div id="m3" style="flex:1">x</div></div></div>
+<div id="n" class="f"><div id="n1" style="flex:1 1 auto;min-width:0;overflow:hidden">averyveryverylongwordthatdoesnotfit averyveryverylongword</div><div id="n2">x</div></div>
+<div id="o" class="f"><img id="o1" width="50" height="40" alt=""><div id="o2">x</div></div>
+<div id="p" class="f" style="justify-content:space-evenly"><div id="p1" style="order:2">one</div><div id="p2">two</div></div>
+<div id="q" class="f w" style="align-content:space-around;height:200px"><div id="q1" style="width:60%">one</div><div id="q2" style="width:60%">two</div></div>
+</body></html>

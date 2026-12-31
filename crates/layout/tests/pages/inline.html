@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html><head><title>t</title><style>
+body { font: 16px/1.5 Boxes; margin: 8px; width: 400px }
+.s { font-size: 24px } .t { font-size: 10px }
+.ib { display: inline-block; width: 40px; height: 30px }
+.pad { padding: 3px 7px; border: 2px solid; margin: 0 5px }
+</style></head><body>
+<p id="a">Some text with <b id="a1">bold <i id="a2">and italic</i> words</b> that goes over several lines of the page.</p>
+<p id="b">Text <span id="b1" class="s">large text</span> and <span id="b2" class="t">small</span> again</p>
+<p id="c">x<span id="c1" class="ib"></span>y <span id="c2" class="ib">z</span></p>
+<p id="d">x <span id="d1" class="pad">padded text that is longer than a line can be</span> y</p>
+<p id="e">A<sub id="e1" style="font-size:16px">sub</sub> B<sup id="e2" style="font-size:16px">super</sup> C<span id="e3" style="vertical-align:middle" class="ib"></span></p>
+<p id="f">t<span id="f1" style="vertical-align:top" class="ib"></span><span id="f2" style="vertical-align:bottom;height:50px" class="ib"></span><span id="f3" style="vertical-align:text-top" class="ib"></span><span id="f4" style="vertical-align:text-bottom" class="ib"></span><span id="f5" style="vertical-align:10px">up</span></p>
+<p id="g">line<br id="g1">break<br id="g2"><br id="g3">two</p>
+<p id="h" style="text-align:right">right <span id="h1">aligned</span></p>
+<p id="i" style="text-align:center">center <span id="i1">aligned</span></p>
+<p id="j" style="text-align:justify">Justified text with <span id="j1">several</span> words on <span id="j2">more</span> than <span id="j3">one</span> line</p>
+<p id="k" style="text-indent:50px">indented <span id="k1">text</span> that goes on for more than one line</p>
+<p id="l" style="white-space:pre-wrap">pre  wrap   <span id="l1">text</span>
+  next   <span id="l2">line</span> and more to break somewhere</p>
+<p id="m" style="white-space:nowrap">no wrap at all in this <span id="m1">line even if it is</span> too long</p>
+<p id="n" style="width:50px;overflow-wrap:anywhere">abcdefghijkl<span id="n1">mnopq</span></p>
+<p id="o" style="width:60px;word-break:break-all">ab cdefgh<span id="o1">ijkl mnopq</span></p>
+<div id="p">inline <span id="p1">before <div id="p2">block</div> after</span> end</div>
+<p id="q"><span id="q1"></span><span id="q2" class="pad"></span></p>
+<p id="r">x <img id="r1" width="50" height="40" alt=""> y <img id="r2" style="width:100px" width="50" height="40" alt=""></p>
+<p id="s"><span id="s1" class="ib" style="height:auto">two words</span> <span id="s2" style="display:inline-flex"><b id="s3">x</b><b id="s4">y</b></span></p>
+<p id="t" style="letter-spacing:2px;word-spacing:5px">spaced <span id="t1">text</span> here</p>
+<div id="u" dir="rtl">right <span id="u1">to</span> left <span id="u2" class="pad">text</span> that is long enough for two lines</div>
+<div id="v" style="line-height:normal">normal <span id="v1" class="s">line</span></div>
+<div id="w" style="width:100px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">much <span id="w1">too</span> long <span id="w2">for this</span></div>
+</body></html>

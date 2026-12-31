@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html><head><title>t</title><style>
+body { font: 16px Boxes; margin: 8px }
+.r { position: relative; margin: 10px; padding: 5px; border: 2px solid; height: 60px; width: 300px } .a { position: absolute }
+</style></head><body>
+<div id="a" class="r"><div id="a1" class="a" style="left:10px;top:20px">abs</div><div id="a2" class="a" style="right:0;bottom:0">abs</div></div>
+<div id="b" class="r"><div id="b1" class="a" style="inset:0"></div><div id="b2" class="a" style="inset:0;margin:auto;width:50px;height:20px"></div></div>
+<div id="c" class="r">text <span id="c1" class="a">static</span> more <div id="c2" class="a">block</div></div>
+<div id="d" class="r"><p id="d1">para</p><div id="d2" class="a">after</div></div>
+<div id="e" class="r"><div id="e1" class="a" style="width:50%;height:50%;left:25%"></div><div id="e2" class="a" style="left:0;right:0;top:10px;height:10px"></div></div>
+<div id="f" class="r">some <span id="f1" style="position:relative">inline <b id="f2" class="a" style="left:0;top:100%">below</b></span> text</div>
+<div id="g" class="r" style="display:flex;justify-content:center;align-items:center"><div id="g1" class="a">centered</div></div>
+<div id="h" class="r"><div id="h1" class="a" style="left:250px">shrink to fit the text</div></div>
+<div id="i" style="position:fixed;right:5px;top:5px">fixed</div>
+<div id="j" class="r"><div id="j1" class="a" style="inset:10px;width:fit-content;height:fit-content;margin:auto">popup</div></div>
+<div id="k" class="r" style="transform:translateX(0)"><div id="k1" style="position:fixed;left:0;top:0">f</div></div>
+</body></html>

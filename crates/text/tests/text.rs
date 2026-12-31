@@ -29,7 +29,7 @@ fn boxes() -> (FontDb, TextStyle) {
 fn measures() {
     let (_, s) = boxes();
     let m = s.fonts.primary().metrics;
-    assert_eq!((m.ascent, m.descent, m.line_gap, m.x_height), (0.8, 0.2, 0.0, 0.8));
+    assert_eq!((m.ascent, m.descent, m.line_gap, m.x_height), (0.8125, 0.1875, 0.0, 0.8125));
     let info = s.fonts.primary().font.info();
     assert_eq!((info.family.as_str(), info.weight, info.italic), ("Boxes", (400.0, 400.0), false));
     let r = shape_simple("ab c", &s);
@@ -116,9 +116,9 @@ fn imitated_bold_and_slant() {
     let f = db.find(&q).primary().clone();
     assert!(f.embolden && f.slant == 0.25);
     let b = f.shape_of(2).tight_bounds();
-    // 200 below and 800 above the baseline, moved by a quarter of that, and the edge.
-    assert!((b.x + 50.0 + 1000.0 / 68.0).abs() < 8.0, "{b:?}");
-    assert!((b.h - 1000.0 - 1000.0 / 34.0).abs() < 1.0, "{b:?}");
+    // 192 below and 832 above the baseline, moved by a quarter of that, and the edge.
+    assert!((b.x + 48.0 + 1024.0 / 68.0).abs() < 8.0, "{b:?}");
+    assert!((b.h - 1024.0 - 1024.0 / 34.0).abs() < 1.0, "{b:?}");
     let plain = Query { fake_bold: false, fake_slant: false, ..q };
     let f = db.find(&plain).primary().clone();
     assert!(!f.embolden && f.slant == 0.0);
@@ -129,14 +129,14 @@ fn pictures_of_glyphs() {
     let (_, s) = boxes();
     let face = s.fonts.primary();
     let mut cache = GlyphCache::default();
-    let GlyphImage::Mask(m) = &*cache.get(face, 2, 10.0, 0, BLACK) else { panic!("a mask") };
-    assert_eq!((m.bounds, m.data.iter().all(|&v| v == 255)), (tb_gfx::IRect::new(0, -8, 10, 2), true));
-    let GlyphImage::Mask(m) = &*cache.get(face, 2, 10.0, 2, BLACK) else { panic!("a mask") };
-    assert_eq!((m.bounds.x1, m.get(5, 0)), (11, 255));
+    let GlyphImage::Mask(m) = &*cache.get(face, 2, 16.0, 0, BLACK) else { panic!("a mask") };
+    assert_eq!((m.bounds, m.data.iter().all(|&v| v == 255)), (tb_gfx::IRect::new(0, -13, 16, 3), true));
+    let GlyphImage::Mask(m) = &*cache.get(face, 2, 16.0, 2, BLACK) else { panic!("a mask") };
+    assert_eq!((m.bounds.x1, m.get(5, 0)), (17, 255));
     assert!((120..150).contains(&m.get(0, 0)), "{}", m.get(0, 0));
-    assert!(matches!(&*cache.get(face, 1, 10.0, 0, BLACK), GlyphImage::Empty));
-    let again = cache.get(face, 2, 10.0, 0, BLACK);
-    assert!(Arc::ptr_eq(&again, &cache.get(face, 2, 10.0, 0, BLACK)));
+    assert!(matches!(&*cache.get(face, 1, 16.0, 0, BLACK), GlyphImage::Empty));
+    let again = cache.get(face, 2, 16.0, 0, BLACK);
+    assert!(Arc::ptr_eq(&again, &cache.get(face, 2, 16.0, 0, BLACK)));
 }
 
 /// Files that are cut off or have wrong bytes must not cause a panic.

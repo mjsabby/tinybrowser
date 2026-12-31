@@ -631,6 +631,12 @@ impl Styler {
                     if old.is_none_or(|old| inherits_differently(old, new)) {
                         to_children |= INHERIT;
                     }
+                    // Conditions can be about another container now.
+                    let container = |s: &Style| (s.boxes.container_type, s.boxes.container_name.clone());
+                    if old.is_some_and(|old| container(old) != container(new)) {
+                        self.containers.remove(&node);
+                        to_children |= dirty::ALL;
+                    }
                     if doc.parent(node) == Some(Document::ROOT) {
                         let differs = self.root.as_ref().is_none_or(|r| {
                             r.font_size() != new.font_size() || r.font.line_height != new.font.line_height
@@ -1205,6 +1211,10 @@ fn damage(old: &Rc<Style>, new: &Rc<Style>) -> Damage {
                 if contains(old) != contains(new) { Damage::Boxes } else { Damage::Paint }
             }
             ContainerType | ContainerName => Damage::Layout,
+            // Rows of tables that vanish.
+            Visibility if [old, new].iter().any(|s| s.ink.visibility == crate::types::Visibility::Collapse) => {
+                Damage::Layout
+            }
             _ if p < Property::ColorScheme => Damage::Layout,
             ObjectFit | ObjectPosition => Damage::Paint,
             _ if (Property::Direction..=Property::EmptyCells).contains(&p) => Damage::Layout,

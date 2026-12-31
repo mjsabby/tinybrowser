@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html><head><title>t</title><style>
+body { font: 16px Boxes; margin: 8px }
+.b { background: #eee } .p { padding: 5px } .bo { border: 3px solid }
+.m { margin: 20px 0 } .n { margin: -10px 0 }
+</style></head><body>
+<div id="a" class="m">text</div>
+<div id="b" class="m"><p id="b1">one</p><p id="b2">two</p></div>
+<div id="c" class="m p"><p id="c1">one</p></div>
+<div id="d" class="m"></div>
+<div id="e" class="m" style="margin-bottom:40px"><div id="e1" class="m"></div></div>
+<div id="f" style="width:50%;margin:0 auto">centered</div>
+<div id="g" style="width:200px;margin-left:auto">right</div>
+<div id="h" style="min-height:50px"><p id="h1">x</p></div>
+<div id="i" style="height:30px"><p id="i1">x</p><p id="i2">y</p></div>
+<div id="j" class="n">neg</div>
+<div id="k" style="display:flow-root"><p id="k1">x</p></div>
+<div id="l" style="overflow:hidden"><p id="l1">x</p></div>
+<div id="m" style="box-sizing:border-box;width:100px;padding:10px;border:5px solid;height:80px"><div id="m1" style="height:50%"></div></div>
+<div id="n" style="max-width:300px">long text that is wrapped into lines</div>
+<div id="o" style="position:relative;left:10px;top:5px;width:10em">rel</div>
+<div id="p" style="aspect-ratio:2/1;width:100px"></div>
+<div id="q" style="width:min-content">min content of this</div>
+<div id="r" style="width:max-content">max content of this</div>
+<div id="s" style="width:fit-content;max-width:100px">fit content of this</div>
+<ul id="t"><li id="t1">one</li><li id="t2">two<ul id="t3"><li id="t4">three</li></ul></li></ul>
+<ol id="u"><li id="u1">one</li><li id="u2"><p id="u3">two</p></li></ol>
+<fieldset id="v"><legend id="v1">Legend</legend><p id="v2">inside</p></fieldset>
+<hr id="w">
+<blockquote id="x"><h1 id="x1">Head</h1><h2 id="x2">Head</h2><pre id="x3">a
+  b
+c</pre></blockquote>
+<details id="y"><summary id="y1">Sum</summary>hidden</details>
+<details id="z" open><summary id="z1">Sum</summary><p id="z2">shown</p></details>
+</body></html>
