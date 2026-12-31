@@ -55,6 +55,7 @@ tb-dom = { path = "crates/dom" }
 tb-css = { path = "crates/css" }
 tb-layout = { path = "crates/layout" }
 tb-paint = { path = "crates/paint" }
+tb-net = { path = "crates/net" }
 
 [profile.release]
 opt-level = 3

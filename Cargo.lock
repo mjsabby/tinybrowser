@@ -45,6 +45,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tb-net"
+version = "0.1.0"
+dependencies = [
+ "tb-image",
+]
+
+[[package]]
 name = "tb-paint"
 version = "0.1.0"
 dependencies = [

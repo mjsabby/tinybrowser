@@ -1,0 +1,13 @@
+[package]
+name = "tb-net"
+description = "URLs and loading of resources"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+tb-image.workspace = true
+
+[lints]
+workspace = true

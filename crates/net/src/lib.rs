@@ -1,0 +1,14 @@
+//! URLs and loading of resources.
+//!
+//! A [`Loader`] gets hold of what is at a URL and reports it piece by piece through a
+//! [`Reply`], from any thread. [`Network`] is the built-in one: `data:` and `file:` URLs,
+//! content that the application provides, and plain HTTP/1.1. Encrypted connections are up
+//! to the system or the application, which can put a loader of their own in front.
+
+mod http;
+mod load;
+pub mod mime;
+mod url;
+
+pub use load::{Content, Loader, Message, Network, Reply, Request, Response};
+pub use url::{Url, decode_form, encode_component, encode_form, percent_decode};

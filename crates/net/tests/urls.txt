@@ -1,0 +1,1465 @@
+http://user:pw@host:8080/a/b/c?q=1#f |  | http://user:pw@host:8080/a/b/c?q=1 | http://host:8080
+file:///C:/x/y.html |  | file:///C:/x/y.html | null
+file:///home/me/index.html |  | file:///home/me/index.html | null
+data:text/plain,hi |  | fail | 
+app://main/start/page |  | app://main/start/page | null
+https://example.org |  | https://example.org/ | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | # | http://user:pw@host:8080/a/b/c?q=1# | http://host:8080
+file:///C:/x/y.html | # | file:///C:/x/y.html# | null
+file:///home/me/index.html | # | file:///home/me/index.html# | null
+data:text/plain,hi | # | data:text/plain,hi# | null
+app://main/start/page | # | app://main/start/page# | null
+https://example.org | # | https://example.org/# | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | #x y | http://user:pw@host:8080/a/b/c?q=1#x%20y | http://host:8080
+file:///C:/x/y.html | #x y | file:///C:/x/y.html#x%20y | null
+file:///home/me/index.html | #x y | file:///home/me/index.html#x%20y | null
+data:text/plain,hi | #x y | data:text/plain,hi#x%20y | null
+app://main/start/page | #x y | app://main/start/page#x%20y | null
+https://example.org | #x y | https://example.org/#x%20y | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | ? | http://user:pw@host:8080/a/b/c? | http://host:8080
+file:///C:/x/y.html | ? | file:///C:/x/y.html? | null
+file:///home/me/index.html | ? | file:///home/me/index.html? | null
+data:text/plain,hi | ? | fail | 
+app://main/start/page | ? | app://main/start/page? | null
+https://example.org | ? | https://example.org/? | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | ?a=b c'd"<> | http://user:pw@host:8080/a/b/c?a=b%20c%27d%22%3C%3E | http://host:8080
+file:///C:/x/y.html | ?a=b c'd"<> | file:///C:/x/y.html?a=b%20c%27d%22%3C%3E | null
+file:///home/me/index.html | ?a=b c'd"<> | file:///home/me/index.html?a=b%20c%27d%22%3C%3E | null
+data:text/plain,hi | ?a=b c'd"<> | fail | 
+app://main/start/page | ?a=b c'd"<> | app://main/start/page?a=b%20c'd%22%3C%3E | null
+https://example.org | ?a=b c'd"<> | https://example.org/?a=b%20c%27d%22%3C%3E | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | x | http://user:pw@host:8080/a/b/x | http://host:8080
+file:///C:/x/y.html | x | file:///C:/x/x | null
+file:///home/me/index.html | x | file:///home/me/x | null
+data:text/plain,hi | x | fail | 
+app://main/start/page | x | app://main/start/x | null
+https://example.org | x | https://example.org/x | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | ./x | http://user:pw@host:8080/a/b/x | http://host:8080
+file:///C:/x/y.html | ./x | file:///C:/x/x | null
+file:///home/me/index.html | ./x | file:///home/me/x | null
+data:text/plain,hi | ./x | fail | 
+app://main/start/page | ./x | app://main/start/x | null
+https://example.org | ./x | https://example.org/x | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | ../x | http://user:pw@host:8080/a/x | http://host:8080
+file:///C:/x/y.html | ../x | file:///C:/x | null
+file:///home/me/index.html | ../x | file:///home/x | null
+data:text/plain,hi | ../x | fail | 
+app://main/start/page | ../x | app://main/x | null
+https://example.org | ../x | https://example.org/x | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | ../../../x | http://user:pw@host:8080/x | http://host:8080
+file:///C:/x/y.html | ../../../x | file:///C:/x | null
+file:///home/me/index.html | ../../../x | file:///x | null
+data:text/plain,hi | ../../../x | fail | 
+app://main/start/page | ../../../x | app://main/x | null
+https://example.org | ../../../x | https://example.org/x | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | /x/./y/../z | http://user:pw@host:8080/x/z | http://host:8080
+file:///C:/x/y.html | /x/./y/../z | file:///C:/x/z | null
+file:///home/me/index.html | /x/./y/../z | file:///x/z | null
+data:text/plain,hi | /x/./y/../z | fail | 
+app://main/start/page | /x/./y/../z | app://main/x/z | null
+https://example.org | /x/./y/../z | https://example.org/x/z | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | //other/p | http://other/p | http://other
+file:///C:/x/y.html | //other/p | file://other/p | null
+file:///home/me/index.html | //other/p | file://other/p | null
+data:text/plain,hi | //other/p | fail | 
+app://main/start/page | //other/p | app://other/p | null
+https://example.org | //other/p | https://other/p | https://other
+http://user:pw@host:8080/a/b/c?q=1#f | ///p | http://p/ | http://p
+file:///C:/x/y.html | ///p | file:///p | null
+file:///home/me/index.html | ///p | file:///p | null
+data:text/plain,hi | ///p | fail | 
+app://main/start/page | ///p | app:///p | null
+https://example.org | ///p | https://p/ | https://p
+http://user:pw@host:8080/a/b/c?q=1#f | \\x\\y | http://user:pw@host:8080/x/y | http://host:8080
+file:///C:/x/y.html | \\x\\y | file:///C:/x/y | null
+file:///home/me/index.html | \\x\\y | file:///x/y | null
+data:text/plain,hi | \\x\\y | fail | 
+app://main/start/page | \\x\\y | app://main/start/\x\y | null
+https://example.org | \\x\\y | https://example.org/x/y | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | x\\y | http://user:pw@host:8080/a/b/x/y | http://host:8080
+file:///C:/x/y.html | x\\y | file:///C:/x/x/y | null
+file:///home/me/index.html | x\\y | file:///home/me/x/y | null
+data:text/plain,hi | x\\y | fail | 
+app://main/start/page | x\\y | app://main/start/x\y | null
+https://example.org | x\\y | https://example.org/x/y | https://example.org
+- | http:x | http://x/ | http://x
+http://user:pw@host:8080/a/b/c?q=1#f | http:x | http://user:pw@host:8080/a/b/x | http://host:8080
+file:///C:/x/y.html | http:x | http://x/ | http://x
+file:///home/me/index.html | http:x | http://x/ | http://x
+data:text/plain,hi | http:x | http://x/ | http://x
+app://main/start/page | http:x | http://x/ | http://x
+https://example.org | http:x | http://x/ | http://x
+- | http:/x | http://x/ | http://x
+http://user:pw@host:8080/a/b/c?q=1#f | http:/x | http://user:pw@host:8080/x | http://host:8080
+file:///C:/x/y.html | http:/x | http://x/ | http://x
+file:///home/me/index.html | http:/x | http://x/ | http://x
+data:text/plain,hi | http:/x | http://x/ | http://x
+app://main/start/page | http:/x | http://x/ | http://x
+https://example.org | http:/x | http://x/ | http://x
+- | http://x | http://x/ | http://x
+http://user:pw@host:8080/a/b/c?q=1#f | http://x | http://x/ | http://x
+file:///C:/x/y.html | http://x | http://x/ | http://x
+file:///home/me/index.html | http://x | http://x/ | http://x
+data:text/plain,hi | http://x | http://x/ | http://x
+app://main/start/page | http://x | http://x/ | http://x
+https://example.org | http://x | http://x/ | http://x
+- | https:x | https://x/ | https://x
+http://user:pw@host:8080/a/b/c?q=1#f | https:x | https://x/ | https://x
+file:///C:/x/y.html | https:x | https://x/ | https://x
+file:///home/me/index.html | https:x | https://x/ | https://x
+data:text/plain,hi | https:x | https://x/ | https://x
+app://main/start/page | https:x | https://x/ | https://x
+https://example.org | https:x | https://example.org/x | https://example.org
+- | HTTPS://EXAMPLE.com:443/ | https://example.com/ | https://example.com
+http://user:pw@host:8080/a/b/c?q=1#f | HTTPS://EXAMPLE.com:443/ | https://example.com/ | https://example.com
+file:///C:/x/y.html | HTTPS://EXAMPLE.com:443/ | https://example.com/ | https://example.com
+file:///home/me/index.html | HTTPS://EXAMPLE.com:443/ | https://example.com/ | https://example.com
+data:text/plain,hi | HTTPS://EXAMPLE.com:443/ | https://example.com/ | https://example.com
+app://main/start/page | HTTPS://EXAMPLE.com:443/ | https://example.com/ | https://example.com
+https://example.org | HTTPS://EXAMPLE.com:443/ | https://example.com/ | https://example.com
+- | http://a:80 | http://a/ | http://a
+http://user:pw@host:8080/a/b/c?q=1#f | http://a:80 | http://a/ | http://a
+file:///C:/x/y.html | http://a:80 | http://a/ | http://a
+file:///home/me/index.html | http://a:80 | http://a/ | http://a
+data:text/plain,hi | http://a:80 | http://a/ | http://a
+app://main/start/page | http://a:80 | http://a/ | http://a
+https://example.org | http://a:80 | http://a/ | http://a
+- | http://a:81 | http://a:81/ | http://a:81
+http://user:pw@host:8080/a/b/c?q=1#f | http://a:81 | http://a:81/ | http://a:81
+file:///C:/x/y.html | http://a:81 | http://a:81/ | http://a:81
+file:///home/me/index.html | http://a:81 | http://a:81/ | http://a:81
+data:text/plain,hi | http://a:81 | http://a:81/ | http://a:81
+app://main/start/page | http://a:81 | http://a:81/ | http://a:81
+https://example.org | http://a:81 | http://a:81/ | http://a:81
+- | http://a:0 | http://a:0/ | http://a:0
+http://user:pw@host:8080/a/b/c?q=1#f | http://a:0 | http://a:0/ | http://a:0
+file:///C:/x/y.html | http://a:0 | http://a:0/ | http://a:0
+file:///home/me/index.html | http://a:0 | http://a:0/ | http://a:0
+data:text/plain,hi | http://a:0 | http://a:0/ | http://a:0
+app://main/start/page | http://a:0 | http://a:0/ | http://a:0
+https://example.org | http://a:0 | http://a:0/ | http://a:0
+- | http://a:99999/ | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | http://a:99999/ | fail | 
+file:///C:/x/y.html | http://a:99999/ | fail | 
+file:///home/me/index.html | http://a:99999/ | fail | 
+data:text/plain,hi | http://a:99999/ | fail | 
+app://main/start/page | http://a:99999/ | fail | 
+https://example.org | http://a:99999/ | fail | 
+- | http://a:x/ | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | http://a:x/ | fail | 
+file:///C:/x/y.html | http://a:x/ | fail | 
+file:///home/me/index.html | http://a:x/ | fail | 
+data:text/plain,hi | http://a:x/ | fail | 
+app://main/start/page | http://a:x/ | fail | 
+https://example.org | http://a:x/ | fail | 
+- | http://a b/ | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | http://a b/ | fail | 
+file:///C:/x/y.html | http://a b/ | fail | 
+file:///home/me/index.html | http://a b/ | fail | 
+data:text/plain,hi | http://a b/ | fail | 
+app://main/start/page | http://a b/ | fail | 
+https://example.org | http://a b/ | fail | 
+- | http://%41.com | http://a.com/ | http://a.com
+http://user:pw@host:8080/a/b/c?q=1#f | http://%41.com | http://a.com/ | http://a.com
+file:///C:/x/y.html | http://%41.com | http://a.com/ | http://a.com
+file:///home/me/index.html | http://%41.com | http://a.com/ | http://a.com
+data:text/plain,hi | http://%41.com | http://a.com/ | http://a.com
+app://main/start/page | http://%41.com | http://a.com/ | http://a.com
+https://example.org | http://%41.com | http://a.com/ | http://a.com
+- | http://münchen.de/ä?ö#ü | http://xn--mnchen-3ya.de/%C3%A4?%C3%B6#%C3%BC | http://xn--mnchen-3ya.de
+http://user:pw@host:8080/a/b/c?q=1#f | http://münchen.de/ä?ö#ü | http://xn--mnchen-3ya.de/%C3%A4?%C3%B6#%C3%BC | http://xn--mnchen-3ya.de
+file:///C:/x/y.html | http://münchen.de/ä?ö#ü | http://xn--mnchen-3ya.de/%C3%A4?%C3%B6#%C3%BC | http://xn--mnchen-3ya.de
+file:///home/me/index.html | http://münchen.de/ä?ö#ü | http://xn--mnchen-3ya.de/%C3%A4?%C3%B6#%C3%BC | http://xn--mnchen-3ya.de
+data:text/plain,hi | http://münchen.de/ä?ö#ü | http://xn--mnchen-3ya.de/%C3%A4?%C3%B6#%C3%BC | http://xn--mnchen-3ya.de
+app://main/start/page | http://münchen.de/ä?ö#ü | http://xn--mnchen-3ya.de/%C3%A4?%C3%B6#%C3%BC | http://xn--mnchen-3ya.de
+https://example.org | http://münchen.de/ä?ö#ü | http://xn--mnchen-3ya.de/%C3%A4?%C3%B6#%C3%BC | http://xn--mnchen-3ya.de
+- | http://例え.テスト/ | http://xn--r8jz45g.xn--zckzah/ | http://xn--r8jz45g.xn--zckzah
+http://user:pw@host:8080/a/b/c?q=1#f | http://例え.テスト/ | http://xn--r8jz45g.xn--zckzah/ | http://xn--r8jz45g.xn--zckzah
+file:///C:/x/y.html | http://例え.テスト/ | http://xn--r8jz45g.xn--zckzah/ | http://xn--r8jz45g.xn--zckzah
+file:///home/me/index.html | http://例え.テスト/ | http://xn--r8jz45g.xn--zckzah/ | http://xn--r8jz45g.xn--zckzah
+data:text/plain,hi | http://例え.テスト/ | http://xn--r8jz45g.xn--zckzah/ | http://xn--r8jz45g.xn--zckzah
+app://main/start/page | http://例え.テスト/ | http://xn--r8jz45g.xn--zckzah/ | http://xn--r8jz45g.xn--zckzah
+https://example.org | http://例え.テスト/ | http://xn--r8jz45g.xn--zckzah/ | http://xn--r8jz45g.xn--zckzah
+- | http://faß.de | http://xn--fa-hia.de/ | http://xn--fa-hia.de
+http://user:pw@host:8080/a/b/c?q=1#f | http://faß.de | http://xn--fa-hia.de/ | http://xn--fa-hia.de
+file:///C:/x/y.html | http://faß.de | http://xn--fa-hia.de/ | http://xn--fa-hia.de
+file:///home/me/index.html | http://faß.de | http://xn--fa-hia.de/ | http://xn--fa-hia.de
+data:text/plain,hi | http://faß.de | http://xn--fa-hia.de/ | http://xn--fa-hia.de
+app://main/start/page | http://faß.de | http://xn--fa-hia.de/ | http://xn--fa-hia.de
+https://example.org | http://faß.de | http://xn--fa-hia.de/ | http://xn--fa-hia.de
+- | http://a%zz/ | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | http://a%zz/ | fail | 
+file:///C:/x/y.html | http://a%zz/ | fail | 
+file:///home/me/index.html | http://a%zz/ | fail | 
+data:text/plain,hi | http://a%zz/ | fail | 
+app://main/start/page | http://a%zz/ | fail | 
+https://example.org | http://a%zz/ | fail | 
+- | http://1.2.3 | http://1.2.0.3/ | http://1.2.0.3
+http://user:pw@host:8080/a/b/c?q=1#f | http://1.2.3 | http://1.2.0.3/ | http://1.2.0.3
+file:///C:/x/y.html | http://1.2.3 | http://1.2.0.3/ | http://1.2.0.3
+file:///home/me/index.html | http://1.2.3 | http://1.2.0.3/ | http://1.2.0.3
+data:text/plain,hi | http://1.2.3 | http://1.2.0.3/ | http://1.2.0.3
+app://main/start/page | http://1.2.3 | http://1.2.0.3/ | http://1.2.0.3
+https://example.org | http://1.2.3 | http://1.2.0.3/ | http://1.2.0.3
+- | http://0x7f.1 | http://127.0.0.1/ | http://127.0.0.1
+http://user:pw@host:8080/a/b/c?q=1#f | http://0x7f.1 | http://127.0.0.1/ | http://127.0.0.1
+file:///C:/x/y.html | http://0x7f.1 | http://127.0.0.1/ | http://127.0.0.1
+file:///home/me/index.html | http://0x7f.1 | http://127.0.0.1/ | http://127.0.0.1
+data:text/plain,hi | http://0x7f.1 | http://127.0.0.1/ | http://127.0.0.1
+app://main/start/page | http://0x7f.1 | http://127.0.0.1/ | http://127.0.0.1
+https://example.org | http://0x7f.1 | http://127.0.0.1/ | http://127.0.0.1
+- | http://256.1.1.1 | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | http://256.1.1.1 | fail | 
+file:///C:/x/y.html | http://256.1.1.1 | fail | 
+file:///home/me/index.html | http://256.1.1.1 | fail | 
+data:text/plain,hi | http://256.1.1.1 | fail | 
+app://main/start/page | http://256.1.1.1 | fail | 
+https://example.org | http://256.1.1.1 | fail | 
+- | http://017700000001 | http://127.0.0.1/ | http://127.0.0.1
+http://user:pw@host:8080/a/b/c?q=1#f | http://017700000001 | http://127.0.0.1/ | http://127.0.0.1
+file:///C:/x/y.html | http://017700000001 | http://127.0.0.1/ | http://127.0.0.1
+file:///home/me/index.html | http://017700000001 | http://127.0.0.1/ | http://127.0.0.1
+data:text/plain,hi | http://017700000001 | http://127.0.0.1/ | http://127.0.0.1
+app://main/start/page | http://017700000001 | http://127.0.0.1/ | http://127.0.0.1
+https://example.org | http://017700000001 | http://127.0.0.1/ | http://127.0.0.1
+- | http://1.2.3.4.5 | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | http://1.2.3.4.5 | fail | 
+file:///C:/x/y.html | http://1.2.3.4.5 | fail | 
+file:///home/me/index.html | http://1.2.3.4.5 | fail | 
+data:text/plain,hi | http://1.2.3.4.5 | fail | 
+app://main/start/page | http://1.2.3.4.5 | fail | 
+https://example.org | http://1.2.3.4.5 | fail | 
+- | http://1.2.3.4. | http://1.2.3.4/ | http://1.2.3.4
+http://user:pw@host:8080/a/b/c?q=1#f | http://1.2.3.4. | http://1.2.3.4/ | http://1.2.3.4
+file:///C:/x/y.html | http://1.2.3.4. | http://1.2.3.4/ | http://1.2.3.4
+file:///home/me/index.html | http://1.2.3.4. | http://1.2.3.4/ | http://1.2.3.4
+data:text/plain,hi | http://1.2.3.4. | http://1.2.3.4/ | http://1.2.3.4
+app://main/start/page | http://1.2.3.4. | http://1.2.3.4/ | http://1.2.3.4
+https://example.org | http://1.2.3.4. | http://1.2.3.4/ | http://1.2.3.4
+- | http://a.1b | http://a.1b/ | http://a.1b
+http://user:pw@host:8080/a/b/c?q=1#f | http://a.1b | http://a.1b/ | http://a.1b
+file:///C:/x/y.html | http://a.1b | http://a.1b/ | http://a.1b
+file:///home/me/index.html | http://a.1b | http://a.1b/ | http://a.1b
+data:text/plain,hi | http://a.1b | http://a.1b/ | http://a.1b
+app://main/start/page | http://a.1b | http://a.1b/ | http://a.1b
+https://example.org | http://a.1b | http://a.1b/ | http://a.1b
+- | http://[::1]:80/ | http://[::1]/ | http://[::1]
+http://user:pw@host:8080/a/b/c?q=1#f | http://[::1]:80/ | http://[::1]/ | http://[::1]
+file:///C:/x/y.html | http://[::1]:80/ | http://[::1]/ | http://[::1]
+file:///home/me/index.html | http://[::1]:80/ | http://[::1]/ | http://[::1]
+data:text/plain,hi | http://[::1]:80/ | http://[::1]/ | http://[::1]
+app://main/start/page | http://[::1]:80/ | http://[::1]/ | http://[::1]
+https://example.org | http://[::1]:80/ | http://[::1]/ | http://[::1]
+- | http://[1:0:0:2:0:0:0:3]/ | http://[1:0:0:2::3]/ | http://[1:0:0:2::3]
+http://user:pw@host:8080/a/b/c?q=1#f | http://[1:0:0:2:0:0:0:3]/ | http://[1:0:0:2::3]/ | http://[1:0:0:2::3]
+file:///C:/x/y.html | http://[1:0:0:2:0:0:0:3]/ | http://[1:0:0:2::3]/ | http://[1:0:0:2::3]
+file:///home/me/index.html | http://[1:0:0:2:0:0:0:3]/ | http://[1:0:0:2::3]/ | http://[1:0:0:2::3]
+data:text/plain,hi | http://[1:0:0:2:0:0:0:3]/ | http://[1:0:0:2::3]/ | http://[1:0:0:2::3]
+app://main/start/page | http://[1:0:0:2:0:0:0:3]/ | http://[1:0:0:2::3]/ | http://[1:0:0:2::3]
+https://example.org | http://[1:0:0:2:0:0:0:3]/ | http://[1:0:0:2::3]/ | http://[1:0:0:2::3]
+- | http://[::ffff:1.2.3.4]/ | http://[::ffff:102:304]/ | http://[::ffff:102:304]
+http://user:pw@host:8080/a/b/c?q=1#f | http://[::ffff:1.2.3.4]/ | http://[::ffff:102:304]/ | http://[::ffff:102:304]
+file:///C:/x/y.html | http://[::ffff:1.2.3.4]/ | http://[::ffff:102:304]/ | http://[::ffff:102:304]
+file:///home/me/index.html | http://[::ffff:1.2.3.4]/ | http://[::ffff:102:304]/ | http://[::ffff:102:304]
+data:text/plain,hi | http://[::ffff:1.2.3.4]/ | http://[::ffff:102:304]/ | http://[::ffff:102:304]
+app://main/start/page | http://[::ffff:1.2.3.4]/ | http://[::ffff:102:304]/ | http://[::ffff:102:304]
+https://example.org | http://[::ffff:1.2.3.4]/ | http://[::ffff:102:304]/ | http://[::ffff:102:304]
+- | http://[1:2 | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | http://[1:2 | fail | 
+file:///C:/x/y.html | http://[1:2 | fail | 
+file:///home/me/index.html | http://[1:2 | fail | 
+data:text/plain,hi | http://[1:2 | fail | 
+app://main/start/page | http://[1:2 | fail | 
+https://example.org | http://[1:2 | fail | 
+- | http://u:p@h/ | http://u:p@h/ | http://h
+http://user:pw@host:8080/a/b/c?q=1#f | http://u:p@h/ | http://u:p@h/ | http://h
+file:///C:/x/y.html | http://u:p@h/ | http://u:p@h/ | http://h
+file:///home/me/index.html | http://u:p@h/ | http://u:p@h/ | http://h
+data:text/plain,hi | http://u:p@h/ | http://u:p@h/ | http://h
+app://main/start/page | http://u:p@h/ | http://u:p@h/ | http://h
+https://example.org | http://u:p@h/ | http://u:p@h/ | http://h
+- | http://u@h | http://u@h/ | http://h
+http://user:pw@host:8080/a/b/c?q=1#f | http://u@h | http://u@h/ | http://h
+file:///C:/x/y.html | http://u@h | http://u@h/ | http://h
+file:///home/me/index.html | http://u@h | http://u@h/ | http://h
+data:text/plain,hi | http://u@h | http://u@h/ | http://h
+app://main/start/page | http://u@h | http://u@h/ | http://h
+https://example.org | http://u@h | http://u@h/ | http://h
+- | http://u:@h | http://u@h/ | http://h
+http://user:pw@host:8080/a/b/c?q=1#f | http://u:@h | http://u@h/ | http://h
+file:///C:/x/y.html | http://u:@h | http://u@h/ | http://h
+file:///home/me/index.html | http://u:@h | http://u@h/ | http://h
+data:text/plain,hi | http://u:@h | http://u@h/ | http://h
+app://main/start/page | http://u:@h | http://u@h/ | http://h
+https://example.org | http://u:@h | http://u@h/ | http://h
+- | http://@h | http://h/ | http://h
+http://user:pw@host:8080/a/b/c?q=1#f | http://@h | http://h/ | http://h
+file:///C:/x/y.html | http://@h | http://h/ | http://h
+file:///home/me/index.html | http://@h | http://h/ | http://h
+data:text/plain,hi | http://@h | http://h/ | http://h
+app://main/start/page | http://@h | http://h/ | http://h
+https://example.org | http://@h | http://h/ | http://h
+- | http://u:p@ | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | http://u:p@ | fail | 
+file:///C:/x/y.html | http://u:p@ | fail | 
+file:///home/me/index.html | http://u:p@ | fail | 
+data:text/plain,hi | http://u:p@ | fail | 
+app://main/start/page | http://u:p@ | fail | 
+https://example.org | http://u:p@ | fail | 
+- | http://a@b@c/ | http://a%40b@c/ | http://c
+http://user:pw@host:8080/a/b/c?q=1#f | http://a@b@c/ | http://a%40b@c/ | http://c
+file:///C:/x/y.html | http://a@b@c/ | http://a%40b@c/ | http://c
+file:///home/me/index.html | http://a@b@c/ | http://a%40b@c/ | http://c
+data:text/plain,hi | http://a@b@c/ | http://a%40b@c/ | http://c
+app://main/start/page | http://a@b@c/ | http://a%40b@c/ | http://c
+https://example.org | http://a@b@c/ | http://a%40b@c/ | http://c
+- | http:// | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | http:// | fail | 
+file:///C:/x/y.html | http:// | fail | 
+file:///home/me/index.html | http:// | fail | 
+data:text/plain,hi | http:// | fail | 
+app://main/start/page | http:// | fail | 
+https://example.org | http:// | fail | 
+- | http:///x | http://x/ | http://x
+http://user:pw@host:8080/a/b/c?q=1#f | http:///x | http://x/ | http://x
+file:///C:/x/y.html | http:///x | http://x/ | http://x
+file:///home/me/index.html | http:///x | http://x/ | http://x
+data:text/plain,hi | http:///x | http://x/ | http://x
+app://main/start/page | http:///x | http://x/ | http://x
+https://example.org | http:///x | http://x/ | http://x
+- | file:x | file:///x | null
+http://user:pw@host:8080/a/b/c?q=1#f | file:x | file:///x | null
+file:///C:/x/y.html | file:x | file:///C:/x/x | null
+file:///home/me/index.html | file:x | file:///home/me/x | null
+data:text/plain,hi | file:x | file:///x | null
+app://main/start/page | file:x | file:///x | null
+https://example.org | file:x | file:///x | null
+- | file:/x | file:///x | null
+http://user:pw@host:8080/a/b/c?q=1#f | file:/x | file:///x | null
+file:///C:/x/y.html | file:/x | file:///C:/x | null
+file:///home/me/index.html | file:/x | file:///x | null
+data:text/plain,hi | file:/x | file:///x | null
+app://main/start/page | file:/x | file:///x | null
+https://example.org | file:/x | file:///x | null
+- | file:///x/../.. | file:/// | null
+http://user:pw@host:8080/a/b/c?q=1#f | file:///x/../.. | file:/// | null
+file:///C:/x/y.html | file:///x/../.. | file:/// | null
+file:///home/me/index.html | file:///x/../.. | file:/// | null
+data:text/plain,hi | file:///x/../.. | file:/// | null
+app://main/start/page | file:///x/../.. | file:/// | null
+https://example.org | file:///x/../.. | file:/// | null
+- | file://host/share/x | file://host/share/x | null
+http://user:pw@host:8080/a/b/c?q=1#f | file://host/share/x | file://host/share/x | null
+file:///C:/x/y.html | file://host/share/x | file://host/share/x | null
+file:///home/me/index.html | file://host/share/x | file://host/share/x | null
+data:text/plain,hi | file://host/share/x | file://host/share/x | null
+app://main/start/page | file://host/share/x | file://host/share/x | null
+https://example.org | file://host/share/x | file://host/share/x | null
+- | file://localhost/x | file:///x | null
+http://user:pw@host:8080/a/b/c?q=1#f | file://localhost/x | file:///x | null
+file:///C:/x/y.html | file://localhost/x | file:///x | null
+file:///home/me/index.html | file://localhost/x | file:///x | null
+data:text/plain,hi | file://localhost/x | file:///x | null
+app://main/start/page | file://localhost/x | file:///x | null
+https://example.org | file://localhost/x | file:///x | null
+- | file:///C|/a/../../b | file:///C:/b | null
+http://user:pw@host:8080/a/b/c?q=1#f | file:///C|/a/../../b | file:///C:/b | null
+file:///C:/x/y.html | file:///C|/a/../../b | file:///C:/b | null
+file:///home/me/index.html | file:///C|/a/../../b | file:///C:/b | null
+data:text/plain,hi | file:///C|/a/../../b | file:///C:/b | null
+app://main/start/page | file:///C|/a/../../b | file:///C:/b | null
+https://example.org | file:///C|/a/../../b | file:///C:/b | null
+- | file:C:/z | file:///C:/z | null
+http://user:pw@host:8080/a/b/c?q=1#f | file:C:/z | file:///C:/z | null
+file:///C:/x/y.html | file:C:/z | file:///C:/z | null
+file:///home/me/index.html | file:C:/z | file:///C:/z | null
+data:text/plain,hi | file:C:/z | file:///C:/z | null
+app://main/start/page | file:C:/z | file:///C:/z | null
+https://example.org | file:C:/z | file:///C:/z | null
+http://user:pw@host:8080/a/b/c?q=1#f | /C:/../q | http://user:pw@host:8080/q | http://host:8080
+file:///C:/x/y.html | /C:/../q | file:///C:/q | null
+file:///home/me/index.html | /C:/../q | file:///C:/q | null
+data:text/plain,hi | /C:/../q | fail | 
+app://main/start/page | /C:/../q | app://main/q | null
+https://example.org | /C:/../q | https://example.org/q | https://example.org
+- | C:/x | c:/x | null
+http://user:pw@host:8080/a/b/c?q=1#f | C:/x | c:/x | null
+file:///C:/x/y.html | C:/x | c:/x | null
+file:///home/me/index.html | C:/x | c:/x | null
+data:text/plain,hi | C:/x | c:/x | null
+app://main/start/page | C:/x | c:/x | null
+https://example.org | C:/x | c:/x | null
+- | data:,a b  | data:,a b | null
+http://user:pw@host:8080/a/b/c?q=1#f | data:,a b  | data:,a b | null
+file:///C:/x/y.html | data:,a b  | data:,a b | null
+file:///home/me/index.html | data:,a b  | data:,a b | null
+data:text/plain,hi | data:,a b  | data:,a b | null
+app://main/start/page | data:,a b  | data:,a b | null
+https://example.org | data:,a b  | data:,a b | null
+- | data:text/html,<b>#x | data:text/html,<b>#x | null
+http://user:pw@host:8080/a/b/c?q=1#f | data:text/html,<b>#x | data:text/html,<b>#x | null
+file:///C:/x/y.html | data:text/html,<b>#x | data:text/html,<b>#x | null
+file:///home/me/index.html | data:text/html,<b>#x | data:text/html,<b>#x | null
+data:text/plain,hi | data:text/html,<b>#x | data:text/html,<b>#x | null
+app://main/start/page | data:text/html,<b>#x | data:text/html,<b>#x | null
+https://example.org | data:text/html,<b>#x | data:text/html,<b>#x | null
+- | data:a?b c | data:a?b%20c | null
+http://user:pw@host:8080/a/b/c?q=1#f | data:a?b c | data:a?b%20c | null
+file:///C:/x/y.html | data:a?b c | data:a?b%20c | null
+file:///home/me/index.html | data:a?b c | data:a?b%20c | null
+data:text/plain,hi | data:a?b c | data:a?b%20c | null
+app://main/start/page | data:a?b c | data:a?b%20c | null
+https://example.org | data:a?b c | data:a?b%20c | null
+- | app://x | app://x | null
+http://user:pw@host:8080/a/b/c?q=1#f | app://x | app://x | null
+file:///C:/x/y.html | app://x | app://x | null
+file:///home/me/index.html | app://x | app://x | null
+data:text/plain,hi | app://x | app://x | null
+app://main/start/page | app://x | app://x | null
+https://example.org | app://x | app://x | null
+- | app://x/ | app://x/ | null
+http://user:pw@host:8080/a/b/c?q=1#f | app://x/ | app://x/ | null
+file:///C:/x/y.html | app://x/ | app://x/ | null
+file:///home/me/index.html | app://x/ | app://x/ | null
+data:text/plain,hi | app://x/ | app://x/ | null
+app://main/start/page | app://x/ | app://x/ | null
+https://example.org | app://x/ | app://x/ | null
+- | app://x?q | app://x?q | null
+http://user:pw@host:8080/a/b/c?q=1#f | app://x?q | app://x?q | null
+file:///C:/x/y.html | app://x?q | app://x?q | null
+file:///home/me/index.html | app://x?q | app://x?q | null
+data:text/plain,hi | app://x?q | app://x?q | null
+app://main/start/page | app://x?q | app://x?q | null
+https://example.org | app://x?q | app://x?q | null
+- | app:/x/../y | app:/y | null
+http://user:pw@host:8080/a/b/c?q=1#f | app:/x/../y | app:/y | null
+file:///C:/x/y.html | app:/x/../y | app:/y | null
+file:///home/me/index.html | app:/x/../y | app:/y | null
+data:text/plain,hi | app:/x/../y | app:/y | null
+app://main/start/page | app:/x/../y | app:/y | null
+https://example.org | app:/x/../y | app:/y | null
+- | app:x/../y | app:x/../y | null
+http://user:pw@host:8080/a/b/c?q=1#f | app:x/../y | app:x/../y | null
+file:///C:/x/y.html | app:x/../y | app:x/../y | null
+file:///home/me/index.html | app:x/../y | app:x/../y | null
+data:text/plain,hi | app:x/../y | app:x/../y | null
+app://main/start/page | app:x/../y | app:x/../y | null
+https://example.org | app:x/../y | app:x/../y | null
+- | app://a b/ | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | app://a b/ | fail | 
+file:///C:/x/y.html | app://a b/ | fail | 
+file:///home/me/index.html | app://a b/ | fail | 
+data:text/plain,hi | app://a b/ | fail | 
+app://main/start/page | app://a b/ | fail | 
+https://example.org | app://a b/ | fail | 
+- | app://h:80/x | app://h:80/x | null
+http://user:pw@host:8080/a/b/c?q=1#f | app://h:80/x | app://h:80/x | null
+file:///C:/x/y.html | app://h:80/x | app://h:80/x | null
+file:///home/me/index.html | app://h:80/x | app://h:80/x | null
+data:text/plain,hi | app://h:80/x | app://h:80/x | null
+app://main/start/page | app://h:80/x | app://h:80/x | null
+https://example.org | app://h:80/x | app://h:80/x | null
+- | app:///x | app:///x | null
+http://user:pw@host:8080/a/b/c?q=1#f | app:///x | app:///x | null
+file:///C:/x/y.html | app:///x | app:///x | null
+file:///home/me/index.html | app:///x | app:///x | null
+data:text/plain,hi | app:///x | app:///x | null
+app://main/start/page | app:///x | app:///x | null
+https://example.org | app:///x | app:///x | null
+- | app://H/x | app://H/x | null
+http://user:pw@host:8080/a/b/c?q=1#f | app://H/x | app://H/x | null
+file:///C:/x/y.html | app://H/x | app://H/x | null
+file:///home/me/index.html | app://H/x | app://H/x | null
+data:text/plain,hi | app://H/x | app://H/x | null
+app://main/start/page | app://H/x | app://H/x | null
+https://example.org | app://H/x | app://H/x | null
+- | mailto:a@b.c | mailto:a@b.c | null
+http://user:pw@host:8080/a/b/c?q=1#f | mailto:a@b.c | mailto:a@b.c | null
+file:///C:/x/y.html | mailto:a@b.c | mailto:a@b.c | null
+file:///home/me/index.html | mailto:a@b.c | mailto:a@b.c | null
+data:text/plain,hi | mailto:a@b.c | mailto:a@b.c | null
+app://main/start/page | mailto:a@b.c | mailto:a@b.c | null
+https://example.org | mailto:a@b.c | mailto:a@b.c | null
+- | javascript:alert(1) | javascript:alert(1) | null
+http://user:pw@host:8080/a/b/c?q=1#f | javascript:alert(1) | javascript:alert(1) | null
+file:///C:/x/y.html | javascript:alert(1) | javascript:alert(1) | null
+file:///home/me/index.html | javascript:alert(1) | javascript:alert(1) | null
+data:text/plain,hi | javascript:alert(1) | javascript:alert(1) | null
+app://main/start/page | javascript:alert(1) | javascript:alert(1) | null
+https://example.org | javascript:alert(1) | javascript:alert(1) | null
+- | blob:http://h/id | blob:http://h/id | http://h
+http://user:pw@host:8080/a/b/c?q=1#f | blob:http://h/id | blob:http://h/id | http://h
+file:///C:/x/y.html | blob:http://h/id | blob:http://h/id | http://h
+file:///home/me/index.html | blob:http://h/id | blob:http://h/id | http://h
+data:text/plain,hi | blob:http://h/id | blob:http://h/id | http://h
+app://main/start/page | blob:http://h/id | blob:http://h/id | http://h
+https://example.org | blob:http://h/id | blob:http://h/id | http://h
+- | about:blank | about:blank | null
+http://user:pw@host:8080/a/b/c?q=1#f | about:blank | about:blank | null
+file:///C:/x/y.html | about:blank | about:blank | null
+file:///home/me/index.html | about:blank | about:blank | null
+data:text/plain,hi | about:blank | about:blank | null
+app://main/start/page | about:blank | about:blank | null
+https://example.org | about:blank | about:blank | null
+- |  \thttp://a/\nb  | http://a/b | http://a
+http://user:pw@host:8080/a/b/c?q=1#f |  \thttp://a/\nb  | http://a/b | http://a
+file:///C:/x/y.html |  \thttp://a/\nb  | http://a/b | http://a
+file:///home/me/index.html |  \thttp://a/\nb  | http://a/b | http://a
+data:text/plain,hi |  \thttp://a/\nb  | http://a/b | http://a
+app://main/start/page |  \thttp://a/\nb  | http://a/b | http://a
+https://example.org |  \thttp://a/\nb  | http://a/b | http://a
+- | http://a/%2e%2E/x/%2e/y | http://a/x/y | http://a
+http://user:pw@host:8080/a/b/c?q=1#f | http://a/%2e%2E/x/%2e/y | http://a/x/y | http://a
+file:///C:/x/y.html | http://a/%2e%2E/x/%2e/y | http://a/x/y | http://a
+file:///home/me/index.html | http://a/%2e%2E/x/%2e/y | http://a/x/y | http://a
+data:text/plain,hi | http://a/%2e%2E/x/%2e/y | http://a/x/y | http://a
+app://main/start/page | http://a/%2e%2E/x/%2e/y | http://a/x/y | http://a
+https://example.org | http://a/%2e%2E/x/%2e/y | http://a/x/y | http://a
+- | http://a/a%20b c{}|`" | http://a/a%20b%20c%7B%7D|%60%22 | http://a
+http://user:pw@host:8080/a/b/c?q=1#f | http://a/a%20b c{}|`" | http://a/a%20b%20c%7B%7D|%60%22 | http://a
+file:///C:/x/y.html | http://a/a%20b c{}|`" | http://a/a%20b%20c%7B%7D|%60%22 | http://a
+file:///home/me/index.html | http://a/a%20b c{}|`" | http://a/a%20b%20c%7B%7D|%60%22 | http://a
+data:text/plain,hi | http://a/a%20b c{}|`" | http://a/a%20b%20c%7B%7D|%60%22 | http://a
+app://main/start/page | http://a/a%20b c{}|`" | http://a/a%20b%20c%7B%7D|%60%22 | http://a
+https://example.org | http://a/a%20b c{}|`" | http://a/a%20b%20c%7B%7D|%60%22 | http://a
+- | http://a/..//b/ | http://a//b/ | http://a
+http://user:pw@host:8080/a/b/c?q=1#f | http://a/..//b/ | http://a//b/ | http://a
+file:///C:/x/y.html | http://a/..//b/ | http://a//b/ | http://a
+file:///home/me/index.html | http://a/..//b/ | http://a//b/ | http://a
+data:text/plain,hi | http://a/..//b/ | http://a//b/ | http://a
+app://main/start/page | http://a/..//b/ | http://a//b/ | http://a
+https://example.org | http://a/..//b/ | http://a//b/ | http://a
+- | http://a//b | http://a//b | http://a
+http://user:pw@host:8080/a/b/c?q=1#f | http://a//b | http://a//b | http://a
+file:///C:/x/y.html | http://a//b | http://a//b | http://a
+file:///home/me/index.html | http://a//b | http://a//b | http://a
+data:text/plain,hi | http://a//b | http://a//b | http://a
+app://main/start/page | http://a//b | http://a//b | http://a
+https://example.org | http://a//b | http://a//b | http://a
+http://user:pw@host:8080/a/b/c?q=1#f | /..//x | http://user:pw@host:8080//x | http://host:8080
+file:///C:/x/y.html | /..//x | file:///C://x | null
+file:///home/me/index.html | /..//x | file:////x | null
+data:text/plain,hi | /..//x | fail | 
+app://main/start/page | /..//x | app://main//x | null
+https://example.org | /..//x | https://example.org//x | https://example.org
+- | a:b | a:b | null
+http://user:pw@host:8080/a/b/c?q=1#f | a:b | a:b | null
+file:///C:/x/y.html | a:b | a:b | null
+file:///home/me/index.html | a:b | a:b | null
+data:text/plain,hi | a:b | a:b | null
+app://main/start/page | a:b | a:b | null
+https://example.org | a:b | a:b | null
+http://user:pw@host:8080/a/b/c?q=1#f | 1:b | http://user:pw@host:8080/a/b/1:b | http://host:8080
+file:///C:/x/y.html | 1:b | file:///C:/x/1:b | null
+file:///home/me/index.html | 1:b | file:///home/me/1:b | null
+data:text/plain,hi | 1:b | fail | 
+app://main/start/page | 1:b | app://main/start/1:b | null
+https://example.org | 1:b | https://example.org/1:b | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | x?/../y | http://user:pw@host:8080/a/b/x?/../y | http://host:8080
+file:///C:/x/y.html | x?/../y | file:///C:/x/x?/../y | null
+file:///home/me/index.html | x?/../y | file:///home/me/x?/../y | null
+data:text/plain,hi | x?/../y | fail | 
+app://main/start/page | x?/../y | app://main/start/x?/../y | null
+https://example.org | x?/../y | https://example.org/x?/../y | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | ?# | http://user:pw@host:8080/a/b/c?# | http://host:8080
+file:///C:/x/y.html | ?# | file:///C:/x/y.html?# | null
+file:///home/me/index.html | ?# | file:///home/me/index.html?# | null
+app://main/start/page | ?# | app://main/start/page?# | null
+https://example.org | ?# | https://example.org/?# | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | x#a?b | http://user:pw@host:8080/a/b/x#a?b | http://host:8080
+file:///C:/x/y.html | x#a?b | file:///C:/x/x#a?b | null
+file:///home/me/index.html | x#a?b | file:///home/me/x#a?b | null
+app://main/start/page | x#a?b | app://main/start/x#a?b | null
+https://example.org | x#a?b | https://example.org/x#a?b | https://example.org
+- | http://a/é% | http://a/%C3%A9% | http://a
+http://user:pw@host:8080/a/b/c?q=1#f | http://a/é% | http://a/%C3%A9% | http://a
+file:///C:/x/y.html | http://a/é% | http://a/%C3%A9% | http://a
+file:///home/me/index.html | http://a/é% | http://a/%C3%A9% | http://a
+data:text/plain,hi | http://a/é% | http://a/%C3%A9% | http://a
+app://main/start/page | http://a/é% | http://a/%C3%A9% | http://a
+https://example.org | http://a/é% | http://a/%C3%A9% | http://a
+- | ws://x:80 | ws://x/ | ws://x
+http://user:pw@host:8080/a/b/c?q=1#f | ws://x:80 | ws://x/ | ws://x
+file:///C:/x/y.html | ws://x:80 | ws://x/ | ws://x
+file:///home/me/index.html | ws://x:80 | ws://x/ | ws://x
+data:text/plain,hi | ws://x:80 | ws://x/ | ws://x
+app://main/start/page | ws://x:80 | ws://x/ | ws://x
+https://example.org | ws://x:80 | ws://x/ | ws://x
+- | wss://x:443/ | wss://x/ | wss://x
+http://user:pw@host:8080/a/b/c?q=1#f | wss://x:443/ | wss://x/ | wss://x
+file:///C:/x/y.html | wss://x:443/ | wss://x/ | wss://x
+file:///home/me/index.html | wss://x:443/ | wss://x/ | wss://x
+data:text/plain,hi | wss://x:443/ | wss://x/ | wss://x
+app://main/start/page | wss://x:443/ | wss://x/ | wss://x
+https://example.org | wss://x:443/ | wss://x/ | wss://x
+- | ftp://x:21/ | ftp://x/ | ftp://x
+http://user:pw@host:8080/a/b/c?q=1#f | ftp://x:21/ | ftp://x/ | ftp://x
+file:///C:/x/y.html | ftp://x:21/ | ftp://x/ | ftp://x
+file:///home/me/index.html | ftp://x:21/ | ftp://x/ | ftp://x
+data:text/plain,hi | ftp://x:21/ | ftp://x/ | ftp://x
+app://main/start/page | ftp://x:21/ | ftp://x/ | ftp://x
+https://example.org | ftp://x:21/ | ftp://x/ | ftp://x
+- | http://a?b | http://a/?b | http://a
+http://user:pw@host:8080/a/b/c?q=1#f | http://a?b | http://a/?b | http://a
+file:///C:/x/y.html | http://a?b | http://a/?b | http://a
+file:///home/me/index.html | http://a?b | http://a/?b | http://a
+data:text/plain,hi | http://a?b | http://a/?b | http://a
+app://main/start/page | http://a?b | http://a/?b | http://a
+https://example.org | http://a?b | http://a/?b | http://a
+- | http://a#b | http://a/#b | http://a
+http://user:pw@host:8080/a/b/c?q=1#f | http://a#b | http://a/#b | http://a
+file:///C:/x/y.html | http://a#b | http://a/#b | http://a
+file:///home/me/index.html | http://a#b | http://a/#b | http://a
+data:text/plain,hi | http://a#b | http://a/#b | http://a
+app://main/start/page | http://a#b | http://a/#b | http://a
+https://example.org | http://a#b | http://a/#b | http://a
+- | http://a.b./ | http://a.b./ | http://a.b.
+http://user:pw@host:8080/a/b/c?q=1#f | http://a.b./ | http://a.b./ | http://a.b.
+file:///C:/x/y.html | http://a.b./ | http://a.b./ | http://a.b.
+file:///home/me/index.html | http://a.b./ | http://a.b./ | http://a.b.
+data:text/plain,hi | http://a.b./ | http://a.b./ | http://a.b.
+app://main/start/page | http://a.b./ | http://a.b./ | http://a.b.
+https://example.org | http://a.b./ | http://a.b./ | http://a.b.
+http://user:pw@host:8080/a/b/c?q=1#f | .. | http://user:pw@host:8080/a/ | http://host:8080
+file:///C:/x/y.html | .. | file:///C:/ | null
+file:///home/me/index.html | .. | file:///home/ | null
+data:text/plain,hi | .. | fail | 
+app://main/start/page | .. | app://main/ | null
+https://example.org | .. | https://example.org/ | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | . | http://user:pw@host:8080/a/b/ | http://host:8080
+file:///C:/x/y.html | . | file:///C:/x/ | null
+file:///home/me/index.html | . | file:///home/me/ | null
+data:text/plain,hi | . | fail | 
+app://main/start/page | . | app://main/start/ | null
+https://example.org | . | https://example.org/ | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | ./ | http://user:pw@host:8080/a/b/ | http://host:8080
+file:///C:/x/y.html | ./ | file:///C:/x/ | null
+file:///home/me/index.html | ./ | file:///home/me/ | null
+data:text/plain,hi | ./ | fail | 
+app://main/start/page | ./ | app://main/start/ | null
+https://example.org | ./ | https://example.org/ | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | ../ | http://user:pw@host:8080/a/ | http://host:8080
+file:///C:/x/y.html | ../ | file:///C:/ | null
+file:///home/me/index.html | ../ | file:///home/ | null
+data:text/plain,hi | ../ | fail | 
+app://main/start/page | ../ | app://main/ | null
+https://example.org | ../ | https://example.org/ | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | /.. | http://user:pw@host:8080/ | http://host:8080
+file:///C:/x/y.html | /.. | file:///C:/ | null
+file:///home/me/index.html | /.. | file:/// | null
+data:text/plain,hi | /.. | fail | 
+https://example.org | /.. | https://example.org/ | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | %2e%2e/x | http://user:pw@host:8080/a/x | http://host:8080
+file:///C:/x/y.html | %2e%2e/x | file:///C:/x | null
+file:///home/me/index.html | %2e%2e/x | file:///home/x | null
+data:text/plain,hi | %2e%2e/x | fail | 
+app://main/start/page | %2e%2e/x | app://main/x | null
+https://example.org | %2e%2e/x | https://example.org/x | https://example.org
+- | http://ＥＸ.com | http://ex.com/ | http://ex.com
+http://user:pw@host:8080/a/b/c?q=1#f | http://ＥＸ.com | http://ex.com/ | http://ex.com
+file:///C:/x/y.html | http://ＥＸ.com | http://ex.com/ | http://ex.com
+file:///home/me/index.html | http://ＥＸ.com | http://ex.com/ | http://ex.com
+data:text/plain,hi | http://ＥＸ.com | http://ex.com/ | http://ex.com
+app://main/start/page | http://ＥＸ.com | http://ex.com/ | http://ex.com
+https://example.org | http://ＥＸ.com | http://ex.com/ | http://ex.com
+- | http://-a_b/ | http://-a_b/ | http://-a_b
+http://user:pw@host:8080/a/b/c?q=1#f | http://-a_b/ | http://-a_b/ | http://-a_b
+file:///C:/x/y.html | http://-a_b/ | http://-a_b/ | http://-a_b
+file:///home/me/index.html | http://-a_b/ | http://-a_b/ | http://-a_b
+data:text/plain,hi | http://-a_b/ | http://-a_b/ | http://-a_b
+app://main/start/page | http://-a_b/ | http://-a_b/ | http://-a_b
+https://example.org | http://-a_b/ | http://-a_b/ | http://-a_b
+- | app:/.//x | app:/.//x | null
+http://user:pw@host:8080/a/b/c?q=1#f | app:/.//x | app:/.//x | null
+file:///C:/x/y.html | app:/.//x | app:/.//x | null
+file:///home/me/index.html | app:/.//x | app:/.//x | null
+data:text/plain,hi | app:/.//x | app:/.//x | null
+app://main/start/page | app:/.//x | app:/.//x | null
+https://example.org | app:/.//x | app:/.//x | null
+- | http://a|b/ | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | http://a|b/ | fail | 
+file:///C:/x/y.html | http://a|b/ | fail | 
+file:///home/me/index.html | http://a|b/ | fail | 
+data:text/plain,hi | http://a|b/ | fail | 
+app://main/start/page | http://a|b/ | fail | 
+https://example.org | http://a|b/ | fail | 
+http://user:pw@host:8080/a/b/c?q=1#f | x|y | http://user:pw@host:8080/a/b/x|y | http://host:8080
+file:///C:/x/y.html | x|y | file:///C:/x/x|y | null
+file:///home/me/index.html | x|y | file:///home/me/x|y | null
+data:text/plain,hi | x|y | fail | 
+app://main/start/page | x|y | app://main/start/x|y | null
+https://example.org | x|y | https://example.org/x|y | https://example.org
+http://user:pw@host:8080/a/b/c?q=1#f | 'x' | http://user:pw@host:8080/a/b/'x' | http://host:8080
+file:///C:/x/y.html | 'x' | file:///C:/x/'x' | null
+file:///home/me/index.html | 'x' | file:///home/me/'x' | null
+data:text/plain,hi | 'x' | fail | 
+app://main/start/page | 'x' | app://main/start/'x' | null
+https://example.org | 'x' | https://example.org/'x' | https://example.org
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f |  | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | x | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | https | https://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | https: | https://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | http | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | file | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | app | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | a b | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | h:81 | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | h:81x | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | :81 | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | 99 | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | 99999 | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | 7x | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | x7 | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | 80 | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | /a/../b?c#d | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | ?q#r | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | #r?q | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | ü | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | a/b | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | 1.2 | http://user:pw@host:8080/a/b/c?q=1#f
+=protocol | http://user:pw@host:8080/a/b/c?q=1#f | [::1]:5 | http://user:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f |  | http://:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | x | http://x:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | https | http://https:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | https: | http://https%3A:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | http | http://http:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | file | http://file:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | app | http://app:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | a b | http://a%20b:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | h:81 | http://h%3A81:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | h:81x | http://h%3A81x:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | :81 | http://%3A81:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | 99 | http://99:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | 99999 | http://99999:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | 7x | http://7x:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | x7 | http://x7:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | 80 | http://80:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | /a/../b?c#d | http://%2Fa%2F..%2Fb%3Fc%23d:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | ?q#r | http://%3Fq%23r:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | #r?q | http://%23r%3Fq:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | ü | http://%C3%BC:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | a/b | http://a%2Fb:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | 1.2 | http://1.2:pw@host:8080/a/b/c?q=1#f
+=username | http://user:pw@host:8080/a/b/c?q=1#f | [::1]:5 | http://%5B%3A%3A1%5D%3A5:pw@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f |  | http://user@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | x | http://user:x@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | https | http://user:https@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | https: | http://user:https%3A@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | http | http://user:http@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | file | http://user:file@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | app | http://user:app@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | a b | http://user:a%20b@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | h:81 | http://user:h%3A81@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | h:81x | http://user:h%3A81x@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | :81 | http://user:%3A81@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | 99 | http://user:99@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | 99999 | http://user:99999@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | 7x | http://user:7x@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | x7 | http://user:x7@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | 80 | http://user:80@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | /a/../b?c#d | http://user:%2Fa%2F..%2Fb%3Fc%23d@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | ?q#r | http://user:%3Fq%23r@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | #r?q | http://user:%23r%3Fq@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | ü | http://user:%C3%BC@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | a/b | http://user:a%2Fb@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | 1.2 | http://user:1.2@host:8080/a/b/c?q=1#f
+=password | http://user:pw@host:8080/a/b/c?q=1#f | [::1]:5 | http://user:%5B%3A%3A1%5D%3A5@host:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f |  | http://user:pw@host:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | x | http://user:pw@x:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | https | http://user:pw@https:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | https: | http://user:pw@https:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | http | http://user:pw@http:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | file | http://user:pw@file:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | app | http://user:pw@app:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | a b | http://user:pw@host:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | h:81 | http://user:pw@h:81/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | h:81x | http://user:pw@h:81/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | 99 | http://user:pw@0.0.0.99:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | 99999 | http://user:pw@0.1.134.159:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | 7x | http://user:pw@7x:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | x7 | http://user:pw@x7:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | 80 | http://user:pw@0.0.0.80:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | /a/../b?c#d | http://user:pw@host:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | ?q#r | http://user:pw@host:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | #r?q | http://user:pw@host:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | ü | http://user:pw@xn--tda:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | a/b | http://user:pw@a:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | 1.2 | http://user:pw@1.0.0.2:8080/a/b/c?q=1#f
+=host | http://user:pw@host:8080/a/b/c?q=1#f | [::1]:5 | http://user:pw@[::1]:5/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f |  | http://user:pw@host:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | x | http://user:pw@x:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | https | http://user:pw@https:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | https: | http://user:pw@host:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | http | http://user:pw@http:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | file | http://user:pw@file:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | app | http://user:pw@app:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | a b | http://user:pw@host:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | h:81 | http://user:pw@host:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | h:81x | http://user:pw@host:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | :81 | http://user:pw@host:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | 99 | http://user:pw@0.0.0.99:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | 99999 | http://user:pw@0.1.134.159:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | 7x | http://user:pw@7x:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | x7 | http://user:pw@x7:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | 80 | http://user:pw@0.0.0.80:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | /a/../b?c#d | http://user:pw@host:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | ?q#r | http://user:pw@host:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | #r?q | http://user:pw@host:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | ü | http://user:pw@xn--tda:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | a/b | http://user:pw@a:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | 1.2 | http://user:pw@1.0.0.2:8080/a/b/c?q=1#f
+=hostname | http://user:pw@host:8080/a/b/c?q=1#f | [::1]:5 | http://user:pw@host:8080/a/b/c?q=1#f
+=port | http://user:pw@host:8080/a/b/c?q=1#f |  | http://user:pw@host/a/b/c?q=1#f
+=port | http://user:pw@host:8080/a/b/c?q=1#f | 99 | http://user:pw@host:99/a/b/c?q=1#f
+=port | http://user:pw@host:8080/a/b/c?q=1#f | 99999 | http://user:pw@host:8080/a/b/c?q=1#f
+=port | http://user:pw@host:8080/a/b/c?q=1#f | 7x | http://user:pw@host:7/a/b/c?q=1#f
+=port | http://user:pw@host:8080/a/b/c?q=1#f | 80 | http://user:pw@host/a/b/c?q=1#f
+=port | http://user:pw@host:8080/a/b/c?q=1#f | 1.2 | http://user:pw@host:1/a/b/c?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f |  | http://user:pw@host:8080/?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | x | http://user:pw@host:8080/x?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | https | http://user:pw@host:8080/https?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | https: | http://user:pw@host:8080/https:?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | http | http://user:pw@host:8080/http?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | file | http://user:pw@host:8080/file?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | app | http://user:pw@host:8080/app?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | a b | http://user:pw@host:8080/a%20b?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | h:81 | http://user:pw@host:8080/h:81?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | h:81x | http://user:pw@host:8080/h:81x?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | :81 | http://user:pw@host:8080/:81?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | 99 | http://user:pw@host:8080/99?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | 99999 | http://user:pw@host:8080/99999?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | 7x | http://user:pw@host:8080/7x?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | x7 | http://user:pw@host:8080/x7?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | 80 | http://user:pw@host:8080/80?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | /a/../b?c#d | http://user:pw@host:8080/b%3Fc%23d?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | ?q#r | http://user:pw@host:8080/%3Fq%23r?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | #r?q | http://user:pw@host:8080/%23r%3Fq?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | ü | http://user:pw@host:8080/%C3%BC?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | a/b | http://user:pw@host:8080/a/b?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | 1.2 | http://user:pw@host:8080/1.2?q=1#f
+=pathname | http://user:pw@host:8080/a/b/c?q=1#f | [::1]:5 | http://user:pw@host:8080/[::1]:5?q=1#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f |  | http://user:pw@host:8080/a/b/c#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | x | http://user:pw@host:8080/a/b/c?x#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | https | http://user:pw@host:8080/a/b/c?https#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | https: | http://user:pw@host:8080/a/b/c?https:#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | http | http://user:pw@host:8080/a/b/c?http#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | file | http://user:pw@host:8080/a/b/c?file#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | app | http://user:pw@host:8080/a/b/c?app#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | a b | http://user:pw@host:8080/a/b/c?a%20b#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | h:81 | http://user:pw@host:8080/a/b/c?h:81#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | h:81x | http://user:pw@host:8080/a/b/c?h:81x#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | :81 | http://user:pw@host:8080/a/b/c?:81#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | 99 | http://user:pw@host:8080/a/b/c?99#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | 99999 | http://user:pw@host:8080/a/b/c?99999#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | 7x | http://user:pw@host:8080/a/b/c?7x#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | x7 | http://user:pw@host:8080/a/b/c?x7#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | 80 | http://user:pw@host:8080/a/b/c?80#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | /a/../b?c#d | http://user:pw@host:8080/a/b/c?/a/../b?c%23d#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | ?q#r | http://user:pw@host:8080/a/b/c?q%23r#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | #r?q | http://user:pw@host:8080/a/b/c?%23r?q#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | ü | http://user:pw@host:8080/a/b/c?%C3%BC#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | a/b | http://user:pw@host:8080/a/b/c?a/b#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | 1.2 | http://user:pw@host:8080/a/b/c?1.2#f
+=search | http://user:pw@host:8080/a/b/c?q=1#f | [::1]:5 | http://user:pw@host:8080/a/b/c?[::1]:5#f
+=hash | http://user:pw@host:8080/a/b/c?q=1#f |  | http://user:pw@host:8080/a/b/c?q=1
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | x | http://user:pw@host:8080/a/b/c?q=1#x
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | https | http://user:pw@host:8080/a/b/c?q=1#https
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | https: | http://user:pw@host:8080/a/b/c?q=1#https:
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | http | http://user:pw@host:8080/a/b/c?q=1#http
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | file | http://user:pw@host:8080/a/b/c?q=1#file
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | app | http://user:pw@host:8080/a/b/c?q=1#app
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | a b | http://user:pw@host:8080/a/b/c?q=1#a%20b
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | h:81 | http://user:pw@host:8080/a/b/c?q=1#h:81
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | h:81x | http://user:pw@host:8080/a/b/c?q=1#h:81x
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | :81 | http://user:pw@host:8080/a/b/c?q=1#:81
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | 99 | http://user:pw@host:8080/a/b/c?q=1#99
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | 99999 | http://user:pw@host:8080/a/b/c?q=1#99999
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | 7x | http://user:pw@host:8080/a/b/c?q=1#7x
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | x7 | http://user:pw@host:8080/a/b/c?q=1#x7
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | 80 | http://user:pw@host:8080/a/b/c?q=1#80
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | /a/../b?c#d | http://user:pw@host:8080/a/b/c?q=1#/a/../b?c#d
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | ?q#r | http://user:pw@host:8080/a/b/c?q=1#?q#r
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | #r?q | http://user:pw@host:8080/a/b/c?q=1#r?q
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | ü | http://user:pw@host:8080/a/b/c?q=1#%C3%BC
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | a/b | http://user:pw@host:8080/a/b/c?q=1#a/b
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | 1.2 | http://user:pw@host:8080/a/b/c?q=1#1.2
+=hash | http://user:pw@host:8080/a/b/c?q=1#f | [::1]:5 | http://user:pw@host:8080/a/b/c?q=1#[::1]:5
+=protocol | file:///home/me/index.html |  | file:///home/me/index.html
+=protocol | file:///home/me/index.html | x | file:///home/me/index.html
+=protocol | file:///home/me/index.html | https | file:///home/me/index.html
+=protocol | file:///home/me/index.html | https: | file:///home/me/index.html
+=protocol | file:///home/me/index.html | http | file:///home/me/index.html
+=protocol | file:///home/me/index.html | file | file:///home/me/index.html
+=protocol | file:///home/me/index.html | app | file:///home/me/index.html
+=protocol | file:///home/me/index.html | a b | file:///home/me/index.html
+=protocol | file:///home/me/index.html | h:81 | file:///home/me/index.html
+=protocol | file:///home/me/index.html | h:81x | file:///home/me/index.html
+=protocol | file:///home/me/index.html | :81 | file:///home/me/index.html
+=protocol | file:///home/me/index.html | 99 | file:///home/me/index.html
+=protocol | file:///home/me/index.html | 99999 | file:///home/me/index.html
+=protocol | file:///home/me/index.html | 7x | file:///home/me/index.html
+=protocol | file:///home/me/index.html | x7 | file:///home/me/index.html
+=protocol | file:///home/me/index.html | 80 | file:///home/me/index.html
+=protocol | file:///home/me/index.html | /a/../b?c#d | file:///home/me/index.html
+=protocol | file:///home/me/index.html | ?q#r | file:///home/me/index.html
+=protocol | file:///home/me/index.html | #r?q | file:///home/me/index.html
+=protocol | file:///home/me/index.html | ü | file:///home/me/index.html
+=protocol | file:///home/me/index.html | a/b | file:///home/me/index.html
+=protocol | file:///home/me/index.html | 1.2 | file:///home/me/index.html
+=protocol | file:///home/me/index.html | [::1]:5 | file:///home/me/index.html
+=username | file:///home/me/index.html |  | file:///home/me/index.html
+=username | file:///home/me/index.html | x | file:///home/me/index.html
+=username | file:///home/me/index.html | https | file:///home/me/index.html
+=username | file:///home/me/index.html | https: | file:///home/me/index.html
+=username | file:///home/me/index.html | http | file:///home/me/index.html
+=username | file:///home/me/index.html | file | file:///home/me/index.html
+=username | file:///home/me/index.html | app | file:///home/me/index.html
+=username | file:///home/me/index.html | a b | file:///home/me/index.html
+=username | file:///home/me/index.html | h:81 | file:///home/me/index.html
+=username | file:///home/me/index.html | h:81x | file:///home/me/index.html
+=username | file:///home/me/index.html | :81 | file:///home/me/index.html
+=username | file:///home/me/index.html | 99 | file:///home/me/index.html
+=username | file:///home/me/index.html | 99999 | file:///home/me/index.html
+=username | file:///home/me/index.html | 7x | file:///home/me/index.html
+=username | file:///home/me/index.html | x7 | file:///home/me/index.html
+=username | file:///home/me/index.html | 80 | file:///home/me/index.html
+=username | file:///home/me/index.html | /a/../b?c#d | file:///home/me/index.html
+=username | file:///home/me/index.html | ?q#r | file:///home/me/index.html
+=username | file:///home/me/index.html | #r?q | file:///home/me/index.html
+=username | file:///home/me/index.html | ü | file:///home/me/index.html
+=username | file:///home/me/index.html | a/b | file:///home/me/index.html
+=username | file:///home/me/index.html | 1.2 | file:///home/me/index.html
+=username | file:///home/me/index.html | [::1]:5 | file:///home/me/index.html
+=password | file:///home/me/index.html |  | file:///home/me/index.html
+=password | file:///home/me/index.html | x | file:///home/me/index.html
+=password | file:///home/me/index.html | https | file:///home/me/index.html
+=password | file:///home/me/index.html | https: | file:///home/me/index.html
+=password | file:///home/me/index.html | http | file:///home/me/index.html
+=password | file:///home/me/index.html | file | file:///home/me/index.html
+=password | file:///home/me/index.html | app | file:///home/me/index.html
+=password | file:///home/me/index.html | a b | file:///home/me/index.html
+=password | file:///home/me/index.html | h:81 | file:///home/me/index.html
+=password | file:///home/me/index.html | h:81x | file:///home/me/index.html
+=password | file:///home/me/index.html | :81 | file:///home/me/index.html
+=password | file:///home/me/index.html | 99 | file:///home/me/index.html
+=password | file:///home/me/index.html | 99999 | file:///home/me/index.html
+=password | file:///home/me/index.html | 7x | file:///home/me/index.html
+=password | file:///home/me/index.html | x7 | file:///home/me/index.html
+=password | file:///home/me/index.html | 80 | file:///home/me/index.html
+=password | file:///home/me/index.html | /a/../b?c#d | file:///home/me/index.html
+=password | file:///home/me/index.html | ?q#r | file:///home/me/index.html
+=password | file:///home/me/index.html | #r?q | file:///home/me/index.html
+=password | file:///home/me/index.html | ü | file:///home/me/index.html
+=password | file:///home/me/index.html | a/b | file:///home/me/index.html
+=password | file:///home/me/index.html | 1.2 | file:///home/me/index.html
+=password | file:///home/me/index.html | [::1]:5 | file:///home/me/index.html
+=host | file:///home/me/index.html |  | file:///home/me/index.html
+=host | file:///home/me/index.html | x | file://x/home/me/index.html
+=host | file:///home/me/index.html | https | file://https/home/me/index.html
+=host | file:///home/me/index.html | https: | file:///home/me/index.html
+=host | file:///home/me/index.html | http | file://http/home/me/index.html
+=host | file:///home/me/index.html | file | file://file/home/me/index.html
+=host | file:///home/me/index.html | app | file://app/home/me/index.html
+=host | file:///home/me/index.html | a b | file:///home/me/index.html
+=host | file:///home/me/index.html | h:81 | file:///home/me/index.html
+=host | file:///home/me/index.html | h:81x | file:///home/me/index.html
+=host | file:///home/me/index.html | 99 | file://0.0.0.99/home/me/index.html
+=host | file:///home/me/index.html | 99999 | file://0.1.134.159/home/me/index.html
+=host | file:///home/me/index.html | 7x | file://7x/home/me/index.html
+=host | file:///home/me/index.html | x7 | file://x7/home/me/index.html
+=host | file:///home/me/index.html | 80 | file://0.0.0.80/home/me/index.html
+=host | file:///home/me/index.html | /a/../b?c#d | file:///home/me/index.html
+=host | file:///home/me/index.html | ?q#r | file:///home/me/index.html
+=host | file:///home/me/index.html | #r?q | file:///home/me/index.html
+=host | file:///home/me/index.html | ü | file://xn--tda/home/me/index.html
+=host | file:///home/me/index.html | a/b | file://a/home/me/index.html
+=host | file:///home/me/index.html | 1.2 | file://1.0.0.2/home/me/index.html
+=host | file:///home/me/index.html | [::1]:5 | file:///home/me/index.html
+=hostname | file:///home/me/index.html |  | file:///home/me/index.html
+=hostname | file:///home/me/index.html | x | file://x/home/me/index.html
+=hostname | file:///home/me/index.html | https | file://https/home/me/index.html
+=hostname | file:///home/me/index.html | https: | file:///home/me/index.html
+=hostname | file:///home/me/index.html | http | file://http/home/me/index.html
+=hostname | file:///home/me/index.html | file | file://file/home/me/index.html
+=hostname | file:///home/me/index.html | app | file://app/home/me/index.html
+=hostname | file:///home/me/index.html | a b | file:///home/me/index.html
+=hostname | file:///home/me/index.html | h:81 | file:///home/me/index.html
+=hostname | file:///home/me/index.html | h:81x | file:///home/me/index.html
+=hostname | file:///home/me/index.html | :81 | file:///home/me/index.html
+=hostname | file:///home/me/index.html | 99 | file://0.0.0.99/home/me/index.html
+=hostname | file:///home/me/index.html | 99999 | file://0.1.134.159/home/me/index.html
+=hostname | file:///home/me/index.html | 7x | file://7x/home/me/index.html
+=hostname | file:///home/me/index.html | x7 | file://x7/home/me/index.html
+=hostname | file:///home/me/index.html | 80 | file://0.0.0.80/home/me/index.html
+=hostname | file:///home/me/index.html | /a/../b?c#d | file:///home/me/index.html
+=hostname | file:///home/me/index.html | ?q#r | file:///home/me/index.html
+=hostname | file:///home/me/index.html | #r?q | file:///home/me/index.html
+=hostname | file:///home/me/index.html | ü | file://xn--tda/home/me/index.html
+=hostname | file:///home/me/index.html | a/b | file://a/home/me/index.html
+=hostname | file:///home/me/index.html | 1.2 | file://1.0.0.2/home/me/index.html
+=hostname | file:///home/me/index.html | [::1]:5 | file:///home/me/index.html
+=port | file:///home/me/index.html |  | file:///home/me/index.html
+=port | file:///home/me/index.html | 99 | file:///home/me/index.html
+=port | file:///home/me/index.html | 99999 | file:///home/me/index.html
+=port | file:///home/me/index.html | 7x | file:///home/me/index.html
+=port | file:///home/me/index.html | 80 | file:///home/me/index.html
+=port | file:///home/me/index.html | 1.2 | file:///home/me/index.html
+=pathname | file:///home/me/index.html |  | file:///
+=pathname | file:///home/me/index.html | x | file:///x
+=pathname | file:///home/me/index.html | https | file:///https
+=pathname | file:///home/me/index.html | https: | file:///https:
+=pathname | file:///home/me/index.html | http | file:///http
+=pathname | file:///home/me/index.html | file | file:///file
+=pathname | file:///home/me/index.html | app | file:///app
+=pathname | file:///home/me/index.html | a b | file:///a%20b
+=pathname | file:///home/me/index.html | h:81 | file:///h:81
+=pathname | file:///home/me/index.html | h:81x | file:///h:81x
+=pathname | file:///home/me/index.html | :81 | file:///:81
+=pathname | file:///home/me/index.html | 99 | file:///99
+=pathname | file:///home/me/index.html | 99999 | file:///99999
+=pathname | file:///home/me/index.html | 7x | file:///7x
+=pathname | file:///home/me/index.html | x7 | file:///x7
+=pathname | file:///home/me/index.html | 80 | file:///80
+=pathname | file:///home/me/index.html | /a/../b?c#d | file:///b%3Fc%23d
+=pathname | file:///home/me/index.html | ?q#r | file:///%3Fq%23r
+=pathname | file:///home/me/index.html | #r?q | file:///%23r%3Fq
+=pathname | file:///home/me/index.html | ü | file:///%C3%BC
+=pathname | file:///home/me/index.html | a/b | file:///a/b
+=pathname | file:///home/me/index.html | 1.2 | file:///1.2
+=pathname | file:///home/me/index.html | [::1]:5 | file:///[::1]:5
+=search | file:///home/me/index.html |  | file:///home/me/index.html
+=search | file:///home/me/index.html | x | file:///home/me/index.html?x
+=search | file:///home/me/index.html | https | file:///home/me/index.html?https
+=search | file:///home/me/index.html | https: | file:///home/me/index.html?https:
+=search | file:///home/me/index.html | http | file:///home/me/index.html?http
+=search | file:///home/me/index.html | file | file:///home/me/index.html?file
+=search | file:///home/me/index.html | app | file:///home/me/index.html?app
+=search | file:///home/me/index.html | a b | file:///home/me/index.html?a%20b
+=search | file:///home/me/index.html | h:81 | file:///home/me/index.html?h:81
+=search | file:///home/me/index.html | h:81x | file:///home/me/index.html?h:81x
+=search | file:///home/me/index.html | :81 | file:///home/me/index.html?:81
+=search | file:///home/me/index.html | 99 | file:///home/me/index.html?99
+=search | file:///home/me/index.html | 99999 | file:///home/me/index.html?99999
+=search | file:///home/me/index.html | 7x | file:///home/me/index.html?7x
+=search | file:///home/me/index.html | x7 | file:///home/me/index.html?x7
+=search | file:///home/me/index.html | 80 | file:///home/me/index.html?80
+=search | file:///home/me/index.html | /a/../b?c#d | file:///home/me/index.html?/a/../b?c%23d
+=search | file:///home/me/index.html | ?q#r | file:///home/me/index.html?q%23r
+=search | file:///home/me/index.html | #r?q | file:///home/me/index.html?%23r?q
+=search | file:///home/me/index.html | ü | file:///home/me/index.html?%C3%BC
+=search | file:///home/me/index.html | a/b | file:///home/me/index.html?a/b
+=search | file:///home/me/index.html | 1.2 | file:///home/me/index.html?1.2
+=search | file:///home/me/index.html | [::1]:5 | file:///home/me/index.html?[::1]:5
+=hash | file:///home/me/index.html |  | file:///home/me/index.html
+=hash | file:///home/me/index.html | x | file:///home/me/index.html#x
+=hash | file:///home/me/index.html | https | file:///home/me/index.html#https
+=hash | file:///home/me/index.html | https: | file:///home/me/index.html#https:
+=hash | file:///home/me/index.html | http | file:///home/me/index.html#http
+=hash | file:///home/me/index.html | file | file:///home/me/index.html#file
+=hash | file:///home/me/index.html | app | file:///home/me/index.html#app
+=hash | file:///home/me/index.html | a b | file:///home/me/index.html#a%20b
+=hash | file:///home/me/index.html | h:81 | file:///home/me/index.html#h:81
+=hash | file:///home/me/index.html | h:81x | file:///home/me/index.html#h:81x
+=hash | file:///home/me/index.html | :81 | file:///home/me/index.html#:81
+=hash | file:///home/me/index.html | 99 | file:///home/me/index.html#99
+=hash | file:///home/me/index.html | 99999 | file:///home/me/index.html#99999
+=hash | file:///home/me/index.html | 7x | file:///home/me/index.html#7x
+=hash | file:///home/me/index.html | x7 | file:///home/me/index.html#x7
+=hash | file:///home/me/index.html | 80 | file:///home/me/index.html#80
+=hash | file:///home/me/index.html | /a/../b?c#d | file:///home/me/index.html#/a/../b?c#d
+=hash | file:///home/me/index.html | ?q#r | file:///home/me/index.html#?q#r
+=hash | file:///home/me/index.html | #r?q | file:///home/me/index.html#r?q
+=hash | file:///home/me/index.html | ü | file:///home/me/index.html#%C3%BC
+=hash | file:///home/me/index.html | a/b | file:///home/me/index.html#a/b
+=hash | file:///home/me/index.html | 1.2 | file:///home/me/index.html#1.2
+=hash | file:///home/me/index.html | [::1]:5 | file:///home/me/index.html#[::1]:5
+=protocol | data:text/plain,hi |  | data:text/plain,hi
+=protocol | data:text/plain,hi | x | x:text/plain,hi
+=protocol | data:text/plain,hi | https | data:text/plain,hi
+=protocol | data:text/plain,hi | https: | data:text/plain,hi
+=protocol | data:text/plain,hi | http | data:text/plain,hi
+=protocol | data:text/plain,hi | file | data:text/plain,hi
+=protocol | data:text/plain,hi | app | app:text/plain,hi
+=protocol | data:text/plain,hi | a b | data:text/plain,hi
+=protocol | data:text/plain,hi | h:81 | h:text/plain,hi
+=protocol | data:text/plain,hi | h:81x | h:text/plain,hi
+=protocol | data:text/plain,hi | :81 | data:text/plain,hi
+=protocol | data:text/plain,hi | 99 | data:text/plain,hi
+=protocol | data:text/plain,hi | 99999 | data:text/plain,hi
+=protocol | data:text/plain,hi | 7x | data:text/plain,hi
+=protocol | data:text/plain,hi | x7 | x7:text/plain,hi
+=protocol | data:text/plain,hi | 80 | data:text/plain,hi
+=protocol | data:text/plain,hi | /a/../b?c#d | data:text/plain,hi
+=protocol | data:text/plain,hi | ?q#r | data:text/plain,hi
+=protocol | data:text/plain,hi | #r?q | data:text/plain,hi
+=protocol | data:text/plain,hi | ü | data:text/plain,hi
+=protocol | data:text/plain,hi | a/b | data:text/plain,hi
+=protocol | data:text/plain,hi | 1.2 | data:text/plain,hi
+=protocol | data:text/plain,hi | [::1]:5 | data:text/plain,hi
+=username | data:text/plain,hi |  | data:text/plain,hi
+=username | data:text/plain,hi | x | data:text/plain,hi
+=username | data:text/plain,hi | https | data:text/plain,hi
+=username | data:text/plain,hi | https: | data:text/plain,hi
+=username | data:text/plain,hi | http | data:text/plain,hi
+=username | data:text/plain,hi | file | data:text/plain,hi
+=username | data:text/plain,hi | app | data:text/plain,hi
+=username | data:text/plain,hi | a b | data:text/plain,hi
+=username | data:text/plain,hi | h:81 | data:text/plain,hi
+=username | data:text/plain,hi | h:81x | data:text/plain,hi
+=username | data:text/plain,hi | :81 | data:text/plain,hi
+=username | data:text/plain,hi | 99 | data:text/plain,hi
+=username | data:text/plain,hi | 99999 | data:text/plain,hi
+=username | data:text/plain,hi | 7x | data:text/plain,hi
+=username | data:text/plain,hi | x7 | data:text/plain,hi
+=username | data:text/plain,hi | 80 | data:text/plain,hi
+=username | data:text/plain,hi | /a/../b?c#d | data:text/plain,hi
+=username | data:text/plain,hi | ?q#r | data:text/plain,hi
+=username | data:text/plain,hi | #r?q | data:text/plain,hi
+=username | data:text/plain,hi | ü | data:text/plain,hi
+=username | data:text/plain,hi | a/b | data:text/plain,hi
+=username | data:text/plain,hi | 1.2 | data:text/plain,hi
+=username | data:text/plain,hi | [::1]:5 | data:text/plain,hi
+=password | data:text/plain,hi |  | data:text/plain,hi
+=password | data:text/plain,hi | x | data:text/plain,hi
+=password | data:text/plain,hi | https | data:text/plain,hi
+=password | data:text/plain,hi | https: | data:text/plain,hi
+=password | data:text/plain,hi | http | data:text/plain,hi
+=password | data:text/plain,hi | file | data:text/plain,hi
+=password | data:text/plain,hi | app | data:text/plain,hi
+=password | data:text/plain,hi | a b | data:text/plain,hi
+=password | data:text/plain,hi | h:81 | data:text/plain,hi
+=password | data:text/plain,hi | h:81x | data:text/plain,hi
+=password | data:text/plain,hi | :81 | data:text/plain,hi
+=password | data:text/plain,hi | 99 | data:text/plain,hi
+=password | data:text/plain,hi | 99999 | data:text/plain,hi
+=password | data:text/plain,hi | 7x | data:text/plain,hi
+=password | data:text/plain,hi | x7 | data:text/plain,hi
+=password | data:text/plain,hi | 80 | data:text/plain,hi
+=password | data:text/plain,hi | /a/../b?c#d | data:text/plain,hi
+=password | data:text/plain,hi | ?q#r | data:text/plain,hi
+=password | data:text/plain,hi | #r?q | data:text/plain,hi
+=password | data:text/plain,hi | ü | data:text/plain,hi
+=password | data:text/plain,hi | a/b | data:text/plain,hi
+=password | data:text/plain,hi | 1.2 | data:text/plain,hi
+=password | data:text/plain,hi | [::1]:5 | data:text/plain,hi
+=host | data:text/plain,hi |  | data:text/plain,hi
+=host | data:text/plain,hi | x | data:text/plain,hi
+=host | data:text/plain,hi | https | data:text/plain,hi
+=host | data:text/plain,hi | https: | data:text/plain,hi
+=host | data:text/plain,hi | http | data:text/plain,hi
+=host | data:text/plain,hi | file | data:text/plain,hi
+=host | data:text/plain,hi | app | data:text/plain,hi
+=host | data:text/plain,hi | a b | data:text/plain,hi
+=host | data:text/plain,hi | h:81 | data:text/plain,hi
+=host | data:text/plain,hi | h:81x | data:text/plain,hi
+=host | data:text/plain,hi | 99 | data:text/plain,hi
+=host | data:text/plain,hi | 99999 | data:text/plain,hi
+=host | data:text/plain,hi | 7x | data:text/plain,hi
+=host | data:text/plain,hi | x7 | data:text/plain,hi
+=host | data:text/plain,hi | 80 | data:text/plain,hi
+=host | data:text/plain,hi | /a/../b?c#d | data:text/plain,hi
+=host | data:text/plain,hi | ?q#r | data:text/plain,hi
+=host | data:text/plain,hi | #r?q | data:text/plain,hi
+=host | data:text/plain,hi | ü | data:text/plain,hi
+=host | data:text/plain,hi | a/b | data:text/plain,hi
+=host | data:text/plain,hi | 1.2 | data:text/plain,hi
+=host | data:text/plain,hi | [::1]:5 | data:text/plain,hi
+=hostname | data:text/plain,hi |  | data:text/plain,hi
+=hostname | data:text/plain,hi | x | data:text/plain,hi
+=hostname | data:text/plain,hi | https | data:text/plain,hi
+=hostname | data:text/plain,hi | https: | data:text/plain,hi
+=hostname | data:text/plain,hi | http | data:text/plain,hi
+=hostname | data:text/plain,hi | file | data:text/plain,hi
+=hostname | data:text/plain,hi | app | data:text/plain,hi
+=hostname | data:text/plain,hi | a b | data:text/plain,hi
+=hostname | data:text/plain,hi | h:81 | data:text/plain,hi
+=hostname | data:text/plain,hi | h:81x | data:text/plain,hi
+=hostname | data:text/plain,hi | :81 | data:text/plain,hi
+=hostname | data:text/plain,hi | 99 | data:text/plain,hi
+=hostname | data:text/plain,hi | 99999 | data:text/plain,hi
+=hostname | data:text/plain,hi | 7x | data:text/plain,hi
+=hostname | data:text/plain,hi | x7 | data:text/plain,hi
+=hostname | data:text/plain,hi | 80 | data:text/plain,hi
+=hostname | data:text/plain,hi | /a/../b?c#d | data:text/plain,hi
+=hostname | data:text/plain,hi | ?q#r | data:text/plain,hi
+=hostname | data:text/plain,hi | #r?q | data:text/plain,hi
+=hostname | data:text/plain,hi | ü | data:text/plain,hi
+=hostname | data:text/plain,hi | a/b | data:text/plain,hi
+=hostname | data:text/plain,hi | 1.2 | data:text/plain,hi
+=hostname | data:text/plain,hi | [::1]:5 | data:text/plain,hi
+=port | data:text/plain,hi |  | data:text/plain,hi
+=port | data:text/plain,hi | 99 | data:text/plain,hi
+=port | data:text/plain,hi | 99999 | data:text/plain,hi
+=port | data:text/plain,hi | 7x | data:text/plain,hi
+=port | data:text/plain,hi | 80 | data:text/plain,hi
+=port | data:text/plain,hi | 1.2 | data:text/plain,hi
+=pathname | data:text/plain,hi |  | data:text/plain,hi
+=pathname | data:text/plain,hi | x | data:text/plain,hi
+=pathname | data:text/plain,hi | https | data:text/plain,hi
+=pathname | data:text/plain,hi | https: | data:text/plain,hi
+=pathname | data:text/plain,hi | http | data:text/plain,hi
+=pathname | data:text/plain,hi | file | data:text/plain,hi
+=pathname | data:text/plain,hi | app | data:text/plain,hi
+=pathname | data:text/plain,hi | a b | data:text/plain,hi
+=pathname | data:text/plain,hi | h:81 | data:text/plain,hi
+=pathname | data:text/plain,hi | h:81x | data:text/plain,hi
+=pathname | data:text/plain,hi | :81 | data:text/plain,hi
+=pathname | data:text/plain,hi | 99 | data:text/plain,hi
+=pathname | data:text/plain,hi | 99999 | data:text/plain,hi
+=pathname | data:text/plain,hi | 7x | data:text/plain,hi
+=pathname | data:text/plain,hi | x7 | data:text/plain,hi
+=pathname | data:text/plain,hi | 80 | data:text/plain,hi
+=pathname | data:text/plain,hi | /a/../b?c#d | data:text/plain,hi
+=pathname | data:text/plain,hi | ?q#r | data:text/plain,hi
+=pathname | data:text/plain,hi | #r?q | data:text/plain,hi
+=pathname | data:text/plain,hi | ü | data:text/plain,hi
+=pathname | data:text/plain,hi | a/b | data:text/plain,hi
+=pathname | data:text/plain,hi | 1.2 | data:text/plain,hi
+=pathname | data:text/plain,hi | [::1]:5 | data:text/plain,hi
+=search | data:text/plain,hi |  | data:text/plain,hi
+=search | data:text/plain,hi | x | data:text/plain,hi?x
+=search | data:text/plain,hi | https | data:text/plain,hi?https
+=search | data:text/plain,hi | https: | data:text/plain,hi?https:
+=search | data:text/plain,hi | http | data:text/plain,hi?http
+=search | data:text/plain,hi | file | data:text/plain,hi?file
+=search | data:text/plain,hi | app | data:text/plain,hi?app
+=search | data:text/plain,hi | a b | data:text/plain,hi?a%20b
+=search | data:text/plain,hi | h:81 | data:text/plain,hi?h:81
+=search | data:text/plain,hi | h:81x | data:text/plain,hi?h:81x
+=search | data:text/plain,hi | :81 | data:text/plain,hi?:81
+=search | data:text/plain,hi | 99 | data:text/plain,hi?99
+=search | data:text/plain,hi | 99999 | data:text/plain,hi?99999
+=search | data:text/plain,hi | 7x | data:text/plain,hi?7x
+=search | data:text/plain,hi | x7 | data:text/plain,hi?x7
+=search | data:text/plain,hi | 80 | data:text/plain,hi?80
+=search | data:text/plain,hi | /a/../b?c#d | data:text/plain,hi?/a/../b?c%23d
+=search | data:text/plain,hi | ?q#r | data:text/plain,hi?q%23r
+=search | data:text/plain,hi | #r?q | data:text/plain,hi?%23r?q
+=search | data:text/plain,hi | ü | data:text/plain,hi?%C3%BC
+=search | data:text/plain,hi | a/b | data:text/plain,hi?a/b
+=search | data:text/plain,hi | 1.2 | data:text/plain,hi?1.2
+=search | data:text/plain,hi | [::1]:5 | data:text/plain,hi?[::1]:5
+=hash | data:text/plain,hi |  | data:text/plain,hi
+=hash | data:text/plain,hi | x | data:text/plain,hi#x
+=hash | data:text/plain,hi | https | data:text/plain,hi#https
+=hash | data:text/plain,hi | https: | data:text/plain,hi#https:
+=hash | data:text/plain,hi | http | data:text/plain,hi#http
+=hash | data:text/plain,hi | file | data:text/plain,hi#file
+=hash | data:text/plain,hi | app | data:text/plain,hi#app
+=hash | data:text/plain,hi | a b | data:text/plain,hi#a%20b
+=hash | data:text/plain,hi | h:81 | data:text/plain,hi#h:81
+=hash | data:text/plain,hi | h:81x | data:text/plain,hi#h:81x
+=hash | data:text/plain,hi | :81 | data:text/plain,hi#:81
+=hash | data:text/plain,hi | 99 | data:text/plain,hi#99
+=hash | data:text/plain,hi | 99999 | data:text/plain,hi#99999
+=hash | data:text/plain,hi | 7x | data:text/plain,hi#7x
+=hash | data:text/plain,hi | x7 | data:text/plain,hi#x7
+=hash | data:text/plain,hi | 80 | data:text/plain,hi#80
+=hash | data:text/plain,hi | /a/../b?c#d | data:text/plain,hi#/a/../b?c#d
+=hash | data:text/plain,hi | ?q#r | data:text/plain,hi#?q#r
+=hash | data:text/plain,hi | #r?q | data:text/plain,hi#r?q
+=hash | data:text/plain,hi | ü | data:text/plain,hi#%C3%BC
+=hash | data:text/plain,hi | a/b | data:text/plain,hi#a/b
+=hash | data:text/plain,hi | 1.2 | data:text/plain,hi#1.2
+=hash | data:text/plain,hi | [::1]:5 | data:text/plain,hi#[::1]:5
+=protocol | app://main/start/page |  | app://main/start/page
+=protocol | app://main/start/page | x | x://main/start/page
+=protocol | app://main/start/page | https | app://main/start/page
+=protocol | app://main/start/page | https: | app://main/start/page
+=protocol | app://main/start/page | http | app://main/start/page
+=protocol | app://main/start/page | file | app://main/start/page
+=protocol | app://main/start/page | app | app://main/start/page
+=protocol | app://main/start/page | a b | app://main/start/page
+=protocol | app://main/start/page | h:81 | h://main/start/page
+=protocol | app://main/start/page | h:81x | h://main/start/page
+=protocol | app://main/start/page | :81 | app://main/start/page
+=protocol | app://main/start/page | 99 | app://main/start/page
+=protocol | app://main/start/page | 99999 | app://main/start/page
+=protocol | app://main/start/page | 7x | app://main/start/page
+=protocol | app://main/start/page | x7 | x7://main/start/page
+=protocol | app://main/start/page | 80 | app://main/start/page
+=protocol | app://main/start/page | /a/../b?c#d | app://main/start/page
+=protocol | app://main/start/page | ?q#r | app://main/start/page
+=protocol | app://main/start/page | #r?q | app://main/start/page
+=protocol | app://main/start/page | ü | app://main/start/page
+=protocol | app://main/start/page | a/b | app://main/start/page
+=protocol | app://main/start/page | 1.2 | app://main/start/page
+=protocol | app://main/start/page | [::1]:5 | app://main/start/page
+=username | app://main/start/page |  | app://main/start/page
+=username | app://main/start/page | x | app://x@main/start/page
+=username | app://main/start/page | https | app://https@main/start/page
+=username | app://main/start/page | https: | app://https%3A@main/start/page
+=username | app://main/start/page | http | app://http@main/start/page
+=username | app://main/start/page | file | app://file@main/start/page
+=username | app://main/start/page | app | app://app@main/start/page
+=username | app://main/start/page | a b | app://a%20b@main/start/page
+=username | app://main/start/page | h:81 | app://h%3A81@main/start/page
+=username | app://main/start/page | h:81x | app://h%3A81x@main/start/page
+=username | app://main/start/page | :81 | app://%3A81@main/start/page
+=username | app://main/start/page | 99 | app://99@main/start/page
+=username | app://main/start/page | 99999 | app://99999@main/start/page
+=username | app://main/start/page | 7x | app://7x@main/start/page
+=username | app://main/start/page | x7 | app://x7@main/start/page
+=username | app://main/start/page | 80 | app://80@main/start/page
+=username | app://main/start/page | /a/../b?c#d | app://%2Fa%2F..%2Fb%3Fc%23d@main/start/page
+=username | app://main/start/page | ?q#r | app://%3Fq%23r@main/start/page
+=username | app://main/start/page | #r?q | app://%23r%3Fq@main/start/page
+=username | app://main/start/page | ü | app://%C3%BC@main/start/page
+=username | app://main/start/page | a/b | app://a%2Fb@main/start/page
+=username | app://main/start/page | 1.2 | app://1.2@main/start/page
+=username | app://main/start/page | [::1]:5 | app://%5B%3A%3A1%5D%3A5@main/start/page
+=password | app://main/start/page |  | app://main/start/page
+=password | app://main/start/page | x | app://:x@main/start/page
+=password | app://main/start/page | https | app://:https@main/start/page
+=password | app://main/start/page | https: | app://:https%3A@main/start/page
+=password | app://main/start/page | http | app://:http@main/start/page
+=password | app://main/start/page | file | app://:file@main/start/page
+=password | app://main/start/page | app | app://:app@main/start/page
+=password | app://main/start/page | a b | app://:a%20b@main/start/page
+=password | app://main/start/page | h:81 | app://:h%3A81@main/start/page
+=password | app://main/start/page | h:81x | app://:h%3A81x@main/start/page
+=password | app://main/start/page | :81 | app://:%3A81@main/start/page
+=password | app://main/start/page | 99 | app://:99@main/start/page
+=password | app://main/start/page | 99999 | app://:99999@main/start/page
+=password | app://main/start/page | 7x | app://:7x@main/start/page
+=password | app://main/start/page | x7 | app://:x7@main/start/page
+=password | app://main/start/page | 80 | app://:80@main/start/page
+=password | app://main/start/page | /a/../b?c#d | app://:%2Fa%2F..%2Fb%3Fc%23d@main/start/page
+=password | app://main/start/page | ?q#r | app://:%3Fq%23r@main/start/page
+=password | app://main/start/page | #r?q | app://:%23r%3Fq@main/start/page
+=password | app://main/start/page | ü | app://:%C3%BC@main/start/page
+=password | app://main/start/page | a/b | app://:a%2Fb@main/start/page
+=password | app://main/start/page | 1.2 | app://:1.2@main/start/page
+=password | app://main/start/page | [::1]:5 | app://:%5B%3A%3A1%5D%3A5@main/start/page
+=host | app://main/start/page |  | app:///start/page
+=host | app://main/start/page | x | app://x/start/page
+=host | app://main/start/page | https | app://https/start/page
+=host | app://main/start/page | https: | app://https/start/page
+=host | app://main/start/page | http | app://http/start/page
+=host | app://main/start/page | file | app://file/start/page
+=host | app://main/start/page | app | app://app/start/page
+=host | app://main/start/page | a b | app://main/start/page
+=host | app://main/start/page | h:81 | app://h:81/start/page
+=host | app://main/start/page | h:81x | app://h:81/start/page
+=host | app://main/start/page | 99 | app://99/start/page
+=host | app://main/start/page | 99999 | app://99999/start/page
+=host | app://main/start/page | 7x | app://7x/start/page
+=host | app://main/start/page | x7 | app://x7/start/page
+=host | app://main/start/page | 80 | app://80/start/page
+=host | app://main/start/page | /a/../b?c#d | app:///start/page
+=host | app://main/start/page | ?q#r | app:///start/page
+=host | app://main/start/page | #r?q | app:///start/page
+=host | app://main/start/page | ü | app://%C3%BC/start/page
+=host | app://main/start/page | a/b | app://a/start/page
+=host | app://main/start/page | 1.2 | app://1.2/start/page
+=host | app://main/start/page | [::1]:5 | app://[::1]:5/start/page
+=hostname | app://main/start/page |  | app:///start/page
+=hostname | app://main/start/page | x | app://x/start/page
+=hostname | app://main/start/page | https | app://https/start/page
+=hostname | app://main/start/page | https: | app://main/start/page
+=hostname | app://main/start/page | http | app://http/start/page
+=hostname | app://main/start/page | file | app://file/start/page
+=hostname | app://main/start/page | app | app://app/start/page
+=hostname | app://main/start/page | a b | app://main/start/page
+=hostname | app://main/start/page | h:81 | app://main/start/page
+=hostname | app://main/start/page | h:81x | app://main/start/page
+=hostname | app://main/start/page | :81 | app://main/start/page
+=hostname | app://main/start/page | 99 | app://99/start/page
+=hostname | app://main/start/page | 99999 | app://99999/start/page
+=hostname | app://main/start/page | 7x | app://7x/start/page
+=hostname | app://main/start/page | x7 | app://x7/start/page
+=hostname | app://main/start/page | 80 | app://80/start/page
+=hostname | app://main/start/page | /a/../b?c#d | app:///start/page
+=hostname | app://main/start/page | ?q#r | app:///start/page
+=hostname | app://main/start/page | #r?q | app:///start/page
+=hostname | app://main/start/page | ü | app://%C3%BC/start/page
+=hostname | app://main/start/page | a/b | app://a/start/page
+=hostname | app://main/start/page | 1.2 | app://1.2/start/page
+=hostname | app://main/start/page | [::1]:5 | app://main/start/page
+=port | app://main/start/page |  | app://main/start/page
+=port | app://main/start/page | 99 | app://main:99/start/page
+=port | app://main/start/page | 99999 | app://main/start/page
+=port | app://main/start/page | 7x | app://main:7/start/page
+=port | app://main/start/page | 80 | app://main:80/start/page
+=port | app://main/start/page | 1.2 | app://main:1/start/page
+=pathname | app://main/start/page |  | app://main
+=pathname | app://main/start/page | x | app://main/x
+=pathname | app://main/start/page | https | app://main/https
+=pathname | app://main/start/page | https: | app://main/https:
+=pathname | app://main/start/page | http | app://main/http
+=pathname | app://main/start/page | file | app://main/file
+=pathname | app://main/start/page | app | app://main/app
+=pathname | app://main/start/page | a b | app://main/a%20b
+=pathname | app://main/start/page | h:81 | app://main/h:81
+=pathname | app://main/start/page | h:81x | app://main/h:81x
+=pathname | app://main/start/page | :81 | app://main/:81
+=pathname | app://main/start/page | 99 | app://main/99
+=pathname | app://main/start/page | 99999 | app://main/99999
+=pathname | app://main/start/page | 7x | app://main/7x
+=pathname | app://main/start/page | x7 | app://main/x7
+=pathname | app://main/start/page | 80 | app://main/80
+=pathname | app://main/start/page | /a/../b?c#d | app://main/b%3Fc%23d
+=pathname | app://main/start/page | ?q#r | app://main/%3Fq%23r
+=pathname | app://main/start/page | #r?q | app://main/%23r%3Fq
+=pathname | app://main/start/page | ü | app://main/%C3%BC
+=pathname | app://main/start/page | a/b | app://main/a/b
+=pathname | app://main/start/page | 1.2 | app://main/1.2
+=pathname | app://main/start/page | [::1]:5 | app://main/[::1]:5
+=search | app://main/start/page |  | app://main/start/page
+=search | app://main/start/page | x | app://main/start/page?x
+=search | app://main/start/page | https | app://main/start/page?https
+=search | app://main/start/page | https: | app://main/start/page?https:
+=search | app://main/start/page | http | app://main/start/page?http
+=search | app://main/start/page | file | app://main/start/page?file
+=search | app://main/start/page | app | app://main/start/page?app
+=search | app://main/start/page | a b | app://main/start/page?a%20b
+=search | app://main/start/page | h:81 | app://main/start/page?h:81
+=search | app://main/start/page | h:81x | app://main/start/page?h:81x
+=search | app://main/start/page | :81 | app://main/start/page?:81
+=search | app://main/start/page | 99 | app://main/start/page?99
+=search | app://main/start/page | 99999 | app://main/start/page?99999
+=search | app://main/start/page | 7x | app://main/start/page?7x
+=search | app://main/start/page | x7 | app://main/start/page?x7
+=search | app://main/start/page | 80 | app://main/start/page?80
+=search | app://main/start/page | /a/../b?c#d | app://main/start/page?/a/../b?c%23d
+=search | app://main/start/page | ?q#r | app://main/start/page?q%23r
+=search | app://main/start/page | #r?q | app://main/start/page?%23r?q
+=search | app://main/start/page | ü | app://main/start/page?%C3%BC
+=search | app://main/start/page | a/b | app://main/start/page?a/b
+=search | app://main/start/page | 1.2 | app://main/start/page?1.2
+=search | app://main/start/page | [::1]:5 | app://main/start/page?[::1]:5
+=hash | app://main/start/page |  | app://main/start/page
+=hash | app://main/start/page | x | app://main/start/page#x
+=hash | app://main/start/page | https | app://main/start/page#https
+=hash | app://main/start/page | https: | app://main/start/page#https:
+=hash | app://main/start/page | http | app://main/start/page#http
+=hash | app://main/start/page | file | app://main/start/page#file
+=hash | app://main/start/page | app | app://main/start/page#app
+=hash | app://main/start/page | a b | app://main/start/page#a%20b
+=hash | app://main/start/page | h:81 | app://main/start/page#h:81
+=hash | app://main/start/page | h:81x | app://main/start/page#h:81x
+=hash | app://main/start/page | :81 | app://main/start/page#:81
+=hash | app://main/start/page | 99 | app://main/start/page#99
+=hash | app://main/start/page | 99999 | app://main/start/page#99999
+=hash | app://main/start/page | 7x | app://main/start/page#7x
+=hash | app://main/start/page | x7 | app://main/start/page#x7
+=hash | app://main/start/page | 80 | app://main/start/page#80
+=hash | app://main/start/page | /a/../b?c#d | app://main/start/page#/a/../b?c#d
+=hash | app://main/start/page | ?q#r | app://main/start/page#?q#r
+=hash | app://main/start/page | #r?q | app://main/start/page#r?q
+=hash | app://main/start/page | ü | app://main/start/page#%C3%BC
+=hash | app://main/start/page | a/b | app://main/start/page#a/b
+=hash | app://main/start/page | 1.2 | app://main/start/page#1.2
+=hash | app://main/start/page | [::1]:5 | app://main/start/page#[::1]:5
+& |  | [] | 
+& | a | [["a",""]] | a=
+& | a=b&c=d | [["a","b"],["c","d"]] | a=b&c=d
+& | a=1&a=2 | [["a","1"],["a","2"]] | a=1&a=2
+& | a+b=%20c%2B | [["a b"," c+"]] | a+b=+c%2B
+& | =x | [["","x"]] | =x
+& | a==b | [["a","=b"]] | a=%3Db
+& | &&a& | [["a",""]] | a=
+& | ü=€ | [["ü","€"]] | %C3%BC=%E2%82%AC
+& | a=!'()~*-._ | [["a","!'()~*-._"]] | a=%21%27%28%29%7E*-._
+& | %zz=%4 | [["%zz","%4"]] | %25zz=%254
+& | a=%ff | [["a","�"]] | a=%EF%BF%BD
