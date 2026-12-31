@@ -45,6 +45,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tb-paint"
+version = "0.1.0"
+dependencies = [
+ "tb-css",
+ "tb-dom",
+ "tb-gfx",
+ "tb-image",
+ "tb-layout",
+ "tb-text",
+ "tb-unicode",
+]
+
+[[package]]
 name = "tb-text"
 version = "0.1.0"
 dependencies = [

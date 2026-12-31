@@ -171,4 +171,3 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.1) }
 
 svg { display: inline }
 svg:not(:root) { overflow: hidden }
-symbol, defs, linearGradient, radialGradient, pattern, clipPath, mask, marker, stop, filter, metadata, desc { display: none }

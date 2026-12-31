@@ -582,7 +582,7 @@ impl Polyline {
         self.points.push(p);
         self.smooth.push(smooth);
     }
-    fn edges(&self) -> impl Iterator<Item = (Point, Point)> + '_ {
+    pub fn edges(&self) -> impl Iterator<Item = (Point, Point)> + '_ {
         let n = self.points.len();
         let count = if self.closed { n } else { n.saturating_sub(1) };
         (0..count).map(move |i| (self.points[i], self.points[(i + 1) % n]))

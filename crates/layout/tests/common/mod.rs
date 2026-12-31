@@ -111,6 +111,7 @@ impl Page {
     }
 
     /// The place of a box on the page.
+    #[allow(dead_code)]
     fn origin(&self, mut id: BoxId) -> (f32, f32) {
         let (mut x, mut y) = (0.0, 0.0);
         while let Some(p) = self.layout.placed(id) {
@@ -125,6 +126,7 @@ impl Page {
     }
 
     /// The elements with their areas: left, top, width and height.
+    #[allow(dead_code)]
     pub fn areas(&self) -> Vec<(NodeId, String, [f32; 4])> {
         let mut out = Vec::new();
         for n in self.doc.descendants(Document::ROOT) {

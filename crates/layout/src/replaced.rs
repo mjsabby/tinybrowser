@@ -17,7 +17,7 @@ impl Pass<'_> {
             let (ascent, height) = (font.heights.ascent.f(), font.line_height().f());
             let above = ((height - (font.heights.ascent + font.heights.descent).f()) / 2.0).floor();
             let w = match symbol {
-                Symbol::Triangle(_) => (font.text.size * 0.66).round() + 4.0,
+                Symbol::Triangle(_) => font.text.size * 1.06,
                 _ => ((ascent * 2.0 / 3.0).floor() + 1.0).div_euclid(2.0) + 2.0,
             };
             let mut natural = exact(w, height);

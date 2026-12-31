@@ -3,6 +3,7 @@
 use crate::geom::*;
 use crate::path::*;
 use crate::raster::*;
+use std::sync::Arc;
 
 /// Coverage of the pixels of a rectangle; everything outside counts as empty.
 #[derive(Clone, Debug, Default)]
@@ -175,9 +176,22 @@ impl Line {
 }
 
 /// The blurred outline of a rounded rectangle. The middle of long sides, which
-/// looks the same all along, is stored only once.
+/// looks the same all along, is stored only once. Cheap to clone.
 #[derive(Clone, Debug)]
 pub struct Shadow {
+    data: Arc<Blurred>,
+    offset: (i32, i32),
+}
+
+impl PartialEq for Shadow {
+    /// Whether both share the same data and are at the same place.
+    fn eq(&self, other: &Shadow) -> bool {
+        Arc::ptr_eq(&self.data, &other.data) && self.offset == other.offset
+    }
+}
+
+#[derive(Debug)]
+struct Blurred {
     mask: Mask,
     /// Where columns were left out, and how many.
     cut_x: (i32, i32),
@@ -214,21 +228,35 @@ impl Shadow {
         mask = wide;
         mask.blur(sigma, sigma);
         let (cx, cy) = (cx as i32, cy as i32);
-        Shadow {
+        let data = Blurred {
             cut_x: ((bounds.x0 + bounds.x1) / 2, cx),
             cut_y: ((bounds.y0 + bounds.y1) / 2, cy),
             bounds: IRect::new(bounds.x0, bounds.y0, bounds.x1 + cx, bounds.y1 + cy),
             mask,
-        }
+        };
+        Shadow { data: Arc::new(data), offset: (0, 0) }
+    }
+
+    /// The same shadow somewhere else.
+    pub fn moved(&self, dx: i32, dy: i32) -> Shadow {
+        Shadow { data: self.data.clone(), offset: (self.offset.0 + dx, self.offset.1 + dy) }
     }
 
     pub fn bounds(&self) -> IRect {
-        self.bounds
+        let (b, (dx, dy)) = (self.data.bounds, self.offset);
+        IRect::new(b.x0 + dx, b.y0 + dy, b.x1 + dx, b.y1 + dy)
     }
 
     /// Reports the coverage of a row within `x0..x1`, which must lie inside the
     /// bounds.
     pub fn row(&self, y: i32, x0: i32, x1: i32, mut sink: impl FnMut(i32, Span)) {
+        let (dx, dy) = self.offset;
+        self.data.row(y - dy, x0 - dx, x1 - dx, |x, span| sink(x + dx, span));
+    }
+}
+
+impl Blurred {
+    fn row(&self, y: i32, x0: i32, x1: i32, mut sink: impl FnMut(i32, Span)) {
         let (at, n) = self.cut_y;
         let row = self.mask.row(if y <= at { y } else { (y - n).max(at) });
         let b = self.mask.bounds;
@@ -281,7 +309,7 @@ mod tests {
     fn shortened_shadow_equals_the_full_one() {
         let shape = RRect::uniform(Rect::new(10.25, 20.5, 150.5, 90.25), 9.0);
         let s = Shadow::new(&shape, 3.0);
-        assert!(s.cut_x.1 > 0 && s.cut_y.1 > 0);
+        assert!(s.data.cut_x.1 > 0 && s.data.cut_y.1 > 0);
         let b = s.bounds();
         let mut full =
             Mask::from_path(&shape.to_path(), &Transform::IDENTITY, FillRule::NonZero, b, &mut Rasterizer::new());

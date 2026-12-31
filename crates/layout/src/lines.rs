@@ -188,7 +188,7 @@ impl Pass<'_> {
             }
             sum += width;
             line += large;
-            max = max.max(line + Px::up(sum - s.trail));
+            max = max.max(line + Px::up(sum - s.trail + s.kept));
             if s.must {
                 (line, sum) = (Px::ZERO, 0.0);
             }

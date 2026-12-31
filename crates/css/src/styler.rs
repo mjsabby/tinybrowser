@@ -1774,7 +1774,11 @@ fn hint_block(doc: &Document, node: NodeId, key: &[(Atom, Rc<str>)]) -> Block {
                 block.set_text(name.as_str(), &text, false, &same);
             }
         } else if is_svg {
-            block.set_text(name.as_str(), value, false, &same);
+            // Lengths can do without a unit in drawings.
+            let plain = matches!(name.as_str(), "font-size" | "letter-spacing" | "word-spacing" | "baseline-shift")
+                && value.parse::<f32>().is_ok();
+            let value = if plain { format!("{value}px") } else { value.to_string() };
+            block.set_text(name.as_str(), &value, false, &same);
         }
     }
     // The space for a picture is known before it is loaded.

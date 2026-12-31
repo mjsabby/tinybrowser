@@ -89,6 +89,8 @@ pub struct Segment {
     pub width: f32,
     /// How much of that are spaces at the end that do not count at the end of a line.
     pub trail: f32,
+    /// How much of these still count for the preferred width, as they are not collapsed.
+    pub kept: f32,
     /// The width of the widest cluster.
     pub smallest: f32,
     /// The range of what is not text.
@@ -624,7 +626,7 @@ impl Inline {
                 while segments[i].end as usize <= r.start {
                     i += 1;
                 }
-                segments[i].trail = 0.0;
+                (segments[i].trail, segments[i].kept) = (0.0, 0.0);
                 chunk = 0.0;
                 continue;
             }
@@ -635,6 +637,7 @@ impl Inline {
                 }
                 let s = &mut segments[i];
                 s.width += width;
+                let mut kept = false;
                 let mut space = matches!(bytes[start], b' ') || bytes[start..].starts_with("\u{3000}".as_bytes());
                 if space {
                     while item + 1 < texts.len() && texts[item].end as usize <= start {
@@ -642,11 +645,13 @@ impl Inline {
                     }
                     let style = self.style(texts[item].parent, block);
                     space = style.text.collapse != WhiteSpaceCollapse::BreakSpaces;
+                    kept = style.text.collapse == WhiteSpaceCollapse::Preserve;
                 }
                 if space {
                     s.trail += width;
+                    s.kept += if kept { width } else { 0.0 };
                 } else {
-                    s.trail = 0.0;
+                    (s.trail, s.kept) = (0.0, 0.0);
                     if s.shrinks && start > 0 {
                         while item + 1 < texts.len() && (texts[item].end as usize) < start {
                             item += 1;

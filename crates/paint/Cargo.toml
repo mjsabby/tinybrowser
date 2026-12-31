@@ -1,0 +1,21 @@
+[package]
+name = "tb-paint"
+description = "Paints pages that have been laid out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+tb-css.workspace = true
+tb-dom.workspace = true
+tb-gfx.workspace = true
+tb-layout.workspace = true
+tb-text.workspace = true
+tb-unicode.workspace = true
+
+[dev-dependencies]
+tb-image.workspace = true
+
+[lints]
+workspace = true

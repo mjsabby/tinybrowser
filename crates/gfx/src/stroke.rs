@@ -96,7 +96,8 @@ fn dash(l: &Polyline, pattern: &[f32], offset: f32) -> Vec<Polyline> {
     }
     let mut left = offset.rem_euclid(total);
     let mut i = 0;
-    while left >= pattern[i] {
+    // Dashes without a length are dots, also at the very start.
+    while left >= pattern[i] && !(left == 0.0 && i.is_multiple_of(2)) {
         left -= pattern[i];
         i = (i + 1) % pattern.len();
         if left <= 0.0 && pattern[i] > 0.0 {
