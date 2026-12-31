@@ -17,12 +17,19 @@ impl PropCache {
     }
 }
 
-/// Objects whose named properties are not (only) described by their shape.
-fn is_exotic(k: &Kind) -> bool {
-    matches!(k, Kind::Proxy(_) | Kind::Host(_) | Kind::Namespace(_))
-}
-
 impl Vm {
+    /// Whether the named properties of an object are not (only) described by its shape.
+    fn is_exotic(&self, k: &Kind) -> bool {
+        match k {
+            Kind::Proxy(_) | Kind::Namespace(_) => true,
+            Kind::Host(h) => {
+                let c = &self.host_classes[h.class as usize];
+                c.get.is_some() || c.set.is_some()
+            }
+            _ => false,
+        }
+    }
+
     /// Cache hit for a read, or `None`.
     #[inline(always)]
     pub(super) fn cached_get(&self, v: Value, c: &PropCache) -> Option<Value> {
@@ -62,7 +69,7 @@ impl Vm {
         let mut cur = start;
         loop {
             let o = &self.heap[cur];
-            if is_exotic(&o.kind) {
+            if self.is_exotic(&o.kind) {
                 return self.get_obj(start, key, v);
             }
             if let Some((slot, attrs)) = self.heap[o.shape].find(c.key) {
@@ -124,7 +131,7 @@ impl Vm {
     fn in_chain(&mut self, id: ObjId, key: PropKey) -> bool {
         let mut cur = Some(id);
         while let Some(c) = cur {
-            if is_exotic(&self.heap[c].kind) || self.heap.get_own(c, key).is_some() {
+            if self.is_exotic(&self.heap[c].kind) || self.heap.get_own(c, key).is_some() {
                 return true;
             }
             cur = self.heap.proto_of(c);
@@ -148,7 +155,7 @@ impl Vm {
         let key = PropKey::Name(c.key);
         let Some(id) = target.as_object() else { return self.set(target, key, v) };
         let o = &self.heap[id];
-        if !is_exotic(&o.kind) {
+        if !self.is_exotic(&o.kind) {
             let shape = o.shape;
             if let Some((slot, attrs)) = self.heap[shape].find(c.key) {
                 if attrs & (attr::W | attr::ACCESSOR) == attr::W {
@@ -178,7 +185,7 @@ impl Vm {
             self.add_cached(id, c, v, attr::W);
             return Ok(());
         }
-        if exists || !self.heap[id].has(flag::EXTENSIBLE) || is_exotic(&self.heap[id].kind) {
+        if exists || !self.heap[id].has(flag::EXTENSIBLE) || self.is_exotic(&self.heap[id].kind) {
             return self.create_data(id, key, v);
         }
         self.add_cached(id, c, v, attr::ALL);

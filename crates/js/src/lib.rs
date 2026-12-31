@@ -31,3 +31,11 @@ pub use object::{Args, ElemType, HostRef, Kind, NativeFn};
 pub use shape::attr;
 pub use value::{JsResult, NameKey, ObjId, PropKey, StrId, SymId, Throw, Value};
 pub use vm::{ErrorType, Hint, Host, HostClass, ImportRequest, LogLevel, ModuleId, NoHost, Root, Vm};
+
+/// Whether a regular expression is found in a text, or `None` if it is not valid.
+pub fn regex_test(pattern: &str, flags: &str, text: &str) -> Option<bool> {
+    let wide = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
+    let flags = regexp::Flags::parse(string::StrView::Latin1(flags.as_bytes()))?;
+    let program = regexp::compile(string::StrView::Wide(&wide(pattern)), flags).ok()?;
+    program.exec(string::StrView::Wide(&wide(text)), 0, false, &mut regexp::Scratch::default()).ok()
+}

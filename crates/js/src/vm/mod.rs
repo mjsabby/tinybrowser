@@ -316,6 +316,12 @@ impl Vm {
         self.sp += 1;
         slot
     }
+    /// Lets go of what was protected from this slot on. For code that is not called by
+    /// script and so has no end at which that happens by itself.
+    pub fn unprotect(&mut self, slot: usize) {
+        debug_assert!(slot <= self.sp);
+        self.sp = slot;
+    }
     pub fn protected(&self, slot: usize) -> Value {
         self.stack_at(slot)
     }
@@ -391,6 +397,11 @@ impl Vm {
     pub fn request_gc(&mut self) {
         self.heap.budget = 0;
         self.heap.threshold = 0;
+    }
+
+    /// Whether script is running, rather than its embedder.
+    pub fn is_running(&self) -> bool {
+        !self.frames.is_empty()
     }
 
     /// Collects if there is reason to; for use between tasks, when no native
@@ -638,6 +649,26 @@ impl Vm {
             None => Value::UNDEFINED,
         };
         let pair = self.accessor_pair(g, s);
+        self.heap.define(target, key, pair, (attrs & !attr::W) | attr::ACCESSOR);
+    }
+    /// An accessor property whose functions share a value, to be had by
+    /// [`Self::captured`].
+    pub fn accessor_with(
+        &mut self,
+        target: ObjId,
+        name: &str,
+        get: NativeFn,
+        set: Option<NativeFn>,
+        data: Value,
+        attrs: u8,
+    ) {
+        let g = self.native_closure(&format!("get {name}"), 0, get, vec![data]);
+        let s = match set {
+            Some(s) => self.native_closure(&format!("set {name}"), 1, s, vec![data]),
+            None => Value::UNDEFINED,
+        };
+        let pair = self.accessor_pair(g, s);
+        let key = self.heap.key(name);
         self.heap.define(target, key, pair, (attrs & !attr::W) | attr::ACCESSOR);
     }
     pub(crate) fn accessor_pair(&mut self, get: Value, set: Value) -> Value {

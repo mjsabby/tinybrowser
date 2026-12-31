@@ -6,6 +6,7 @@
 //! a change only what is around it is computed again.
 
 mod block;
+pub mod caret;
 pub mod content;
 mod counters;
 mod flex;

@@ -297,6 +297,14 @@ impl Vm {
     pub fn new_typed_array(&mut self, ty: ElemType, bytes: Vec<u8>) -> Value {
         from_bytes(self, ty, bytes)
     }
+    /// The kind of the elements if this is a typed array.
+    pub fn typed_array_type(&self, v: Value) -> Option<ElemType> {
+        match &self.heap[v.as_object()?].kind {
+            Kind::TypedArray(t) => Some(t.ty),
+            _ => None,
+        }
+    }
+
     /// The bytes a typed array, DataView or ArrayBuffer refers to.
     pub fn buffer_source(&self, v: Value) -> Option<&[u8]> {
         let o = v.as_object()?;

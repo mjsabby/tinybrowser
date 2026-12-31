@@ -543,6 +543,18 @@ impl Face {
         }
     }
 
+    /// The width of an average character and that of the widest one, for a size.
+    pub fn widths(&self, size: f32) -> (f32, f32) {
+        let (os2, head) = (self.font.table(Table::Os2), self.font.table(Table::Head));
+        let k = size / self.font.units;
+        let widest = (i16(head, 40) - i16(head, 36)) as f32;
+        let average = match i16(os2, 2) {
+            0 => self.advance(self.font.glyph('x' as u32)),
+            v => v as f32,
+        };
+        (average * k, widest * k)
+    }
+
     /// The width of a glyph in font units.
     #[inline]
     pub fn advance(&self, glyph: u16) -> f32 {

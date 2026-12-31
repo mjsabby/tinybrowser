@@ -466,6 +466,22 @@ impl FontDb {
         true
     }
 
+    /// Adds a font of the system under another name. Returns false if there is none with
+    /// this full name.
+    pub fn add_local(&self, font: &WebFont, name: &str) -> bool {
+        let system = system();
+        let Some(found) = system.by_name.get(&name.to_lowercase()[..]) else { return false };
+        let mut s = self.0.lock().unwrap();
+        for e in found.iter().map(|i| &system.entries[*i]) {
+            let Source::File { path, index } = &e.source else { continue };
+            let source = Source::File { path: path.clone(), index: *index };
+            let entry = Entry::new(e.info.clone(), font.ranges.clone(), source, OnceLock::new());
+            s.web.entry(font.family.clone()).or_default().push(entry);
+        }
+        s.sets.clear();
+        true
+    }
+
     /// Removes the fonts added.
     pub fn clear(&self) {
         let mut s = self.0.lock().unwrap();

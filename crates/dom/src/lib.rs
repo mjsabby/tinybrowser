@@ -315,12 +315,13 @@ impl Document {
     }
 
     /// Gives back the memory of nodes that are not in the tree: `id` and all it
-    /// contains. Nothing may refer to them any more.
-    pub fn release(&mut self, id: NodeId) -> Vec<NodeId> {
+    /// contains. Nothing may refer to them any more. What templates hold is given back too
+    /// unless `keep` says that it is in use on its own.
+    pub fn release(&mut self, id: NodeId, keep: &dyn Fn(NodeId) -> bool) -> Vec<NodeId> {
         let mut all = self.subtree(id);
         let mut i = 0;
         while i < all.len() {
-            if let Some(content) = self.element(all[i]).and_then(|e| e.content) {
+            if let Some(content) = self.element(all[i]).and_then(|e| e.content).filter(|c| !keep(*c)) {
                 all.extend(self.subtree(content));
             }
             i += 1;
@@ -767,7 +768,7 @@ mod tests {
         assert_eq!(d.children(a).collect::<Vec<_>>(), [c, b]);
         d.remove(b);
         assert_eq!((d.by_id("b"), d.node(t).connected, d.text_content(a)), (None, false, String::new()));
-        let gone = d.release(b);
+        let gone = d.release(b, &|_| false);
         assert_eq!(gone, [b, t]);
         let new = d.create_text("x");
         assert!(gone.contains(&new));

@@ -76,3 +76,19 @@ dependencies = [
 [[package]]
 name = "tb-unicode"
 version = "0.1.0"
+
+[[package]]
+name = "tinybrowser"
+version = "0.1.0"
+dependencies = [
+ "tb-css",
+ "tb-dom",
+ "tb-gfx",
+ "tb-image",
+ "tb-js",
+ "tb-layout",
+ "tb-net",
+ "tb-paint",
+ "tb-text",
+ "tb-unicode",
+]

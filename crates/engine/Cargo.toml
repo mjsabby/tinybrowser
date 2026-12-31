@@ -1,0 +1,22 @@
+[package]
+name = "tinybrowser"
+description = "A small web browser engine to be embedded in applications"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+tb-css.workspace = true
+tb-dom.workspace = true
+tb-gfx.workspace = true
+tb-image.workspace = true
+tb-js.workspace = true
+tb-layout.workspace = true
+tb-net.workspace = true
+tb-paint.workspace = true
+tb-text.workspace = true
+tb-unicode.workspace = true
+
+[lints]
+workspace = true

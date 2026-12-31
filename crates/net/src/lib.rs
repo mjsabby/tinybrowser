@@ -10,5 +10,5 @@ mod load;
 pub mod mime;
 mod url;
 
-pub use load::{Content, Loader, Message, Network, Reply, Request, Response};
+pub use load::{Content, Loader, Message, Network, Reply, Request, Response, read_data};
 pub use url::{Url, decode_form, encode_component, encode_form, percent_decode};

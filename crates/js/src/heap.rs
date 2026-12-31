@@ -211,7 +211,7 @@ impl Heap {
     }
 
     #[inline]
-    pub(crate) fn charge(&mut self, bytes: usize) {
+    pub fn charge(&mut self, bytes: usize) {
         self.allocated += bytes;
         if self.allocated > self.threshold {
             self.budget = 1;

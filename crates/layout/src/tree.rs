@@ -261,6 +261,10 @@ impl Tree {
     pub fn exists(&self, id: BoxId) -> bool {
         self.nodes.get(id.index()).is_some_and(|n| n.is_some())
     }
+    /// All boxes in no particular order.
+    pub fn all(&self) -> impl Iterator<Item = BoxId> + '_ {
+        (0..self.nodes.len() as u32).map(BoxId).filter(|b| self.exists(*b))
+    }
     pub fn place(&self, node: NodeId) -> Place {
         self.places.get(node.index()).copied().unwrap_or(Place::None)
     }

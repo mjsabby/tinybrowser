@@ -1,7 +1,7 @@
 //! Finds the fonts for styles.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 use tb_css::length::Unit;
@@ -55,11 +55,19 @@ pub struct Fonts {
     known: RefCell<HashMap<(usize, Atom), (Rc<Font>, Rc<FontInfo>)>>,
     sets: RefCell<Vec<(Rc<Font>, Atom, Arc<FontSet>)>>,
     version: Cell<u32>,
+    /// The families that texts have asked for, in small letters.
+    pub asked: RefCell<HashSet<Rc<str>>>,
 }
 
 impl Default for Fonts {
     fn default() -> Self {
-        Fonts { db: FontDb::new(), known: RefCell::default(), sets: RefCell::default(), version: Cell::new(0) }
+        Fonts {
+            db: FontDb::new(),
+            known: RefCell::default(),
+            sets: RefCell::default(),
+            version: Cell::new(0),
+            asked: RefCell::default(),
+        }
     }
 }
 
@@ -105,7 +113,11 @@ impl Fonts {
             return s.2.clone();
         }
         let family = |f: &FontFamily| match f {
-            FontFamily::Named(n) => Family::Named(n.to_lowercase().into()),
+            FontFamily::Named(n) => {
+                let name = n.to_lowercase();
+                self.asked.borrow_mut().insert((&name[..]).into());
+                Family::Named(name.into())
+            }
             FontFamily::Generic(g) => Family::Generic(Generic::from_name(g).unwrap_or(Generic::Serif)),
         };
         let query = Query {

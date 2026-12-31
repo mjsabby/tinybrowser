@@ -285,15 +285,22 @@ impl Vm {
         (ok, err)
     }
 
-    /// Exceptions that nothing caught, and rejections nothing handled.
-    pub fn take_uncaught(&mut self) -> Vec<Value> {
-        let mut out = std::mem::take(&mut self.uncaught);
+    /// Promises that were rejected without anyone taking notice, with the reasons.
+    pub fn take_rejections(&mut self) -> Vec<(ObjId, Value)> {
+        let mut out = Vec::new();
         for p in std::mem::take(&mut self.rejections) {
             if let Some(d) = self.promise_data(p) {
                 d.handled = true;
-                out.push(d.value);
+                out.push((p, d.value));
             }
         }
+        out
+    }
+
+    /// Exceptions that nothing caught, and rejections nothing handled.
+    pub fn take_uncaught(&mut self) -> Vec<Value> {
+        let mut out = std::mem::take(&mut self.uncaught);
+        out.extend(self.take_rejections().into_iter().map(|r| r.1));
         out
     }
 }

@@ -1,5 +1,6 @@
 //! Walks over the boxes of a page in the order in which they are painted.
 
+use crate::border::native;
 use crate::geometry::Geometry;
 use crate::scene::{Builder, Draw, Group, Scene, Shape, Spot, State};
 use crate::stack::{Stack, Which};
@@ -14,7 +15,7 @@ use tb_css::selector::Pseudo;
 use tb_css::styler::Styler;
 use tb_css::types::paint::{self as css, ClipPath, CssGradient, FilterOp, ShapeRadius};
 use tb_css::types::{
-    BoxArea, EmptyCells, Interactivity, MaskComposite, ObjectFit, Overflow, PointerEvents, Visibility,
+    BoxArea, EmptyCells, Interactivity, MaskComposite, ObjectFit, Overflow, PointerEvents, Resize, Visibility,
 };
 use tb_dom::{Atom, NodeId};
 use tb_gfx::path::FillRule;
@@ -141,6 +142,32 @@ pub fn paint(
     let scene = p.out.scene;
     cache.clean();
     scene
+}
+
+/// Paints something that lies on top of the page.
+pub fn paint_over(
+    geo: &Geometry,
+    styler: &Styler,
+    source: &dyn Source,
+    cache: &mut Cache,
+    area: IRect,
+    f: impl FnOnce(&mut Painter),
+) -> Scene {
+    let stack = Stack::default();
+    let mut p = Painter {
+        geo,
+        styler,
+        source,
+        out: Builder::new(area),
+        cache,
+        stack: &stack,
+        clips: Vec::new(),
+        bars: Vec::new(),
+        outlines: Vec::new(),
+        stencil: false,
+    };
+    f(&mut p);
+    p.out.scene
 }
 
 impl<'a> Painter<'a> {
@@ -397,7 +424,7 @@ impl<'a> Painter<'a> {
     fn contents(&mut self, id: BoxId) {
         self.backgrounds(id);
         self.foreground(id);
-        if self.geo.scrolls(id) && !self.stencil {
+        if self.has_bars(id) {
             self.bars.push(id);
         }
     }
@@ -459,7 +486,7 @@ impl<'a> Painter<'a> {
                     self.atomic(child);
                 } else {
                     self.foreground(child);
-                    if self.geo.scrolls(child) && !self.stencil {
+                    if self.has_bars(child) {
                         self.bars.push(child);
                     }
                 }
@@ -544,6 +571,11 @@ impl<'a> Painter<'a> {
             _ => {}
         }
         self.shadows(style, &border, false);
+        if let Some((shape, color)) = native(style, &border, self.scale()) {
+            let width = self.scale().round().max(1.0);
+            self.out.round(shape, style.paint(&style.background.color).into());
+            return self.ring(&shape, &shape.inset(width, width, width, width), color);
+        }
         if self.has_own_background(n.node, n.part) {
             self.background(style, &border, borders, paddings, true);
             if style.background.clip.contains(&BoxArea::Text) {
@@ -764,7 +796,42 @@ impl<'a> Painter<'a> {
         self.source.top_layer().contains(&self.geo.layout.tree.get(b).node)
     }
 
+    /// Whether something is painted over the content of a box.
+    fn has_bars(&self, id: BoxId) -> bool {
+        let style = &self.geo.layout.tree.get(id).style;
+        !self.stencil && (self.geo.scrolls(id) || style.behavior.resize != Resize::None && style.is_scroll_container())
+    }
+
+    /// The corner with which an element can be resized.
+    pub fn corner(&mut self, id: BoxId) {
+        let n = self.geo.layout.tree.get(id);
+        let (Some(p), k) = (&n.placed, self.scale()) else { return };
+        if n.style.behavior.resize == Resize::None || n.style.ink.visibility != Visibility::Visible {
+            return;
+        }
+        let r = self.snapped(id, p.fragment.padding_area());
+        let ltr = !n.style.is_rtl();
+        let (x, y) = (if ltr { r.right() } else { r.x }, r.bottom());
+        let mut dots = Path::default();
+        for (long, short) in [(7, 2), (3, 2)] {
+            for i in 0..long {
+                let (dx, dy) = (short + long - i, short + 1 + i);
+                let dx = if ltr { -dx as f32 } else { dx as f32 - 1.0 };
+                dots.rect(Rect::new(x + dx * k, y - dy as f32 * k, k, k));
+            }
+        }
+        let color = Color::hex(if self.is_dark(&n.style) { 0xffffff } else { 0 }).with_alpha(0.6);
+        self.out.path(dots, FillRule::NonZero, color.into());
+        let size = 15.0 * k;
+        let area = Rect::new(if ltr { x - size } else { x }, y - size, size, size);
+        self.out.target(Shape::Rect(area), n.node, id, Spot::Corner);
+    }
+
     fn bar(&mut self, id: BoxId) {
+        if id != BoxId::VIEW {
+            self.enter(id, false);
+            self.corner(id);
+        }
         let n = self.geo.layout.tree.get(id);
         let node = if id == BoxId::VIEW { tb_dom::Document::ROOT } else { n.node };
         let style = &n.style;

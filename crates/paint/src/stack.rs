@@ -26,7 +26,7 @@ pub struct Layer {
     pub above: Vec<u32>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Stack {
     pub layers: Vec<Layer>,
     /// How far shadows and outlines reach beyond their boxes, in CSS pixels.

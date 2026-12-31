@@ -15,7 +15,7 @@ use tb_dom::{Change, Document, NodeId};
 #[derive(Default)]
 pub struct Layout {
     pub tree: Tree,
-    pub fonts: Fonts,
+    pub fonts: Rc<Fonts>,
     root: Option<Rc<Fragment>>,
     viewport: Extent,
 }

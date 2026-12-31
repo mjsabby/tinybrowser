@@ -721,8 +721,8 @@ impl Styler {
         let mut n = Node { style, base, matched, pseudo: Vec::new(), uses };
         self.nodes[node.index()] = Some(n.clone());
 
-        // Pseudo-elements: `before` and `after` if they have content, others if they have
-        // been asked for.
+        // Pseudo-elements: `before` and `after` if they have content, the look of a
+        // selection if it has been asked for, others always.
         let mut old_pseudo = old.map_or_else(Vec::new, |o| o.pseudo);
         let pseudos = pseudos
             .unwrap_or_else(|| if old_pseudo.is_empty() { Vec::new() } else { self.find_rules(doc, env, node).1 });
@@ -734,7 +734,8 @@ impl Styler {
                 let has_content = |r: &u32| {
                     self.set.entries[*r as usize].block.declarations.iter().any(|d| d.property == Property::Content)
                 };
-                if generated && !rules.rules.iter().any(has_content) || !generated && known.is_none() {
+                if generated && !rules.rules.iter().any(has_content) || *pseudo == Pseudo::Selection && known.is_none()
+                {
                     continue;
                 }
                 let (style, uses) = self.compute(doc, env, node, Some(*pseudo), &rules.rules, None, &n.style, &[]);

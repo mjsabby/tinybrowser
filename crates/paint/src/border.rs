@@ -3,7 +3,7 @@
 use crate::painter::{Painter, snap};
 use crate::scene::{Draw, Shape, State};
 use tb_css::properties::Style;
-use tb_css::types::{Auto, BorderStyle, OutlineStyle};
+use tb_css::types::{Appearance, Auto, BorderStyle, OutlineStyle};
 use tb_gfx::{Cap, Color, FillRule, Path, Point, RRect, Rect, Stroke, pt};
 use tb_layout::BoxId;
 use tb_layout::fragment::TableInfo;
@@ -22,6 +22,19 @@ impl Side {
             && !self.color.is_transparent()
             && !matches!(self.style, BorderStyle::None | BorderStyle::Hidden)
     }
+}
+
+/// How a button or a text field looks as long as a page does not change it: the outer
+/// shape, and the colour of its border, which is thinner than the space that it takes.
+pub(crate) fn native(style: &Style, outer: &RRect, k: f32) -> Option<(RRect, Color)> {
+    let (b, e) = (&style.border, &style.edge);
+    let is_own = |s| matches!(s, BorderStyle::Inset | BorderStyle::Outset);
+    let all = [b.top_style, b.right_style, b.bottom_style, b.left_style];
+    let applies = style.boxes.appearance != Appearance::None
+        && outer.is_rect()
+        && all.into_iter().all(is_own)
+        && e.top_color == e.left_color;
+    applies.then(|| (RRect::uniform(outer.rect, 2.0 * k), style.paint(&e.top_color)))
 }
 
 impl Painter<'_> {
@@ -73,7 +86,7 @@ impl Painter<'_> {
         }
     }
 
-    fn ring(&mut self, outer: &RRect, inner: &RRect, color: Color) {
+    pub fn ring(&mut self, outer: &RRect, inner: &RRect, color: Color) {
         self.out.add(&outer.rect, Draw::Ring(*outer, *inner, color.into()));
     }
 
